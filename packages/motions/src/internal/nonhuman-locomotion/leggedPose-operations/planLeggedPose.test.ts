@@ -96,6 +96,29 @@ describe("planLeggedPose", () => {
     });
     assert.ok("success" in result && result.success === false);
     assert.deepEqual([result.axis, result.value], ["trajectory", "foot"]);
+    assert.equal(result.findings?.length, 1);
+    assert.equal(result.findings[0]!.path, "$input.stances");
+    assert.equal(result.findings[0]!.kind, "range");
+    assert.equal(result.findings[0]!.value, 0);
+    assert.equal(result.findings[0]!.fix, "Supply a stance window.");
+  });
+
+  test("keeps both timing findings on an overlapping stance with a reversed window", (): void => {
+    const { props } = fixture(entity(1, LEG));
+    const stance: typeof props.footfalls.stances[number] = props.footfalls.stances[0]!;
+    const result: ReturnType<typeof planLeggedPose<"walk", "foot", Link>> = planLeggedPose({
+      ...props,
+      footfalls: {
+        ...props.footfalls,
+        stances: [stance, { ...stance, start: 1, end: 0.5 }],
+      },
+    });
+    assert.ok("success" in result && !result.success);
+    assert.deepEqual(result.findings?.map(({ path }) => path), [
+      "$input.stances[1].end",
+      "$input.stances[1].start",
+    ]);
+    assert.deepEqual(result.findings?.map(({ kind }) => kind), ["temporal", "temporal"]);
   });
 
   test("translates a height-capped carriage instead of reading its frames again", () => {

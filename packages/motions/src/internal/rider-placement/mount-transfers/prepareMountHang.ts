@@ -165,9 +165,22 @@ export function prepareMountHang(
       state[swing.id] = 0;
       continue;
     }
+    // A failed material query has no sign for the bracket. As in SciPy's
+    // zeros.c callback (e29dcb65), stop querying this side on that failure.
+    const before: number = errors.length;
     function bears(travel: number): boolean {
+      if (errors.length !== before) return false;
       const observed: ReturnType<typeof material> = material(travel);
-      return observed.success && observed.value !== undefined && foothold(observed.value);
+      warnings.push(...(observed.warnings ?? []));
+      if (!observed.success) {
+        errors.push(...observed.errors);
+        return false;
+      }
+      if (observed.value === undefined) {
+        errors.push(mountFootrestError(support, `the hung ${side} iron has no material seat`, side));
+        return false;
+      }
+      return foothold(observed.value);
     }
     const extended: ReturnType<typeof material> = material(most);
     warnings.push(...(extended.warnings ?? []));
@@ -183,12 +196,13 @@ export function prepareMountHang(
       ));
       continue;
     }
-    state[swing.id] = AutoMovieEngineMath.bracketedBisection(
+    const travel: number = AutoMovieEngineMath.bracketedBisection(
       (travel: number): boolean => !bears(travel),
       0,
       most,
       AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE,
     );
+    if (errors.length === before) state[swing.id] = travel;
   }
   if (errors.length !== 0) return { success: false, value: null, errors, warnings };
   const observed: ReturnType<typeof rebind> = rebind(state);

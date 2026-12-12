@@ -25,7 +25,8 @@ import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { prepareHumanTrackBase } from "../prepared-tracks/prepareHumanTrackBase";
-import { readHumanBodySurfaceFrame } from "../reference-frames/readHumanBodySurfaceFrame";
+import { findHumanBodySurfaceFrame } from "../reference-frames/findHumanBodySurfaceFrame";
+import { locateHumanFrameFailure } from "../reference-frames/locateHumanFrameFailure";
 import { siteOf } from "./siteOf";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -93,10 +94,17 @@ export function bearingCompress<Instant extends string>(
   ];
 
   const site: IAutoMovieMotionFrameTargetSite | null = siteOf(props.site);
-  const own: IAutoMovieHumanoidSurfaces.IFrame | undefined =
+  const localSite: ReturnType<typeof findHumanBodySurfaceFrame> | undefined =
     site !== null && (site.entity ?? context.subject) === context.subject
-      ? readHumanBodySurfaceFrame(context.body, site.site)
+      ? findHumanBodySurfaceFrame(context.body, site.site)
       : undefined;
+  if (localSite?.success === false)
+    return withContactWarnings(
+      locateHumanFrameFailure(localSite, context.subject, context.offset + start),
+      { warnings },
+    );
+  warnings.push(...(localSite?.warnings ?? []));
+  const own: IAutoMovieHumanoidSurfaces.IFrame | undefined = localSite?.value;
   const bone: AutoMovieHumanoidBone =
     own?.bone ?? context.body.surfaces.regions.sternum.bone;
   let point: IAutoMovieVector3;

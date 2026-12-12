@@ -226,7 +226,9 @@ export function planLeggedPose<
         "trajectory",
         limb.effector,
         "plan a trajectory the feet can be planted along",
-        placed.errors.map(({ path, reason }) => `${path}: ${reason}`).join(". "),
+        placed.errors[0]!.reason,
+        null,
+        placed.errors,
       );
     const stride = placed.value;
     let orientation: ILeggedPoseLimb<Link>["orientation"];
@@ -1134,7 +1136,7 @@ export function planLeggedPose<
 
   // Prepare the tail's whole response before a caller samples the plan.
   // The same carriage supplies its knot frames and the frame at a sample.
-  function prepareTail(): IAutoMovieSecondaryChain.IPrepared | null {
+  function prepareTail(): IAutoMovieSecondaryChain.IResult | null {
     if (tail === null) return null;
     const chained: IAutoMovieSecondaryChain.IResult =
       AutoMovieEngineMotionSecondary.prepare({
@@ -1153,9 +1155,14 @@ export function planLeggedPose<
         start: from,
         end: last,
       });
-    return chained.success ? chained.value : null;
+    return chained;
   }
-  const secondary: IAutoMovieSecondaryChain.IPrepared | null = prepareTail();
+  const response: IAutoMovieSecondaryChain.IResult | null = prepareTail();
+  if (response?.success === false)
+    return refuseLeggedPosture(
+      "tail", props.tail, response.errors[0]!.fix, response.errors[0]!.reason, null, response.errors,
+    );
+  const secondary: IAutoMovieSecondaryChain.IPrepared | null = response?.value ?? null;
 
   function tailAnchor(frame: IAutoMovieRigidTransform): IAutoMovieTransform {
     return {

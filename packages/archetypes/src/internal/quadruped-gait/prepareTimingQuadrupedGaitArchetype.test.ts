@@ -56,6 +56,35 @@ function refusesOn(axis: string): (error: unknown) => boolean {
 }
 
 describe("prepareTimingQuadrupedGaitArchetype", (): void => {
+  test("returns every invalid preparation coordinate before sampling a speed", (): void => {
+    const result: ReturnType<typeof AutoMovieArchetypeQuadrupedGait.prepareTiming> =
+      AutoMovieArchetypeQuadrupedGait.prepareTiming(source(), "walk", 2, 0);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ path, value }) => [path, value]), [
+      ["$input.withers", 0],
+      ["$input.tempo", 2],
+      ["$input.gait", "walk"],
+    ]);
+  });
+
+  test("reports a speed miss and keeps the prepared reader usable on both boundaries", (): void => {
+    const prepared: ReturnType<typeof AutoMovieArchetypeQuadrupedGait.prepareTiming> =
+      AutoMovieArchetypeQuadrupedGait.prepareTiming(source(), "canter");
+    assert.ok(prepared.success);
+    const failed: ReturnType<typeof prepared.value> = prepared.value(7);
+    assert.ok(!failed.success);
+    assert.equal(failed.value, null);
+    assert.deepEqual(failed.errors.map(({ path, value, feasible }) => [path, value, feasible]), [
+      ["$input.speed", 7, { kind: "range", minimum: 2, maximum: 6, unit: "m/s" }],
+    ]);
+    for (const speed of [6, 2]) {
+      const read: ReturnType<typeof prepared.value> = prepared.value(speed);
+      assert.ok(read.success);
+      assert.equal(read.value.stride, speed / 2);
+    }
+  });
+
   test("scales speed and period by the square root of the height ratio, but not the duties", (): void => {
     // Withers 4 m doubles both scales, so 8 m/s reads the 4 m/s midpoint of
     // the rows: period 2 s, spread 1/2 s, fore stance 5/8 s, hind stance 7/8 s.

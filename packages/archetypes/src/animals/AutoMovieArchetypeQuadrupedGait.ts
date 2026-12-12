@@ -5,7 +5,7 @@ import { admitPhaseQuadrupedGaitArchetype } from "../internal/quadruped-gait/adm
 import { admitRangeQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitRangeQuadrupedGaitArchetype";
 import { QUADRUPED_GAIT_LIMBS } from "../internal/quadruped-gait/QUADRUPED_GAIT_LIMBS";
 import { QUADRUPED_LEADED_GAITS } from "../internal/quadruped-gait/QUADRUPED_LEADED_GAITS";
-import { prepareTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/prepareTimingQuadrupedGaitArchetype";
+import { admitTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitTimingQuadrupedGaitArchetype";
 import { scaleQuadrupedGaitArchetype } from "../internal/quadruped-gait/scaleQuadrupedGaitArchetype";
 import { readTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/readTimingQuadrupedGaitArchetype";
 import type { AutoMovieArchetypeQuadruped } from "./AutoMovieArchetypeQuadruped";
@@ -195,14 +195,24 @@ export namespace AutoMovieArchetypeQuadrupedGait {
     return readTimingQuadrupedGaitArchetype(species, gait, speed, tempo, withers);
   }
 
-  /** Bind an admitted gait table and height to read stride timing by speed. */
+  /** Read timing at a speed, reporting any violation of the prepared domain. */
+  export type TimingReader = (speed: number) => AutoMovieArchetype.IAdmission<ITiming>;
+
+  /** Bind a gait table and height once, retaining all preparation findings. */
   export function prepareTiming(
     species: ClockSource,
     gait: Gait,
     tempo: number | undefined = undefined,
     withers: number | undefined = undefined,
-  ): (speed: number) => ITiming {
-    return prepareTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
+  ): AutoMovieArchetype.IAdmission<TimingReader> {
+    const prepared: ReturnType<typeof admitTimingQuadrupedGaitArchetype> =
+      admitTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
+    if (!prepared.success) return prepared;
+    const read: TimingReader = (speed: number): AutoMovieArchetype.IAdmission<ITiming> =>
+      prepared.value.contains(speed)
+        ? { success: true, value: prepared.value.sample(speed) }
+        : { success: false, value: null, errors: [prepared.value.finding(speed)] };
+    return { ...prepared, value: read };
   }
 
   /**

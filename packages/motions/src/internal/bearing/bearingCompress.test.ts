@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPhases } from "@automovie/interface";
 
 import { bearingCompress } from "./bearingCompress";
 
@@ -78,6 +78,24 @@ test("refuses a pressing contact that no placed performer holds", async () => {
   assert.equal(finding.value, expected.value);
   assert.equal(finding.reason, expected.reason);
   assert.equal(finding.location?.filmTime, context.offset + phases.time("contact"));
+});
+
+test("locates an unknown chest site at the first contact without emitting a track", async (): Promise<void> => {
+  const { context, phases, most } = await scene();
+  const failed: ReturnType<typeof bearingCompress> = bearingCompress({ ...context, offset: 3 }, {
+    phases,
+    site: { type: "site", site: "absent" },
+    by: BY,
+    start: "contact",
+    end: "release",
+    depth: most / 2,
+  });
+  assert.equal(failed.value, null);
+  const finding: IAutoMovieMotionError = readMotionFinding(failed);
+  assert.equal(finding.kind, "affordance");
+  assert.equal(finding.value, "absent");
+  assert.equal(finding.location?.subject, context.subject);
+  assert.equal(finding.location?.filmTime, 3 + phases.time("contact"));
 });
 
 test("yields the own chest site inward along its surface normal", async () => {

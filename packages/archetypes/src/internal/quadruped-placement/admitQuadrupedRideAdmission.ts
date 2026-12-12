@@ -10,8 +10,7 @@ import type { readQuadrupedJoints } from "../quadruped-anatomy/readQuadrupedJoin
 import { calledQuadrupedChange } from "../quadruped-gait/calledQuadrupedChange";
 import { prepareCollectedQuadrupedSpeed } from "../quadruped-gait/prepareCollectedQuadrupedSpeed";
 import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGaitArchetype";
-import { timingQuadrupedGaitArchetype } from "../quadruped-gait/timingQuadrupedGaitArchetype";
-import { prepareArchetypeOperation } from "../seeded-parameters/prepareArchetypeOperation";
+import { readTimingQuadrupedGaitArchetype } from "../quadruped-gait/readTimingQuadrupedGaitArchetype";
 import type { IQuadrupedRideAdmissionDomain } from "./IQuadrupedRideAdmissionDomain";
 import { legIndexQuadrupedRideAdmission } from "./legIndexQuadrupedRideAdmission";
 
@@ -39,6 +38,7 @@ export function admitQuadrupedRideAdmission(
   dimensions: Readonly<Partial<Record<string, number>>>,
 ): AutoMovieArchetype.IAdmission<undefined> {
   const errors: IAutoMovieArchetypeError[] = [];
+  const warnings: IAutoMovieArchetypeError[] = [];
   // The table's backward gait is taken only where the footwork backs a leg.
   const backward: AutoMovieArchetypeQuadrupedGait.Gait | undefined =
     species.table.backward;
@@ -133,12 +133,13 @@ export function admitQuadrupedRideAdmission(
       }));
   }
   return errors.length === 0
-    ? { success: true, value: undefined }
-    : { success: false, value: null, errors };
+    ? { success: true, value: undefined, ...(warnings.length ? { warnings } : {}) }
+    : { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
 
   function fixed(which: AutoMovieArchetypeQuadrupedGait.Gait, value: number): void {
-    const admitted = prepareArchetypeOperation(() =>
-      timingQuadrupedGaitArchetype(species, which, value, tempo, withers));
+    const admitted: ReturnType<typeof readTimingQuadrupedGaitArchetype> =
+      readTimingQuadrupedGaitArchetype(species, which, value, tempo, withers);
+    warnings.push(...(admitted.warnings ?? []));
     if (!admitted.success) errors.push(...admitted.errors);
   }
 

@@ -4,7 +4,6 @@ import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFi
 import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { admitQuadrupedLocomotionArchetype } from "./admitQuadrupedLocomotionArchetype";
-import { timingQuadrupedGaitArchetype } from "./timingQuadrupedGaitArchetype";
 
 const WALK: AutoMovieArchetypeQuadrupedGait.IGait = {
   rows: [{ speed: 1, stride: 1, deviation: 0, stance: 0.6 }],
@@ -110,7 +109,9 @@ describe("admitQuadrupedLocomotionArchetype rows", (): void => {
       gaits: { walk: { ...walk, rows: [{ ...walk.rows[0]!, stances: low }, { ...walk.rows[1]!, stances: { hind: 1.5 } }] } },
     }));
     low.fore = 0.125;
-    const timing: AutoMovieArchetypeQuadrupedGait.ITiming = timingQuadrupedGaitArchetype({ archetype: "inspection", table: admitted }, "walk", 3);
+    const timing: AutoMovieArchetypeQuadrupedGait.ITiming = requireArchetypeFixture(
+      AutoMovieArchetypeQuadrupedGait.timing({ archetype: "inspection", table: admitted }, "walk", 3),
+    );
     assert.ok(Math.abs(timing.duty - 1 / 3) <= 1e-12 && Math.abs(timing.hindDuty! - 2 / 3) <= 1e-12, JSON.stringify(timing));
   });
 });

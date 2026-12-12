@@ -1,5 +1,4 @@
-import type { IAutoMovieEngineKernelError } from "@automovie/engine";
-import type { IAutoMovieErrorRange, IAutoMovieMotionError } from "@automovie/interface";
+import type { IAutoMovieConstraintError, IAutoMovieErrorRange, IAutoMovieMotionError } from "@automovie/interface";
 
 /**
  * A plan refused, naming the field to change in the trajectory, cues or body.
@@ -35,5 +34,5 @@ export interface ILeggedRefusal {
   fix: string;
 
   /** Independent kernel findings found while admitting this authored field. */
-  findings?: readonly (IAutoMovieEngineKernelError | IAutoMovieMotionError)[];
+  findings?: readonly (IAutoMovieConstraintError | IAutoMovieMotionError)[];
 }

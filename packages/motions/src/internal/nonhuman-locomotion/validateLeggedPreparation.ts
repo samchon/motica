@@ -2,7 +2,7 @@ import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interfa
 
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import type { ILeggedRefusal } from "./ILeggedRefusal";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import type { IHumanMotionFinding } from "../human-refusal-diagnostics/IHumanMotionFinding";
 
 /** Bind a legged law's result to its public data and motion diagnostics. */
 export function validateLeggedPreparation<Prepared extends { success: true }, Data>(
@@ -13,23 +13,23 @@ export function validateLeggedPreparation<Prepared extends { success: true }, Da
 ): IAutoMovieResult<Data, IAutoMovieMotionError, null> {
   if (result.success) return { success: true, value: valueOf(result) };
   const { axis, value, reason, fix, feasible, findings }: ILeggedRefusal = result;
-  const setting = {
-    kind: "parameter" as const,
+  const setting: Pick<IHumanMotionFinding, "kind" | "act" | "performer" | "axis"> = {
+    kind: "parameter",
     act,
     ...(entity === undefined ? {} : { performer: entity }),
     axis,
   };
-  const errors = findings === undefined || findings.length === 0
-    ? [toHumanMotionError(createHumanMotionAbort({ ...setting, value, reason, fix, feasible }))]
+  const errors: IAutoMovieMotionError[] = findings === undefined || findings.length === 0
+    ? [toHumanMotionError({ ...setting, value, reason, fix, feasible })]
     : findings.map((error): IAutoMovieMotionError => {
-        const motion = toHumanMotionError(createHumanMotionAbort({
+        const motion: IAutoMovieMotionError = toHumanMotionError({
           ...setting,
           source: error,
           value: error.value,
           reason: error.reason,
           fix: error.fix,
-          feasible: error.feasible,
-        }));
+          feasible: error.feasible ?? null,
+        });
         return { ...motion, expected: error.expected, location: { ...motion.location, ...error.location } };
       });
   return { success: false, value: null, errors };
