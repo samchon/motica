@@ -8,6 +8,7 @@ import type {
 import { preparePlaceDemandedHumanPerformer } from "../human-performance-reading/preparePlaceDemandedHumanPerformer";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Bind the film second a performer can be read at during placement. */
 export function prepareAvailableHumanReadTime(
@@ -34,7 +35,8 @@ export function prepareAvailableHumanReadTime(
     const meeting: boolean =
       met !== undefined &&
       person.intended.length > person.segments.length;
-    const held: boolean = place(t, meeting);
+    const placed: ReturnType<typeof place> = place(t, meeting);
+    if (!placed.success) return placed;
     const last: IAutoMovieMotionHumanSegment | undefined =
       person.segments.at(-1);
     const waits: boolean =
@@ -47,8 +49,8 @@ export function prepareAvailableHumanReadTime(
       last?.end ?? 0,
       self.horizon?.(subject) ?? -Infinity,
     );
-    if (!held && self.resolving && left > 0 && time > known + 1e-9)
-      return refuseHumanMotion({
+    if (self.resolving && left > 0 && time > known + 1e-9)
+      return withContactWarnings(refuseHumanMotion({
         kind: "participant",
         axis: axis(),
         value: subject,
@@ -64,7 +66,7 @@ export function prepareAvailableHumanReadTime(
             : `their placed actions end at ${last.end.toFixed(2)} s with ${last.name}`
         }, and ${left} more of theirs come later in the composition`,
         fix: `compose ${subject}'s actions before this one: put their chain first in the parallel group, or join both chains with a mutual action`,
-      }, t);
-    return { success: true, value: time };
+      }, t), placed);
+    return { ...placed, value: time };
   };
 }

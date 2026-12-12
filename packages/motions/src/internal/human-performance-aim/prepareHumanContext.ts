@@ -214,14 +214,10 @@ export function prepareHumanContext(
     ...("avoid" in params && params.avoid !== undefined
       ? { prepareTravelPeers: prepareTravelPeers(self, intent.subject) }
       : {}),
-    performer:
-      dependency === undefined
-        ? rawPerformer
-        : (subject: string): ReturnType<typeof rawPerformer> => {
-            if (subject !== intent.subject)
-              dependency.readPerformers.add(subject);
-            return rawPerformer(subject);
-          },
+    performer(this: IAutoMovieMotionHumanActionContext | undefined, subject: string): ReturnType<typeof rawPerformer> {
+      if (subject !== intent.subject) dependency?.readPerformers.add(subject);
+      return rawPerformer(subject, this?.notice);
+    },
     prop:
       dependency === undefined
         ? rawProp

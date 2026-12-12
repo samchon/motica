@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import { preparePlaceDemandedHumanPerformer } from "../preparePlaceDemandedHumanPerformer";
 import { readHumanPerformancePerson } from "../readHumanPerformancePerson";
@@ -24,12 +26,22 @@ export function place(
   self: IHumanPerformanceState,
   others: readonly IPartner[],
   until: number,
-): void {
-  for (const other of others)
-    preparePlaceDemandedHumanPerformer(
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const other of others) {
+    const placed: ReturnType<typeof place> = preparePlaceDemandedHumanPerformer(
       self,
       readHumanPerformancePerson(self, other.subject),
       other.subject,
       (): string => "partner",
     )(until, true);
+    warnings.push(...(placed.warnings ?? []));
+    if (!placed.success) errors.push(...placed.errors);
+  }
+  const notices: Pick<ReturnType<typeof place>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? { success: true, value: undefined, ...notices }
+    : { success: false, value: null, errors, ...notices };
 }

@@ -13,6 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { findHumanPerson } from "../../action-placement";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import { prepareReadHumanFrame } from "../../frame-composition/prepareReadHumanFrame";
 import { prepareMotionMeeting } from "../../meeting-timing/prepareMotionMeeting";
@@ -129,9 +130,11 @@ export function reader(
     // A partner whose part starts before this action plans the meeting in
     // that part, reading this role where its placed actions end, and this
     // role reads that record; otherwise this role computes it.
-    humanPerformanceMeetingPlace(self, others, start);
+    const placed: ReturnType<typeof humanPerformanceMeetingPlace> =
+      humanPerformanceMeetingPlace(self, others, start);
+    if (!placed.success) return placed;
     const planned: IAutoMovieMotionMeeting | undefined = reused();
-    if (planned !== undefined) return { success: true, value: planned };
+    if (planned !== undefined) return { ...placed, value: planned };
     const meeting: IAutoMovieMotionMeeting.IResult = prepareMotionMeeting(kind)(
       [
         own(role),
@@ -168,6 +171,6 @@ export function reader(
     );
     if (meeting.success)
       meetings.push({ act: kind.name, cast, window, subject, meeting: meeting.value });
-    return meeting;
+    return withContactWarnings(meeting, placed);
   };
 }

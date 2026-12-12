@@ -1,10 +1,15 @@
 import type {
+  IAutoMovieError,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSegment,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { DemandAxis } from "./prepare-place-demanded-human-performer/DemandAxis";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import { readHumanPerformanceWhere } from "../action-placement/readHumanPerformanceWhere";
+import { createHumanScheduleRefusal } from "../performance-schedule/createHumanScheduleRefusal";
 
 /**
  * Place a person a waiting part of an open parallel group holds before a read
@@ -34,20 +39,37 @@ import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionEr
  * Parameter person: The person read.
  * Parameter subject: The person's subject.
  * Parameter axis: The reader of the refusal's axis.
- * Returns: The reader of a film second and whether the person is still waiting
- * in the reader's parallel group. It reports whether the read holds the last
- * placed pose there; false for a partner whose cycle the caller holds.
- * When parts of different groups holding the two people
- * read each other.
+ * Returns: Placement findings at the requested film second. The caller
+ * holds the last placed pose for a cycle within the same meeting.
  */
 export function preparePlaceDemandedHumanPerformer(
   self: IHumanPerformanceState,
   person: IAutoMovieMotionHumanSegment.IPerson,
   subject: string,
   axis: DemandAxis,
-): (t: number, meeting: boolean) => boolean {
+): (t: number, meeting: boolean) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const { intended, segments }: IAutoMovieMotionHumanSegment.IPerson = person;
-  return (t: number, meeting: boolean): boolean => {
+  return (t: number, meeting: boolean): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
+    const warnings: IAutoMovieMotionError[] = [];
+    function finding(error: IAutoMovieError.Mapper["schedule" | "motion"]): IAutoMovieMotionError {
+      if (error.domain === "motion") return error;
+      const diagnosed: IAutoMovieMotionError | undefined =
+        error.kind === "callback" ? undefined : createHumanScheduleRefusal(
+          error,
+          (actor: string, capability: string): number =>
+            readHumanPerformanceWhere(self, { subject: actor, capability }).instance,
+        );
+      if (diagnosed !== undefined)
+        return { ...diagnosed, severity: error.severity, source: error };
+      return toHumanMotionError({
+        kind: "participant",
+        axis: axis(),
+        value: subject,
+        reason: error.reason,
+        fix: error.fix,
+        source: error,
+      }, error.location?.filmTime ?? t, error.location?.point, error.severity);
+    }
     function unplaced(): boolean {
       return (
         self.resolving &&
@@ -57,26 +79,33 @@ export function preparePlaceDemandedHumanPerformer(
     }
     while (unplaced() && self.demand !== undefined) {
       const horizon: number | undefined = self.horizon?.(subject);
-      if (horizon !== undefined && t <= horizon) return false;
-      const demanded = self.demand(subject, t);
-      if (!demanded.success) return false;
-      const found = demanded.value;
+      if (horizon !== undefined && t <= horizon) break;
+      const demanded: ReturnType<typeof self.demand> = self.demand(subject, t);
+      for (const warning of demanded.warnings ?? []) warnings.push(finding(warning));
+      if (!demanded.success) return {
+        success: false,
+        value: null,
+        errors: demanded.errors.map(finding),
+        ...(warnings.length === 0 ? {} : { warnings }),
+      };
+      const found: typeof demanded.value = demanded.value;
       if (found === "placed") continue;
       // A partner of the reader's own group whose part is itself waiting on
       // this read (a defence anchored on the strike that reads the defender)
       // is read as placed: the caller holds them at their last placed pose.
-      if (found === "cycle" && meeting) return false;
-      if (found === "cycle")
-        self.diagnostics?.push(toHumanMotionError({
+      if (found === "cycle" && !meeting) {
+        const error: IAutoMovieMotionError = toHumanMotionError({
           kind: "participant",
           axis: axis(),
           value: subject,
           feasible: null,
           reason: `reading ${subject} at ${t.toFixed(2)} s needs ${subject}'s next actions placed, and those read this action in turn: the two read each other`,
           fix: "put the two performers' actions in one parallel group, where each reads the other as far as the other's actions are placed, or let one read the other a reaction time earlier",
-        }, t, segments.at(-1)?.context.entry.posture.root ?? person.initial.root));
-      return false;
+        }, t, segments.at(-1)?.context.entry.posture.root ?? person.initial.root);
+        return { success: false, value: null, errors: [error], ...(warnings.length === 0 ? {} : { warnings }) };
+      }
+      break;
     }
-    return false;
+    return { success: true, value: undefined, ...(warnings.length === 0 ? {} : { warnings }) };
   };
 }

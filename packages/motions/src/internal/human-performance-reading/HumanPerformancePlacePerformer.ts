@@ -1,5 +1,6 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformerReader,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
@@ -36,8 +37,8 @@ export function HumanPerformancePlacePerformer(
   ) => () => IAutoMovieResolvedBones,
   meetings: readonly (number | undefined)[] | undefined,
   named: (id: string, otherwise: string) => string,
-): (subject: string) => IAutoMovieMotionHumanPerformerReader {
-  return (subject: string): IAutoMovieMotionHumanPerformerReader => {
+): (subject: string, notice?: IAutoMovieMotionHumanActionContext["notice"]) => IAutoMovieMotionHumanPerformerReader {
+  return (subject: string, notice?: IAutoMovieMotionHumanActionContext["notice"]): IAutoMovieMotionHumanPerformerReader => {
     const person: number = findHumanPersonSlot(self, subject);
     if (person === -1)
       throw refuseHumanMissing(
@@ -58,6 +59,7 @@ export function HumanPerformancePlacePerformer(
       axis,
       met,
       subject === own ? prepareOwnBones : undefined,
+      notice,
     );
   };
 }

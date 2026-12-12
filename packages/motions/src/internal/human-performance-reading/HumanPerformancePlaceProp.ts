@@ -2,6 +2,7 @@ import { AutoMovieEngineBoneNames } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPlaying,
@@ -37,6 +38,7 @@ import type { IHumanPerformancePropFlightReader } from "../prop-flight/IHumanPer
 import type { IApproach as IHumanPropCatchHandsApproach } from "../prop-interception/human-prop-catch-hands/IApproach";
 import { prepareActive as humanPropFlightPrepareActive } from "./human-prop-flight/prepareActive";
 import { prepareApproach } from "./human-prop-flight/prepareApproach";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareOwnership } from "./human-prop-flight/prepareOwnership";
 import {
   prepareHumanPerformanceProp,
@@ -137,18 +139,25 @@ export function HumanPerformancePlaceProp(
       // pending paths through its horizon on the same clock before the sweep.
       // The action being solved and a partner waiting on it keep their placed
       // poses under the schedule's existing cycle rule.
+      const warnings: IAutoMovieMotionError[] = [];
+      const errors: IAutoMovieMotionError[] = [];
       if (self.demand !== undefined && state!.flying === undefined)
         for (const actor of self.people)
-          if (actor.performer.subject !== own)
-            preparePlaceDemandedHumanPerformer(
+          if (actor.performer.subject !== own) {
+            const placed: ReturnType<ReturnType<typeof preparePlaceDemandedHumanPerformer>> = preparePlaceDemandedHumanPerformer(
               self,
               actor,
               actor.performer.subject,
               (): string => named(subject, "prop"),
             )(t, self.meeting?.(actor.performer.subject) !== undefined);
-
-      if (caught.length === 0) return approach(t, before);
-      return approach(
+            warnings.push(...(placed.warnings ?? []));
+            if (!placed.success) errors.push(...placed.errors);
+          }
+      if (errors.length !== 0) return {
+        success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }),
+      };
+      if (caught.length === 0) return withContactWarnings(approach(t, before), { warnings });
+      return withContactWarnings(approach(
         t,
         before,
         caught.map(
@@ -159,7 +168,7 @@ export function HumanPerformancePlaceProp(
             end: t,
           }),
         ),
-      );
+      ), { warnings });
     }
     const snapshot: (t: number) => IHumanPerformancePropSnapshot =
       prepareHumanPerformancePropSnapshot(prop, frame, (t) => state.travel(t));
