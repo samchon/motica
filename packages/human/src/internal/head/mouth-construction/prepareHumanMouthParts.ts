@@ -80,7 +80,8 @@ export function prepareHumanMouthParts(
         piece.indices.push(index);
       }
     }
-    return arches[jaw] = [enamel, gum];
+    arches[jaw] = [enamel, gum];
+    return arches[jaw];
   }
   let pieces: IHumanMouthPiece[] | undefined;
   function assemble(): IHumanMouthPiece[] {
@@ -89,7 +90,7 @@ export function prepareHumanMouthParts(
     const [bottom, mandible]: [IHumanMouthPiece, IHumanMouthPiece] = arch("lower");
     const name: string = "mouth.tongue";
     const tongue: IAutoMovieConstructionRealization.IRealization = realize(name, leaf(name));
-    return pieces = [top, bottom, maxilla, mandible, {
+    pieces = [top, bottom, maxilla, mandible, {
       name,
       positions: tongue.mesh.positions,
       indices: tongue.mesh.indices,
@@ -98,6 +99,7 @@ export function prepareHumanMouthParts(
           `${node} (${contract}): ${detail}`,
       ),
     }];
+    return pieces;
   }
   return { arch, assemble };
 }
