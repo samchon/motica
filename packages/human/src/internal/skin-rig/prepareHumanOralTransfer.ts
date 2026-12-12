@@ -23,8 +23,7 @@ import { smoothstep5 } from "./smoothstep5";
  */
 export function prepareHumanOralTransfer(input: IHumanOralTransferInput): IHumanOralTransfer | null {
   const { positions, indices, mouth, lining, liningField, pivot, jawWeights, opening }: typeof input = input;
-  // ESTIMATE: use one and a half mucosal thicknesses per lattice cell
-  // and one third of the standard opening as the material chart.
+  // ESTIMATE: use one and a half mucosal thicknesses per lattice cell.
   const cell: number = 1.5 * HUMAN_MOUTH_PRIOR_MUCOSA / 1000;
   const reach: number = 3 * cell;
   const low: number = mouth.menton[1] / 1000;
@@ -100,7 +99,9 @@ export function prepareHumanOralTransfer(input: IHumanOralTransferInput): IHuman
     if (attached[v]) area[i]! *= 32;
     for (let a: number = 0; a < 3; ++a) {
       const j: number = 3 * v + a;
-      const x: number = (positions[j]! - pivot[a]! + opening[j]! / 3) / cell;
+      // The mean along the straight displacement is invariant to
+      // exchanging the two endpoints of the opening.
+      const x: number = (positions[j]! - pivot[a]! + opening[j]! / 2) / cell;
       chart[3 * i + a] = x;
       extent = Math.max(extent, Math.abs(x));
     }

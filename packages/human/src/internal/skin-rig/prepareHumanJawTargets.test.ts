@@ -17,6 +17,7 @@ import { fillHumanMouthLining } from "./fillHumanMouthLining";
 import { prepareHumanJawRedistribution } from "./prepareHumanJawRedistribution";
 import { prepareHumanJawTargets } from "./prepareHumanJawTargets";
 import { prepareHumanLipContact } from "./prepareHumanLipContact";
+import { prepareHumanOralTransfer } from "./prepareHumanOralTransfer";
 
 const NO_FOLLOWERS: IHumanFaceUnitsFollowers = {
   vertices: new Int32Array(0),
@@ -120,6 +121,40 @@ const POSITIONS: number[] = [0.09, 1.47, 0.01, 0.1, 1.5, -0.02, 0.08, 1.46, 0];
 const WEIGHTS: Float64Array = Float64Array.of(1, 0.5, 0);
 
 describe("the jaw share across the oral patch", (): void => {
+  /**
+   * @evidence contracts/development/testing.md#independent-expectations Two translated sheets have the same area and the same material paths when the endpoints are exchanged. Reversing a uniform opening must reverse the transferred displacement.
+   * @evidence contracts/development/testing.md#behavioral-verification Fit a near-contact pair both from the closed state and from the separated state. Compare the stored motion at each corner.
+   */
+  test("opening and closing use the same material neighbours", (): void => {
+    const { mouth }: ReturnType<typeof createHumanSkinTubeFace> = createHumanSkinTubeFace(1);
+    const x: number = mouth.vestibule.x / 1000;
+    const y: number = mouth.stomion / 1000;
+    const h: number = HUMAN_MOUTH_PRIOR_MUCOSA / 1000;
+    function transfer(reverse: boolean): Float64Array {
+      const positions: number[] = [];
+      const moves: number[] = [];
+      for (const side of [-1, 1])
+        for (const [u, v] of [[0, -h], [0, h], [h, 0]] as const) {
+          positions.push(x + u, y + side * (reverse ? h : 0), v);
+          moves.push(0, (reverse ? -side : side) * h, 0);
+        }
+      const opening: Float64Array = Float64Array.from(moves);
+      const fit: ReturnType<typeof prepareHumanOralTransfer> = prepareHumanOralTransfer({
+        positions, indices: [0, 1, 2, 3, 5, 4], mouth, opening, pivot: [x, y, 0],
+        jawWeights: new Float64Array(6), lining: new Uint8Array(6), liningField: null,
+      });
+      assert.ok(fit);
+      fit.apply(opening, (p: readonly number[], out: number[]): void => {
+        for (let a: number = 0; a < 3; ++a) out[a] = p[a]!;
+      });
+      return opening;
+    }
+    const forward: Float64Array = transfer(false);
+    const backward: Float64Array = transfer(true);
+    for (let k: number = 0; k < forward.length; ++k)
+      assert.ok(Math.abs(forward[k]! + backward[k]!) < 1e-12);
+  });
+
   /**
    * @evidence contracts/development/testing.md#independent-expectations Two quarter shares of one joint outweigh every other influence even when the jaw keeps its current share.
    * @evidence contracts/development/testing.md#behavioral-verification Combine a repeated primary entry and inspect all four influence slots.
