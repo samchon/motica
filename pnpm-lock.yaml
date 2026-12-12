@@ -201,7 +201,7 @@ catalogs:
       version: 1.62.0
     playwright-core:
       specifier: ^1.60.0
-      version: 1.60.0
+      version: 1.62.0
   react:
     '@types/react':
       specifier: ^19.2.0
@@ -274,6 +274,7 @@ catalogs:
       version: 5.1.2
 
 overrides:
+  '@wrtnlabs/evidence>typia': ^15.6.0
   nextra>zod: 4.1.12
   nextra-theme-docs>zod: 4.1.12
 
@@ -2721,11 +2722,17 @@ packages:
   '@typia/interface@15.5.0':
     resolution: {integrity: sha512-MT8Y1DXD2OqB9wXAQLyXnMxfi/KIavW0p0/vHLh/YxTdz7g9LOBoy+jboWvq+TDSxMNAtdEBMumxwhJV9kajow==}
 
+  '@typia/interface@15.6.0':
+    resolution: {integrity: sha512-cmKyCtUn3ChNMK6f9ukrci/OEfmDfqr7Z4Dfn4H0+UCKy204quKbZ3KAoJmxYhLxtBCnXL4nxKPQih+Zz9j6Bw==}
+
   '@typia/utils@15.4.1':
     resolution: {integrity: sha512-FZbVanZfCt/0senADKVe85UROUMrAtx5vEMZmftH3+f95Dx0ShNi0cCZATsFKe+Ll3FILe9wqBi4zyk0jMY0Jg==}
 
   '@typia/utils@15.5.0':
     resolution: {integrity: sha512-xMOnM991jjKmhZd/3carQGDWAX4ORyERgovbLhqp51nHr8Yt3AGlsKO6tO3WvShmiw6xB+0Df4eiX/Ot2qT+qw==}
+
+  '@typia/utils@15.6.0':
+    resolution: {integrity: sha512-hSJL9e3X+G4I7fopSw+Q6gGfDP2FPvjskwrerLv8BZfn3ibS7QD+jIBc8kfjQvWIFYxtSTIaASeoDSeBFvN+WA==}
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -4763,10 +4770,10 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  typia@15.5.0:
-    resolution: {integrity: sha512-ZiwOS2p6kDpS3LjEXmx4Kj5o17ly12MWmvkHPC1/8wXQCEYP8nxBXYToL/OC5ZNaD8+iWxcLVmhVv/a5WDRM3g==}
+  typia@15.6.0:
+    resolution: {integrity: sha512-XHkaJH13Y/xEw+tmM3mC4WJQ3t+QWIqkxh4npom74r5rtcLYiN23HN3kRhgat8En/fIv+PkRhy1cXiX8HggbOQ==}
     peerDependencies:
-      ttsc: '>=0.38.0'
+      ttsc: '>=0.40.0'
     peerDependenciesMeta:
       ttsc:
         optional: true
@@ -6210,6 +6217,8 @@ snapshots:
 
   '@typia/interface@15.5.0': {}
 
+  '@typia/interface@15.6.0': {}
+
   '@typia/utils@15.4.1':
     dependencies:
       '@typia/interface': 15.4.1
@@ -6217,6 +6226,10 @@ snapshots:
   '@typia/utils@15.5.0':
     dependencies:
       '@typia/interface': 15.5.0
+
+  '@typia/utils@15.6.0':
+    dependencies:
+      '@typia/interface': 15.6.0
 
   '@ungap/structured-clone@1.4.0': {}
 
@@ -6327,7 +6340,7 @@ snapshots:
       '@typia/interface': 15.4.1
       '@typia/utils': 15.4.1
       tstl: 3.0.0
-      typia: 15.5.0(ttsc@0.40.0(typescript@7.0.2))
+      typia: 15.6.0(ttsc@0.40.0(typescript@7.0.2))
       web-tree-sitter: 0.27.0
       yaml: 2.9.0
     transitivePeerDependencies:
@@ -8898,10 +8911,10 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.0.2
       '@typescript/typescript-win32-x64': 7.0.2
 
-  typia@15.5.0(ttsc@0.40.0(typescript@7.0.2)):
+  typia@15.6.0(ttsc@0.40.0(typescript@7.0.2)):
     dependencies:
-      '@typia/interface': 15.5.0
-      '@typia/utils': 15.5.0
+      '@typia/interface': 15.6.0
+      '@typia/utils': 15.6.0
       randexp: 0.5.3
     optionalDependencies:
       ttsc: 0.40.0(typescript@7.0.2)

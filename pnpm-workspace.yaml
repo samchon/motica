@@ -7,7 +7,7 @@ packages:
 
 catalogs:
   samchon:
-    typia: &typia ^15.5.0
+    typia: &typia ^15.6.0
     "@nestia/e2e": ^14.3.1
     "@wrtnlabs/evidence": ^0.11.1
     tstl: ^3.0.0
@@ -55,6 +55,7 @@ catalogs:
 # Nextra 4.6 validates its layout's props after taking `children` out of them,
 # which zod 4.1 accepts and later zod 4 releases refuse as a missing key.
 overrides:
+  "@wrtnlabs/evidence>typia": *typia
   "nextra>zod": 4.1.12
   "nextra-theme-docs>zod": 4.1.12
 allowBuilds:
