@@ -123,7 +123,7 @@ test("locates each unusable aisle, grid and clearance at the placed office", ():
   assert.equal(result.value, null);
   assert.deepEqual(
     result.errors.map((error: IAutoMovieError): string => error.path),
-    ["room", "desks", "keepClear.door", "keepClear.stairs"],
+    ["$input.room", "$input.desks", "$input.keepClear.door", "$input.keepClear.stairs"],
   );
   for (const error of result.errors) {
     assert.ok(error.domain === "archetype");
@@ -139,7 +139,7 @@ test("reports both a kit-specific gap and an unavailable room", (): void => {
   assert.equal(result.value, null);
   assert.deepEqual(
     result.errors.map((error: IAutoMovieError): string => error.path),
-    ["tableGap", "room"],
+    ["$input.tableGap", "$input.room"],
   );
 });
 
