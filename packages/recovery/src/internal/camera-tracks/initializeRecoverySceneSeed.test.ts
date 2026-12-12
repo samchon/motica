@@ -19,7 +19,8 @@ describe("initializeRecoverySceneSeed", (): void => {
   // second camera sits at a unit baseline from the first.
   const fixture = createRecoverySceneNumericalFixture();
   const charts: IAutoMovieRecoveryCameraChartCreation.IResult[] = requireRecoveryValue(admitRecoveryCameraScene(fixture.input));
-  const tracks: IAutoMovieRecoveryLinkedTrack[] = linkRecoveryCameraTracks(fixture.features, fixture.pairs, fixture.input.budget).tracks;
+  const tracks: IAutoMovieRecoveryLinkedTrack[] =
+    requireRecoveryValue(linkRecoveryCameraTracks(fixture.features, fixture.pairs, fixture.input.budget)).tracks;
   const truth: IAutoMovieRecoveryMapPose = fixture.poses[1];
   function seed(pairs: readonly IAutoMovieRecoveryTrackPair[]): IAutoMovieRecoveryCameraPairEstimate {
     return requireRecoveryValue(initializeRecoverySceneSeed(fixture.input, fixture.features, charts, pairs, tracks, (): undefined => undefined));

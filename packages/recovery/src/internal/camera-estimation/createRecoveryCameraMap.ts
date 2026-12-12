@@ -64,11 +64,14 @@ export function createRecoveryCameraMap(
     );
   if (!seeded.success && seeded.value === null) return { ...seeded, value: null };
   const seed: IAutoMovieRecoveryCameraPairEstimate = seeded.value!;
-  const linked: IAutoMovieRecoveryTrackLinkage = linkRecoveryCameraTracks(
+  const linkage: ReturnType<typeof linkRecoveryCameraTracks> = linkRecoveryCameraTracks(
     features,
     pairs,
     input.budget,
   );
+  if (!linkage.success)
+    return seeded.success ? linkage : { ...linkage, errors: [...seeded.errors, ...linkage.errors] };
+  const linked: IAutoMovieRecoveryTrackLinkage = linkage.value;
   const third: (typeof input.views)[number] = input.views[2]!;
   const result: IAutoMovieRecoveryCameraMapEstimate = {
     schema: "automovie-recovery-camera-map-estimate-v1",

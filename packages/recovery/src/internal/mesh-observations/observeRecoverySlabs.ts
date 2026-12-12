@@ -134,8 +134,12 @@ export function observeRecoverySlabs(
       true,
     );
     const sections: IAutoMovieRecoverySlabs["sections"] = [];
-    function observation(slabs: IAutoMovieRecoverySlabObservation[]): IAutoMovieRecoverySlabs {
-      return {
+    function observation(
+      slabs: IAutoMovieRecoverySlabObservation[],
+      coverage: IAutoMovieRecoveryResult.Coverage,
+      findings: readonly IAutoMovieRecoveryError[],
+    ): IAutoMovieRecoveryResult<IAutoMovieRecoverySlabs> {
+      const value: IAutoMovieRecoverySlabs = {
         name: input.name,
         sourceIdentity: input.sourceIdentity,
         sourceSelectionIdentity: input.sourceSelectionIdentity,
@@ -148,15 +152,23 @@ export function observeRecoverySlabs(
         sections,
         slabs,
       };
+      return completeRecovery(
+        operator, coverage, value,
+        [
+          "Caller source/selection/artifact identities were compared, not hashed; the caller owns byte and registration verification",
+          "Raw contour ordinals, source face sets and admitted closure were verified; symbolic curve names do not verify coefficients, degree, phase, direction, fit error or transverse jets",
+          "No coefficient was read or fitted; failed coefficient resume and generated-surface authorization remain unsupported",
+        ],
+        findings,
+      );
     }
     function interrupted(
       failure: IAutoMovieResult.IFailure<unknown, IAutoMovieRecoveryError>,
       slabs: IAutoMovieRecoverySlabObservation[] = [],
     ): IAutoMovieRecoveryResult<IAutoMovieRecoverySlabs> {
-      return interruptedRecovery(operator, {
-        ...failure,
-        value: sections.length === 0 && slabs.length === 0 ? null : observation(slabs),
-      });
+      return sections.length === 0 && slabs.length === 0
+        ? interruptedRecovery(operator, { ...failure, value: null })
+        : observation(slabs, "partial", [...(failure.warnings ?? []), ...failure.errors]);
     }
     for (const [sectionIndex, saved] of input.savedSections.entries()) {
       stopped = checkpoint();
@@ -243,16 +255,7 @@ export function observeRecoverySlabs(
     if (!observed.success) return interrupted(observed, observed.value ?? []);
     stopped = checkpoint("source-slab-publication");
     if (stopped?.success === false) return interrupted(stopped, observed.value);
-    return completeRecovery<IAutoMovieRecoverySlabs>(
-      operator,
-      partial ? "partial" : "complete",
-      observation(observed.value),
-      [
-        "Caller source/selection/artifact identities were compared, not hashed; the caller owns byte and registration verification",
-        "Raw contour ordinals, source face sets and admitted closure were verified; symbolic curve names do not verify coefficients, degree, phase, direction, fit error or transverse jets",
-        "No coefficient was read or fitted; failed coefficient resume and generated-surface authorization remain unsupported",
-      ],
-    );
+    return observation(observed.value, partial ? "partial" : "complete", observed.warnings ?? []);
   } catch (failure: unknown) {
     return terminateRecovery(
       operator,

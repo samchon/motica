@@ -1,8 +1,11 @@
 import type {
   IAutoMovieRecoveryCameraPairInput,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImageFeaturesExtraction,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseRecoveryCameraBudget } from "../operation-results/refuseRecoveryCameraBudget";
 import { filterRecoveryImageGaussian } from "./filterRecoveryImageGaussian";
 
 /**
@@ -19,6 +22,7 @@ import { filterRecoveryImageGaussian } from "./filterRecoveryImageGaussian";
  * @param view The image and its size.
  * @param policy The detector policy.
  * @param budget The feature and work budget.
+ * @param budgetPath The budget address on the owning camera input.
  * @returns The features, in original integer-pixel-centre coordinates; no
  *   feature is a verified material identity.
  * @see https://www.microsoft.com/en-us/research/wp-content/uploads/2005/06/cvpr05.pdf
@@ -28,7 +32,8 @@ export function extractRecoveryImageFeatures(
   view: IAutoMovieRecoveryCameraPairInput["views"][number],
   policy: IAutoMovieRecoveryCameraPairInput["policy"],
   budget: IAutoMovieRecoveryCameraPairInput["budget"],
-): IAutoMovieRecoveryImageFeaturesExtraction.IResult {
+  budgetPath: string = "$input.budget",
+): IAutoMovieResult<IAutoMovieRecoveryImageFeaturesExtraction.IResult, IAutoMovieRecoveryError.ICameraBudget, null> {
   const pyramid: IExtractRecoveryImageFeaturesPyramidItem[] = [];
   let gray: Float64Array = new Float64Array(view.width * view.height);
   for (let pixel: number = 0; pixel < gray.length; pixel++)
@@ -153,7 +158,10 @@ export function extractRecoveryImageFeatures(
         )
           continue;
         if (candidates.length === budget.maxCandidates)
-          throw new Error("camera-features: valid candidate budget exhausted");
+          return refuseRecoveryCameraBudget(
+            `${budgetPath}.maxCandidates`, candidates.length + 1, budget.maxCandidates,
+            "camera-features: valid candidate budget exhausted",
+          );
         candidates.push({
           x: px * 2 ** level,
           y: py * 2 ** level,
@@ -283,12 +291,15 @@ export function extractRecoveryImageFeatures(
     });
   }
   return {
-    points,
-    rawCorners,
-    validCandidates: candidates.length,
-    selectedBeforeDescriptor: selected.length,
-    zeroDescriptors,
-    invalidSupportDescriptors,
+    success: true,
+    value: {
+      points,
+      rawCorners,
+      validCandidates: candidates.length,
+      selectedBeforeDescriptor: selected.length,
+      zeroDescriptors,
+      invalidSupportDescriptors,
+    },
   };
 }
 

@@ -4,6 +4,7 @@ import type { IAutoMovieRecoveryTrackLinkage } from "@automovie/interface";
 
 import { createRecoveryConflictingSceneFixture } from "../test/recovery/createRecoveryConflictingSceneFixture";
 import { linkRecoveryCameraTracks } from "./linkRecoveryCameraTracks";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("linkRecoveryCameraTracks", (): void => {
   for (const field of ["maxObservations", "maxTracks"] as const)
@@ -23,11 +24,11 @@ describe("linkRecoveryCameraTracks", (): void => {
     const fixture: ReturnType<typeof createRecoveryConflictingSceneFixture> =
       createRecoveryConflictingSceneFixture();
     const linked: IAutoMovieRecoveryTrackLinkage =
-      linkRecoveryCameraTracks(
+      requireRecoveryValue(linkRecoveryCameraTracks(
         fixture.features,
         fixture.pairs,
         fixture.input.budget,
-      );
+      ));
     assert.deepStrictEqual(
       [linked.conflictingComponents, linked.tracks.length],
       [1, 70],

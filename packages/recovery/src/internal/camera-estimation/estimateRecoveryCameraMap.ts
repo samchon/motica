@@ -84,6 +84,8 @@ export function estimateRecoveryCameraMap(
         stable.budget.maxDescriptorPairs,
         (phase: string, completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
           checkpoint(`map-${phase}`, completed, total),
+        "$input.seedBudget",
+        "$input.budget.maxDescriptorPairs",
       );
     if (!observation.success) return interruptedRecovery(operator, { ...observation, value: null });
     const observed: IAutoMovieRecoveryCameraSetObservation = observation.value;
@@ -98,7 +100,6 @@ export function estimateRecoveryCameraMap(
     if (!mapped.success) return interruptedRecovery(operator, mapped);
     const value: IAutoMovieRecoveryCameraMapEstimate = mapped.value;
     const finished: ReturnType<typeof checkpoint> = checkpoint("camera-map-ready", 1, 1);
-    if (finished?.success === false) return interruptedRecovery(operator, { ...finished, value });
     return completeRecovery(
       operator,
       "partial",
@@ -110,6 +111,7 @@ export function estimateRecoveryCameraMap(
         "Supplied intrinsics and rigidity remain assertions; metric scale, covariance, material correspondence truth, unseen geometry and an editable surface remain unobserved",
         "Only seed-supported tracks are triangulated in this version; conflicting and unsupported tracks remain explicit",
       ],
+      [...(mapped.warnings ?? []), ...(finished?.success === false ? finished.errors : [])],
     );
   } catch (error: unknown) {
     return terminateRecovery(

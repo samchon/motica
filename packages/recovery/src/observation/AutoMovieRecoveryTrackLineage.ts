@@ -5,7 +5,6 @@ import type {
   IAutoMovieRecoveryCameraMapPolicy,
   IAutoMovieRecoveryCameraSceneInput,
   IAutoMovieRecoveryImageFeaturesExtraction,
-  IAutoMovieRecoveryImageFeaturesMatching,
   IAutoMovieRecoveryMapObservation,
   IAutoMovieRecoveryMapPose,
   IAutoMovieRecoverySceneTriangulation,
@@ -59,7 +58,7 @@ export namespace AutoMovieRecoveryTrackLineage {
     second: readonly IAutoMovieRecoveryImageFeaturesExtraction.IResult["points"][number][],
     ratio: number,
     maxPairs: number,
-  ): IAutoMovieRecoveryImageFeaturesMatching.IResult {
+  ): ReturnType<typeof matchRecoveryImageFeatures> {
     return matchRecoveryImageFeatures(first, second, ratio, maxPairs);
   }
 

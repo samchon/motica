@@ -85,6 +85,8 @@ export function estimateRecoveryCameraScene(
         stable.budget.maxDescriptorPairs,
         (phase: string, completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
           checkpoint(`scene-${phase}`, completed, total),
+        "$input.seedBudget",
+        "$input.budget.maxDescriptorPairs",
       );
     if (!observation.success) return interruptedRecovery(operator, { ...observation, value: null });
     const observed: IAutoMovieRecoveryCameraSetObservation = observation.value;

@@ -78,7 +78,6 @@ import type {
   IAutoMovieRecoverySectionsInput,
   IAutoMovieRecoverySlabs,
   IAutoMovieRecoverySlabsInput,
-  IAutoMovieRecoveryTrackLinkage,
   IAutoMovieRecoveryTrackPair,
 } from "@automovie/interface";
 
@@ -256,14 +255,14 @@ export namespace AutoMovieRecoveryObservation {
    * Detect multiscale Harris features in one admitted resident RGB8 chart.
    * Positions use the original image's pixel-centre coordinates. Orientations
    * are in radians and descriptors are owned normalized 128-bin arrays.
-   * Candidate overflow throws. The selected-feature limit is applied before
+   * Candidate overflow reports the measured budget overrun. The selected-feature limit is applied before
    * descriptor support checks, so the returned population can be smaller.
    */
   export function extractImageFeatures(
     view: IAutoMovieRecoveryCameraPairInput["views"][number],
     policy: IAutoMovieRecoveryCameraPairInput["policy"],
     budget: IAutoMovieRecoveryCameraPairInput["budget"],
-  ): IAutoMovieRecoveryImageFeaturesExtraction.IResult {
+  ): ReturnType<typeof extractRecoveryImageFeatures> {
     return extractRecoveryImageFeatures(view, policy, budget);
   }
 
@@ -272,13 +271,13 @@ export namespace AutoMovieRecoveryObservation {
    * precomputed feature populations and paired view matches from the same
    * admitted set. A component with two observations from one view is a
    * conflict. The returned tracks keep original view and feature indices.
-   * Exceeding the linked-observation or track ceiling throws.
+   * A budget failure identifies the first exceeded observation or track ceiling.
    */
   export function linkCameraTracks(
     features: readonly IAutoMovieRecoveryImageFeaturesExtraction.IResult[],
     pairs: readonly IAutoMovieRecoveryTrackPair[],
     budget: IAutoMovieRecoveryCameraMapBudget,
-  ): IAutoMovieRecoveryTrackLinkage {
+  ): ReturnType<typeof linkRecoveryCameraTracks> {
     return linkRecoveryCameraTracks(features, pairs, budget);
   }
 
@@ -286,8 +285,8 @@ export namespace AutoMovieRecoveryObservation {
    * Extract features from every admitted resident RGB8 view and match every
    * view pair in both directions. A direction with fewer than two targets needs
    * no descriptor comparisons. Check the total directed work before matching.
-   * The checkpoint reports completed views and pairs, and a thrown checkpoint
-   * aborts the call.
+   * A stopped checkpoint retains completed views and pairs, with actual
+   * comparison work. A thrown checkpoint aborts the call.
    */
   export function observeCameraSet(
     views: readonly IAutoMovieRecoveryCameraView[],

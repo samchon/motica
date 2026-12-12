@@ -105,11 +105,13 @@ export function createRecoveryCameraScene(
         throw error;
       }
     };
-  const linked: IAutoMovieRecoveryTrackLinkage = linkRecoveryCameraTracks(
+  const linkage: ReturnType<typeof linkRecoveryCameraTracks> = linkRecoveryCameraTracks(
     features,
     pairs,
     routing?.execution ?? input.budget,
   );
+  if (!linkage.success) return linkage;
+  const linked: IAutoMovieRecoveryTrackLinkage = linkage.value;
   const trackById: Map<number, (typeof linked.tracks)[number]> = new Map(
     linked.tracks.map(
       (

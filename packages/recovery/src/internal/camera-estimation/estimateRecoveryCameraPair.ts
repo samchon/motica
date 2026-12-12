@@ -5,7 +5,6 @@ import type {
   IAutoMovieRecoveryCameraPairEstimate,
   IAutoMovieRecoveryCameraPairInput,
   IAutoMovieRecoveryImageFeaturesExtraction,
-  IAutoMovieRecoveryImageFeaturesMatching,
   IAutoMovieRecoveryOptions,
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
@@ -85,28 +84,31 @@ export function estimateRecoveryCameraPair(
     const start: ReturnType<typeof checkpoint> = checkpoint("image-features", 0, 2);
     if (start?.success === false) return interruptedRecovery(operator, start);
     for (const view of stable.views) {
-      features.push(
-        extractRecoveryImageFeatures(view, stable.policy, stable.budget),
-      );
+      const extracted: ReturnType<typeof extractRecoveryImageFeatures> =
+        extractRecoveryImageFeatures(view, stable.policy, stable.budget);
+      if (!extracted.success) return interruptedRecovery(operator, extracted);
+      features.push(extracted.value);
       const polled: ReturnType<typeof checkpoint> = checkpoint("image-features", features.length, 2);
       if (polled?.success === false) return interruptedRecovery(operator, polled);
     }
     const matching: ReturnType<typeof checkpoint> = checkpoint("descriptor-matching", 0, 1);
     if (matching?.success === false) return interruptedRecovery(operator, matching);
-    const matches: IAutoMovieRecoveryImageFeaturesMatching.IResult =
+    const matches: ReturnType<typeof matchRecoveryImageFeatures> =
       matchRecoveryImageFeatures(
         features[0]!.points,
         features[1]!.points,
         stable.policy.descriptorDistanceRatio,
         stable.budget.maxDescriptorPairs,
+        "$input.budget.maxDescriptorPairs",
       );
+    if (!matches.success) return interruptedRecovery(operator, matches);
     const matched: ReturnType<typeof checkpoint> = checkpoint("descriptor-matching", 1, 1);
     if (matched?.success === false) return interruptedRecovery(operator, matched);
     const estimated: ReturnType<typeof createRecoveryCameraEstimate> =
       createRecoveryCameraEstimate(
         stable,
         features,
-        matches,
+        matches.value,
         prepared.charts,
         checkpoint,
       );
