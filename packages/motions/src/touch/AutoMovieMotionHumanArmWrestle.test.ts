@@ -6,6 +6,7 @@ import type {
   IAutoMovieMotionHumanArmWrestle,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanSeated,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionMeeting,
   IAutoMovieMotionMeetingKind,
@@ -48,9 +49,12 @@ describe("AutoMovieMotionHumanSocial.armWrestleRole", () => {
     const table = AutoMovieMotionHumanObject.prop("table", requireArchetypeFixture(AutoMovieArchetypeTable.create({ kind: "dining" })), {
       at: { x: 0, y: 0, z: 0 }, yaw: 0,
     });
-    const entries = [
-      seated(body, "challenger", "loser", -0.55, 0, 0),
-      seated(body, "champion", "winner", 0.55, 180, 0.2),
+    // Stand 10 cm ahead of the chair. Place its front edge so the seated
+    // socket, not the preceding standing root, is 55 cm from the clasp.
+    const standing: number = 0.55 + AutoMovieMotionHumanBase.seatPoint(body, chair(body, 0, 0)).z;
+    const entries: ReturnType<typeof seated>[] = [
+      seated(body, "challenger", "loser", -standing, 0, 0),
+      seated(body, "champion", "winner", standing, 180, 0.2),
     ];
     const socket: ReturnType<typeof prepareSocket> = prepareSocket(body);
     const seats: number[] = entries.map(({ role }: ReturnType<typeof seated>): number =>
@@ -178,10 +182,7 @@ function seated(
     phases,
     base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(inPlace, {
       phases, times: { contact: "touch", seated: "settle" },
-      seat: {
-        at: { x: 0, y: body.measure.ankleHeight + body.measure.shank - body.measure.thighRadius, z: z - 0.1 * Math.cos(yaw * Math.PI / 180) },
-        yaw, depth: 0.45,
-      },
+      seat: chair(body, z, yaw),
     })),
     parts: [],
   }));
@@ -193,4 +194,20 @@ function seated(
     entry: { pose, posture }, seated: true,
   };
   return { role, start, base: plan.ends, supports: plan.contacts.filter(({ end }) => end === 1) };
+}
+
+function chair(
+  body: IAutoMovieMotionHumanBody,
+  standing: number,
+  yaw: number,
+): IAutoMovieMotionHumanSeated.ISeat {
+  return {
+    at: {
+      x: 0,
+      y: body.measure.ankleHeight + body.measure.shank - body.measure.thighRadius,
+      z: standing - 0.1 * Math.cos(yaw * Math.PI / 180),
+    },
+    yaw,
+    depth: 0.45,
+  };
 }
