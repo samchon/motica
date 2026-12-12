@@ -1,8 +1,8 @@
 import type { IAutoMovieMesh, IAutoMovieMeshSkin } from "@automovie/interface";
 
-import { resolveMeshPhysicalVertices } from "../mesh-topology/physicalMeshPartition/resolveMeshPhysicalVertices";
 import { prepareSkinPoisson } from "./prepareSkinPoisson";
 import { prepareStretchLimit } from "./prepareStretchLimit";
+import { resolveSkinRepresentatives } from "./resolveSkinRepresentatives";
 
 /**
  * Fit the posed surface to the local skin derivatives, then limit principal
@@ -11,6 +11,7 @@ import { prepareStretchLimit } from "./prepareStretchLimit";
  */
 export function prepareSkinStrain(
   mesh: IAutoMovieMesh,
+  vertex: Int32Array = resolveSkinRepresentatives(mesh),
 ): () => (
   positions: Float64Array,
   read: (vertices: Int32Array, out: Float64Array, slots: Int32Array) => void,
@@ -19,14 +20,6 @@ export function prepareSkinStrain(
   const strain: IAutoMovieMeshSkin.IStrain = skin.strain!;
   const rest: ArrayLike<number> = mesh.positions;
   const count: number = rest.length / 3;
-  const first: Int32Array = new Int32Array(count).fill(-1);
-  const vertex: Int32Array = Int32Array.from(
-    resolveMeshPhysicalVertices(mesh).vertices,
-    (id: number, i: number): number => {
-      if (first[id] === -1) first[id] = i;
-      return first[id]!;
-    },
-  );
   const radius: Float64Array = new Float64Array(count);
   const squares: number[] = strain.radii.map((r: number): number => r * r);
   for (let i: number = 0; i < count; ++i) {
