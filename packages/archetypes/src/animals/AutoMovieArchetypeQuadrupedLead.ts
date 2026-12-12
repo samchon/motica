@@ -1,3 +1,4 @@
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeBuilder } from "../core/AutoMovieArchetypeBuilder";
 import { layQuadrupedLeadArchetype } from "../internal/quadruped-placement/layQuadrupedLeadArchetype";
 import type { AutoMovieArchetypeQuadrupedBody } from "./AutoMovieArchetypeQuadrupedBody";
@@ -13,9 +14,8 @@ export namespace AutoMovieArchetypeQuadrupedLead {
    * @param id Name for the rein affordance on the actual lead midpoint.
    * @param tack Positive finite lengths in metres. Width must fit the neck.
    * @param archetype Producer name used in admission reports.
-   * @throws {IAutoMovieArchetypeError} For nonpositive lengths, a collar wider
-   *   than the neck, or an unrepresentable lead aperture.
-   * @throws {RangeError} For degenerate neck geometry.
+   * @returns Success after laying the fitted parts. Invalid neck geometry,
+   *   lengths or aperture leave the builder untouched and return the findings.
    */
   export function lay<Id extends string, Dimension extends string>(
     builder: AutoMovieArchetypeBuilder<Id, Dimension>,
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeQuadrupedLead {
     id: Id,
     tack: AutoMovieArchetypeQuadrupedLead.IParams,
     archetype: string,
-  ): void {
+  ): AutoMovieArchetype.IAdmission<undefined> {
     return layQuadrupedLeadArchetype<Id, Dimension>(
       builder,
       rig,

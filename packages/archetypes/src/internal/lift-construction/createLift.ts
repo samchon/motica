@@ -1,5 +1,6 @@
 import { AutoMovieEngineBuiltEnvironmentWorkflow } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieEnvironmentContribution,
   IAutoMovieEnvironmentModule,
   IAutoMovieError,
@@ -34,20 +35,24 @@ export function createLift(
 ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEnvironment.ILiftDefinition> {
   const props: AutoMovieArchetypeEnvironment.ILiftProps =
     structuredClone(input);
+  const dimensions: IAutoMovieArchetypeError[] = [];
   if (props.gap <= 0)
-    return refuseArchetypeOperation({
+    dimensions.push(...refuseArchetypeOperation({
       archetype: "lift", kind: "parameter", axis: "gap", value: props.gap,
       reason: "Lift gap must be a positive number of metres.",
       fix: "Provide a positive gap in metres.",
-    });
+    }).errors);
   if (props.landingDepth <= 0)
-    return refuseArchetypeOperation({
+    dimensions.push(...refuseArchetypeOperation({
       archetype: "lift", kind: "parameter", axis: "landingDepth", value: props.landingDepth,
       reason: "Lift landing depth must be a positive number of metres.",
       fix: "Provide a positive landing depth in metres.",
-    });
+    }).errors);
   const schedule: ReturnType<typeof prepareLiftSchedule> = prepareLiftSchedule(props);
-  if (!schedule.success) return schedule;
+  if (!schedule.success)
+    return { ...schedule, errors: [...dimensions, ...schedule.errors] };
+  if (dimensions.length !== 0)
+    return { success: false, value: null, errors: dimensions, warnings: schedule.warnings };
   const windows: Map<string, ILiftInterval[]> = schedule.value;
   function use(
     context: IAutoMovieEnvironmentModule.IContext,
@@ -99,33 +104,37 @@ export function createLift(
     crossing: AutoMovieArchetypeEnvironment.ILiftCrossing,
   ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEnvironment.ILiftTransfer> {
     const { id, stop, direction, start, duration: seconds, lead, landing } = crossing;
-    if (!Object.hasOwn(props.stops, stop))
-      return refuseArchetypeOperation({
+    const crossingErrors: IAutoMovieArchetypeError[] = [];
+    const known: boolean = Object.hasOwn(props.stops, stop);
+    if (!known)
+      crossingErrors.push(...refuseArchetypeOperation({
         archetype: "lift", kind: "site", axis: "stop", value: stop,
         reason: `Lift ${id} has no stop named ${stop}.`,
         fix: "Choose a named stop on this lift.",
-      });
+      }).errors);
     if (id.trim() !== id || id.length === 0)
-      return refuseArchetypeOperation({
+      crossingErrors.push(...refuseArchetypeOperation({
         archetype: "lift", kind: "site", axis: "id", value: id,
         reason: "A transfer must name the lift's scoped instance id.",
         fix: "Supply the placed instance id without surrounding whitespace.",
-      });
+      }).errors);
     if (
       seconds <= 0 ||
-      !windows
+      (known && !windows
         .get(stop)
         ?.some(
           (interval: ILiftInterval): boolean =>
             interval.from <= start && start + seconds <= interval.to,
-        )
+        ))
     )
-      return refuseArchetypeOperation({
+      crossingErrors.push(...refuseArchetypeOperation({
         archetype: "lift", kind: "parameter", axis: seconds <= 0 ? "duration" : "start",
         value: seconds <= 0 ? seconds : start,
         reason: `Lift ${id} stop ${stop} is not fully open and docked throughout the transfer.`,
         fix: "Fit a positive duration entirely inside a docked, open interval.",
-      });
+      }).errors);
+    if (crossingErrors.length !== 0)
+      return { success: false, value: null, errors: crossingErrors };
     const cab: AutoMovieArchetypeEnvironment.ILiftSurface = {
       prop: `${id}/cab`,
       surface: "sill",
@@ -143,5 +152,5 @@ export function createLift(
     };
     return { success: true, value };
   }
-  return { success: true, value: Object.assign(use, { transfer }) };
+  return { ...schedule, value: Object.assign(use, { transfer }) };
 }

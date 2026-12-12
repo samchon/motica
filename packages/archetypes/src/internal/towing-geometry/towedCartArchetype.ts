@@ -1,57 +1,73 @@
 import type {
+  IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieVector3,
   IAutoMovieVehicle,
 } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { ICartAxleWheels } from "../wheeled-carriages/ICartAxleWheels";
-import { towingAxle } from "./towingAxle";
+import { towingCartArchetype } from "./towingCartArchetype";
 
-/**
- * The cart's towed sheet, which `AutoMovieMotionVehicle.tow` trails behind the
- * horse, team or vehicle that draws it.
- */
+/** Read a tow sheet from the coupling and the cart's admitted rolling support. */
 export function towedCartArchetype(
   cart: AutoMovieArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension>,
-): IAutoMovieVehicle.ITowed<AutoMovieArchetypeCart.Affordance> {
-  const coupling: IAutoMovieVector3 = {
-    ...cart.affordance("coupling").frame.translation,
-  };
-  function wheels(left: AutoMovieArchetypeCart.Affordance, right: AutoMovieArchetypeCart.Affordance): ICartAxleWheels {
-    const axle: IAutoMovieVector3 = towingAxle(
-      cart.affordance(left),
-      cart.affordance(right),
-    );
+): AutoMovieArchetype.IAdmission<IAutoMovieVehicle.ITowed<AutoMovieArchetypeCart.Affordance>> {
+  const hitch: ReturnType<typeof cart.affordanceResult> = cart.affordanceResult("coupling");
+  const support: ReturnType<typeof towingCartArchetype> = towingCartArchetype(cart);
+  const warnings: IAutoMovieArchetypeError[] = [
+    ...(hitch.warnings ?? []), ...(support.warnings ?? []),
+  ];
+  if (!hitch.success || !support.success)
     return {
-      axle,
-      wheels: [
-        { spin: left, radius: axle.y },
-        { spin: right, radius: axle.y },
-      ],
+      success: false, value: null, warnings,
+      errors: [...(hitch.success ? [] : hitch.errors), ...(support.success ? [] : support.errors)],
     };
-  }
-  if (
-    cart.affordances.every(
-      (site: { id: string }): boolean => site.id !== "frontAxle",
-    )
-  )
-    return { type: "towed", coupling, ...wheels("leftSpin", "rightSpin") };
-  const rear: ICartAxleWheels = wheels("rearLeftSpin", "rearRightSpin");
-  const front: ICartAxleWheels = wheels("frontLeftSpin", "frontRightSpin");
+  const coupling: IAutoMovieVector3 = { ...hitch.value.frame.translation };
+  const axle: IAutoMovieVector3 = support.value.axle;
+  if (support.value.kind === "singleAxle")
+    return {
+      success: true, warnings,
+      value: { type: "towed", coupling, ...wheels("leftSpin", "rightSpin", axle) },
+    };
+  const { pivot, turn }: typeof support.value.front = support.value.front;
+  const steering: ReturnType<typeof cart.affordanceResult> = cart.affordanceResult(turn);
+  warnings.push(...(steering.warnings ?? []));
+  if (!steering.success) return { ...steering, warnings };
+  const lock: number | undefined = steering.value.travel;
+  if (lock === undefined || !(lock > 0))
+    return {
+      success: false, value: null, warnings,
+      errors: [createArchetypeError({
+        kind: "articulation", axis: turn, path: turn + ".travel",
+        archetype: cart.archetype, value: lock,
+        reason: "The front axle declares no positive steering lock",
+        fix: "give the steering articulation its measured travel in degrees",
+      })],
+    };
   const pitched: boolean = cart.affordances.some(
-    (site: { id: string }): boolean => site.id === "drawbarPitch",
+    (site: IAutoMovieAffordance): boolean => site.id === "drawbarPitch",
   );
   return {
-    type: "towed",
-    coupling,
-    ...rear,
-    front: {
-      pivot: front.axle,
-      turn: "frontAxle",
-      lock: cart.affordance("frontAxle").travel!,
-      ...(pitched ? { pitch: "drawbarPitch" as const } : {}),
-      wheels: front.wheels,
+    success: true, warnings,
+    value: {
+      type: "towed", coupling,
+      ...wheels("rearLeftSpin", "rearRightSpin", axle),
+      front: {
+        pivot, turn, lock,
+        ...(pitched ? { pitch: "drawbarPitch" as const } : {}),
+        wheels: wheels("frontLeftSpin", "frontRightSpin", pivot).wheels,
+      },
     },
   };
+
+  function wheels(
+    left: AutoMovieArchetypeCart.Affordance,
+    right: AutoMovieArchetypeCart.Affordance,
+    centre: IAutoMovieVector3,
+  ): ICartAxleWheels {
+    return { axle: centre, wheels: [{ spin: left, radius: centre.y }, { spin: right, radius: centre.y }] };
+  }
 }

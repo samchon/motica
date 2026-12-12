@@ -486,8 +486,8 @@ export namespace AutoMovieArchetypeEnvironment {
    *   relations hung pieces on and each building's own sweep at its placement
    *   height, and the clearance findings where each building opening's moving
    *   leaf meets a staged piece.
-   * @throws For malformed identity or placement, missing or cyclic references,
-   *   conflicting emitted identities or invalid support or prop declarations.
+   *   A failed placement reports its input and reference findings alongside
+   *   any usable environment. A failed composition leaves no environment.
    */
   export function create(
     recipe: IAutoMovieEnvironmentRecipe,
@@ -504,9 +504,8 @@ export namespace AutoMovieArchetypeEnvironment {
    * pointing from the first room toward the second or outdoors.
    *
    * @param props Floor plans or an exterior shell.
-   * @returns A reusable environment module.
-   * @throws Error for malformed plans, unresolved openings or non-upright
-   *   placements.
+   * @returns A reusable environment module. Placement reports plan, opening
+   *   and orientation findings.
    */
   export function building(props: IBuildingProps): IAutoMovieEnvironmentItem["use"] {
     return createBuilding(props);
@@ -547,9 +546,9 @@ export namespace AutoMovieArchetypeEnvironment {
    * A fitted opening requires a normal approach to its clear section.
    *
    * @param props Named endpoints and the connector's physical dimensions.
-   * @returns A placed environment module supplying geometry, support and route.
-   * @throws Error for missing anchors, incompatible landing heights, an oblique
-   *   fitted opening or invalid flight dimensions.
+   * @returns A module that supplies geometry, support and a route. When it
+   *   cannot connect the endpoints, placement reports anchor, landing,
+   *   alignment or flight dimension findings.
    */
   export function passage(props: IPassageProps): IAutoMovieEnvironmentItem["use"] {
     return createPassage(props);

@@ -16,7 +16,9 @@ export function checkSteeringArchetypeTowing<Id extends string, D extends string
 ): IAutoMovieResult<null, IAutoMovieArchetypeError, number | null> {
   // A front axle turned past its lock at any knot refuses the trajectory, naming the most it needed.
   if (front !== null) {
-    const lock: number = trailer.affordance(front.turn).travel ?? 0;
+    const contact: ReturnType<typeof trailer.affordanceResult> = trailer.affordanceResult(front.turn);
+    if (!contact.success) return contact;
+    const lock: number = contact.value.travel ?? 0;
     let most: number = 0;
     let time: number = 0;
     let preceding: number | null = null;
@@ -46,7 +48,8 @@ export function checkSteeringArchetypeTowing<Id extends string, D extends string
         reason: `the leader's path turns the front axle ${most} degrees, past its ${lock} degree lock`,
         fix: "lead the trailer on wider turns",
         location: { filmTime: time },
-      })]), value: preceding };
+      })]), value: preceding, warnings: contact.warnings };
+    return { ...contact, value: null };
   }
   return { success: true, value: null };
 }

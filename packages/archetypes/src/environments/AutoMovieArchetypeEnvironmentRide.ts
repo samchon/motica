@@ -55,10 +55,9 @@ export namespace AutoMovieArchetypeEnvironmentRide {
    *
    * @param input Path, rigid car with a named threshold and rider contact, time
    *   marks, and named held stops.
-   * @returns An environment module with models, set pieces, prop, support and
-   *   object clip.
-   * @throws On malformed timing, gauge, carrier, threshold or stop positions, or
-   *   if a threshold is not level and side-aligned in its placed stop frame.
+   * @returns A module that places the track, car and boarding platforms.
+   *   Placement reports invalid geometry or timing. A refused boarding stop
+   *   leaves the car clip and independent platforms available.
    */
   export function trackedRide(
     input: IAutoMovieTrackedRide,

@@ -86,8 +86,7 @@ export function liftStopHeights(
         refuse(`stops[${JSON.stringify(id)}].anchor`, value, `${label} sill must lie on the shaft's vertical axis.`, "Align the sill with the upright shaft axis and landing direction.");
       result.push({ id, height: local.y });
   }
-  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
-  if (result.length < 2)
+  if (Object.keys(stops).length < 2)
     refuse("stops", stops, `Lift ${context.id} requires at least two stops.`, "Declare at least two stops.");
   result.sort(
     (a: ILiftStopHeightsStop, b: ILiftStopHeightsStop): number =>

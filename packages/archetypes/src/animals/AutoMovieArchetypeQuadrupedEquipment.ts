@@ -172,7 +172,7 @@ export namespace AutoMovieArchetypeQuadrupedEquipment {
    * @param spheres Additional emitted body spheres, in neutral model metres;
    *   defaults to an empty list and is copied during planning.
    * @returns Completion or the invalid dimensions, rig fit or clearance findings.
-   * @throws {RangeError} If an additional sphere has a nonpositive radius.
+   *   A failed preflight leaves the builder untouched.
    * @throws {Error} If the producer already used one of this equipment's part
    *   identities.
    */
@@ -205,9 +205,7 @@ export namespace AutoMovieArchetypeQuadrupedEquipment {
    *   an empty list, distinct from the ordinary rig envelope.
    * @returns A fixed-size equipment plan with independent additional-sphere
    *   copies, ready for one or more independent emissions.
-   * The failure reports these input findings. For invalid assembly dimensions or
-   *   insufficient body clearance.
-   * @throws {RangeError} For nonpositive additional sphere radii.
+   *   Invalid assembly dimensions, sphere radii or body clearance leave no plan.
    */
   export function prepare(
     rig: AutoMovieArchetypeQuadrupedBody.IRig,
@@ -217,6 +215,6 @@ export namespace AutoMovieArchetypeQuadrupedEquipment {
   ): AutoMovieArchetype.IAdmission<IQuadrupedEquipmentPlan> {
     const prepared: AutoMovieArchetype.IAdmission<IQuadrupedEquipmentPlan> =
       prepareQuadrupedEquipmentArchetype(rig, params, archetype, spheres);
-    return prepared.success ? prepared : refusedArchetypeConstruction(prepared.errors);
+    return prepared.success ? prepared : { ...refusedArchetypeConstruction(prepared.errors), warnings: prepared.warnings };
   }
 }

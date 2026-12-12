@@ -32,6 +32,7 @@ export function createCohortQuadruped<Cohort extends string>(
   AutoMovieArchetypeQuadrupedBody.Dimension
 > {
   const errors: IAutoMovieArchetypeError[] = [...(props.errors ?? [])];
+  const warnings: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeQuadrupedBody.Dimension> =
     new AutoMovieArchetypeDrawSession(
       props.kind,
@@ -95,13 +96,16 @@ export function createCohortQuadruped<Cohort extends string>(
         girth: reference.girth,
       });
     const equipment: IAutoMovieArchetypeError[] = [];
-    const lead: IQuadrupedLeadPlan | undefined =
+    const fitted: ReturnType<typeof prepareQuadrupedLeadPlan> | undefined =
       props.params.lead === undefined
         ? undefined
-        : prepareQuadrupedLeadPlan(rig, props.params.lead, props.kind, equipment);
+        : prepareQuadrupedLeadPlan(rig, props.params.lead, props.kind);
+    warnings.push(...(fitted?.warnings ?? []));
+    if (fitted?.success === false) equipment.push(...fitted.errors);
+    const lead: IQuadrupedLeadPlan | undefined = fitted?.value ?? undefined;
     const addition: CreateCohortQuadrupedAddition | undefined = props.prepare?.(rig, key, equipment);
     for (const error of equipment)
-      if (!errors.some((retained) => retained.axis === error.axis))
+      if (!errors.some((retained: IAutoMovieArchetypeError): boolean => retained.axis === error.axis))
         errors.push(
           supplied !== undefined || candidates.length === 1
             ? error
@@ -118,11 +122,11 @@ export function createCohortQuadruped<Cohort extends string>(
     prepared.set(key, { body, rig, lead, addition });
   }
   if (errors.length > 0)
-    return refusedArchetypeConstruction(errors, (path: string): string => {
+    return { ...refusedArchetypeConstruction(errors, (path: string): string => {
       if (path.startsWith("collar.")) return `lead.${path.slice("collar.".length)}`;
       if (path.startsWith("yoke.") || path.startsWith("pack.")) return `equipment.${path}`;
       return path;
-    });
+    }), warnings };
 
   const models: Partial<
     Record<
@@ -144,7 +148,7 @@ export function createCohortQuadruped<Cohort extends string>(
   }
   const selected: Cohort | undefined = draw.model("cohort", fixed, models).name;
   if (selected === undefined)
-    return refusedArchetypeConstruction([createArchetypeError({
+    return { ...refusedArchetypeConstruction([createArchetypeError({
       kind: "parameter",
       archetype: props.kind,
       axis: "cohort",
@@ -152,7 +156,7 @@ export function createCohortQuadruped<Cohort extends string>(
       feasible: { kind: "alternatives", values: props.names },
       reason: "a whole-reference catalogue must have an eligible choice",
       fix: "supply a supported reference or a nonempty authored catalogue palette",
-    })]);
+    })]), warnings };
   const actual: ICreateCohortQuadrupedPrepared | undefined = prepared.get(
     selected,
   );
@@ -179,7 +183,7 @@ export function createCohortQuadruped<Cohort extends string>(
         emitQuadrupedLeadPlan(actual.lead, builder, "lead");
     },
   });
-  return { success: true, value: data };
+  return { success: true, value: data, warnings };
 
   /**
    * Keep both source figures and complete authored mass inside their physical

@@ -215,9 +215,8 @@ export namespace AutoMovieArchetypeMaterial {
    *
    * @param material The producer's physical reference material.
    * @param archetype The producer named by a refusal.
-   * @returns The admitted physical material.
-   * @throws {IAutoMovieArchetypeError} When the name is absent or
-   *   unrecognized.
+   * @returns The physical material or, for a missing or unknown name,
+   *   the finding with the available material names.
    */
   export function admit(material: Kind | undefined, archetype: string): AutoMovieArchetype.IAdmission<Kind> {
     return admitMaterialArchetype(material, archetype);

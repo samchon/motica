@@ -9,7 +9,8 @@ import type { AutoMovieArchetypeQuadrupedLead } from "../../animals/AutoMovieArc
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { prepareAnnularFitting } from "../equine-equipment/prepareAnnularFitting";
-import { reportArchetypeDrawError } from "../seeded-parameters/reportArchetypeDrawError";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { admitQuadrupedLeadDimensions } from "./admitQuadrupedLeadDimensions";
 import type { IQuadrupedLeadPlan } from "./IQuadrupedLeadPlan";
 
 /**
@@ -19,64 +20,31 @@ export function prepareQuadrupedLeadPlan(
   rig: Pick<AutoMovieArchetypeQuadrupedBody.IRig, "neck" | "poll" | "neckRadius">,
   tack: AutoMovieArchetypeQuadrupedLead.IParams,
   archetype: string,
-): IQuadrupedLeadPlan;
-export function prepareQuadrupedLeadPlan(
-  rig: Pick<AutoMovieArchetypeQuadrupedBody.IRig, "neck" | "poll" | "neckRadius">,
-  tack: AutoMovieArchetypeQuadrupedLead.IParams,
-  archetype: string,
-  errors: IAutoMovieArchetypeError[],
-): IQuadrupedLeadPlan | undefined;
-export function prepareQuadrupedLeadPlan(
-  rig: Pick<AutoMovieArchetypeQuadrupedBody.IRig, "neck" | "poll" | "neckRadius">,
-  tack: AutoMovieArchetypeQuadrupedLead.IParams,
-  archetype: string,
-  errors?: IAutoMovieArchetypeError[],
-): IQuadrupedLeadPlan | undefined {
-  const axis: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-    rig.poll,
-    rig.neck,
-  );
+  maximumWidth?: number,
+): AutoMovieArchetype.IAdmission<IQuadrupedLeadPlan> {
+  const axis: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(rig.poll, rig.neck);
   const length: number = AutoMovieEngineVector3.length(axis);
-  if (length <= 0 || rig.neckRadius <= 0)
-    throw new RangeError("A collar plan requires an actual positive neck");
-  const initial: number | undefined = errors?.length;
-  for (const key of [
-    "width",
-    "thickness",
-    "leadLength",
-    "leadRadius",
-  ] as const)
-    if (tack[key] <= 0 || (key === "width" && tack[key] > length))
-      reportArchetypeDrawError(errors, createArchetypeError({
-        kind: "parameter",
-        archetype,
-        axis: `collar.${key}`,
-        value: tack[key],
-        feasible: {
-          kind: "range",
-          minimum: 0,
-          maximum: key === "width" ? length : null,
-          unit: "m",
-          open: "minimum",
-        },
-        reason:
-          "authored tack lengths must be positive and the collar must fit the actual neck",
-        fix: "supply positive lengths and shorten the collar to fit its neck",
-      }));
-
-  // An infinite diameter marks overflow of doubling the radius.
-  if (2 * tack.leadRadius === Infinity)
-    reportArchetypeDrawError(errors, createArchetypeError({
-      kind: "parameter",
-      archetype,
-      axis: "collar.leadRadius",
-      value: tack.leadRadius,
-      feasible: null,
-      reason: "the lead diameter exceeds the representable grip aperture",
-      fix: "reduce the lead radius",
+  const errors: IAutoMovieArchetypeError[] = [];
+  if (length <= 0)
+    errors.push(createArchetypeError({
+      kind: "parameter", archetype, axis: "neck", value: length,
+      feasible: { kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum" },
+      reason: "The collar needs a neck axis with positive length",
+      fix: "Place the poll away from the neck root",
     }));
-  if (errors?.length !== initial) return undefined;
-
+  if (rig.neckRadius <= 0)
+    errors.push(createArchetypeError({
+      kind: "parameter", archetype, axis: "neckRadius", value: rig.neckRadius,
+      feasible: { kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum" },
+      reason: "The collar needs a neck with positive radius",
+      fix: "Supply the measured neck radius in metres",
+    }));
+  const aperture: ReturnType<typeof admitQuadrupedLeadDimensions> =
+    admitQuadrupedLeadDimensions(tack, archetype, length <= 0 ? undefined : Math.min(length, maximumWidth ?? length));
+  if (!aperture.success)
+    return { ...aperture, errors: [...errors, ...aperture.errors] };
+  if (errors.length !== 0)
+    return { success: false, value: null, errors, warnings: aperture.warnings };
   const centre: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
     AutoMovieEngineVector3.add(rig.neck, rig.poll),
     0.5,
@@ -93,19 +61,19 @@ export function prepareQuadrupedLeadPlan(
     ...attached,
     x: attached.x + tack.leadLength,
   };
-  return {
+  const value: IQuadrupedLeadPlan = {
     from: AutoMovieEngineVector3.subtract(centre, half),
     to: AutoMovieEngineVector3.add(centre, half),
     collar: prepareAnnularFitting(
       rig.neckRadius,
-      rig.neckRadius + tack.thickness,
+      attached.x,
       tack.width,
     ),
     attached,
     end,
     radius: tack.leadRadius,
     length: tack.leadLength,
-    aperture: 2 * tack.leadRadius,
+    aperture: aperture.value,
     frame: AutoMovieArchetypeFrame.facing(
       AutoMovieEngineVector3.scale(
         AutoMovieEngineVector3.add(attached, end),
@@ -115,4 +83,5 @@ export function prepareQuadrupedLeadPlan(
       AutoMovieEngineVector3.create(1, 0, 0),
     ),
   };
+  return { ...aperture, value };
 }

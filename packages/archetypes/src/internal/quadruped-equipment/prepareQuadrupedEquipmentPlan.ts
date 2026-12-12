@@ -24,19 +24,20 @@ import { copyQuadrupedEquipmentSpheres } from "./copyQuadrupedEquipmentSpheres";
  * @param input Emitted additional body spheres in neutral model metres;
  *   defaults to an empty list and is copied once.
  * @returns The empty plan, recording admitted parts and contacts.
- * @throws {RangeError} If an additional sphere radius is not positive.
+ *   A bad additional radius is recorded alongside independent attachment findings.
  */
 export function prepareQuadrupedEquipmentPlan(
   archetype: string,
   input: readonly AutoMovieArchetypeQuadrupedEquipment.ISphere[] = [],
 ): IQuadrupedEquipmentPlan {
-  const spheres: readonly AutoMovieArchetypeQuadrupedEquipment.ISphere[] =
-    copyQuadrupedEquipmentSpheres(input);
+  const copied: ReturnType<typeof copyQuadrupedEquipmentSpheres> =
+    copyQuadrupedEquipmentSpheres(archetype, input);
+  const spheres: readonly AutoMovieArchetypeQuadrupedEquipment.ISphere[] = copied.value;
   const parts: QuadrupedEquipmentPart[] = [];
   const contacts: (IAutoMovieAffordance & {
     id: AutoMovieArchetypeQuadrupedEquipment.Affordance;
   })[] = [];
-  const errors: IAutoMovieArchetypeError[] = [];
+  const errors: IAutoMovieArchetypeError[] = copied.success ? [] : [...copied.errors];
   const plan: IQuadrupedEquipmentPlan = {
     findings: errors,
     bridgeHeight,

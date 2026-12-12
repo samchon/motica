@@ -32,7 +32,6 @@ import { AutoMovieArchetypeRickshaw } from "./AutoMovieArchetypeRickshaw";
 import { AutoMovieArchetypeShoppingTrolley } from "./AutoMovieArchetypeShoppingTrolley";
 import { AutoMovieArchetypeWagon } from "./AutoMovieArchetypeWagon";
 import { AutoMovieArchetypeWheelbarrow } from "./AutoMovieArchetypeWheelbarrow";
-import { prepareArchetypeOperation } from "../internal/seeded-parameters/prepareArchetypeOperation";
 
 /** Constructs the cart archetype from its recipe. */
 export namespace AutoMovieArchetypeCart {
@@ -985,16 +984,12 @@ export namespace AutoMovieArchetypeCart {
    *   pose.
    * @returns Independent model-space metre support: one freely pitching wheel
    *   axle, or grounded front/rear axles with the declared drawbar hinge.
-   * @throws {RangeError} For another producer, invalid wheel-axis geometry or a
-   *   front steering pivot outside its axle.
-   * The failure reports these input findings. If the selected variant lacks a
-   *   required wheel/steering affordance, including a pushed carrier without
-   *   towing roles.
+   *   Unavailable wheel contacts and misaligned axles are reported together.
    */
   export function towing(
     cart: AutoMovieArchetype<Affordance, Dimension>,
   ): AutoMovieArchetype.IAdmission<ArchetypeTowingSupport<Affordance>> {
-    return prepareArchetypeOperation(() => towingCartArchetype(cart));
+    return towingCartArchetype(cart);
   }
 
   /**
@@ -1014,15 +1009,12 @@ export namespace AutoMovieArchetypeCart {
    * @param cart A drawn kind from `create`, in its neutral steering and drawbar
    *   pose.
    * @returns The towed sheet.
-   * @throws {RangeError} For another producer's model or wheels that do not
-   *   share one axle.
-   * The failure reports these input findings. For a kind without a coupling or towing
-   *   wheels, such as a pushed trolley.
+   *   A missing coupling or unusable wheel geometry leaves no sheet.
    */
   export function towed(
     cart: AutoMovieArchetype<Affordance, Dimension>,
   ): AutoMovieArchetype.IAdmission<IAutoMovieVehicle.ITowed<Affordance>> {
-    return prepareArchetypeOperation(() => towedCartArchetype(cart));
+    return towedCartArchetype(cart);
   }
 
   /**
