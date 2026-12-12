@@ -1,6 +1,7 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShape,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -18,6 +19,9 @@ export interface IPrepareMountMaterialSeatContext {
    * The carrier that owns the observed material and its contacts.
    */
   readonly subject: string;
+
+  /** The same reader that supplied the bound seat and treads. */
+  readonly reader: IAutoMovieMotionHumanPropReader;
 
   /**
    * The carrier's world pose at the single material observation.

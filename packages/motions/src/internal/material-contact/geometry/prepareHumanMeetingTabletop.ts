@@ -5,6 +5,7 @@ import {
   AutoMovieEngineRomTolerance,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
@@ -52,7 +53,6 @@ import { prepareHumanMaterialContactPoint } from "./prepareHumanMaterialContactP
 import { prepareHumanMaterialContactWorld } from "./prepareHumanMaterialContactWorld";
 import { refuseTabletopCast } from "./refuseTabletopCast";
 import { refuseTabletopReach } from "./refuseTabletopReach";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Bind the authored tabletop geometry to the shared meeting clock. */
@@ -202,8 +202,9 @@ export function prepareHumanMeetingTabletop(
         ...(source === undefined ? {} : { source }),
       }, instants.stroke);
     }
-    const bound: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-      readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(support.prop), instants.stroke - context.offset);
+    const bound: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding(context, support.prop, instants.stroke - context.offset);
+    warnings.push(...(bound.warnings ?? []));
     if (!bound.success)
       return {
         ...bound,

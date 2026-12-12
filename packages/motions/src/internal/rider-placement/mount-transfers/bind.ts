@@ -5,6 +5,7 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieArchetypeError,
@@ -64,7 +65,9 @@ export function bind(
   )
     return { success: true, value: undefined };
 
-  const prop: IAutoMovieMotionHumanPropReader = context.prop(carrier);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, carrier);
+  if (!binding.success) return binding;
+  const prop: IAutoMovieMotionHumanPropReader = binding.value;
   const prepareSite: IAutoMovieMotionHumanPropReader["prepareSite"] =
     prop.prepareSite;
   const snapshot: IAutoMovieMotionHumanPropReader.ISnapshot | undefined =
@@ -75,7 +78,7 @@ export function bind(
       prop.prop.hasArticulations === true ||
       (shared && prop.prop.point !== undefined))
   )
-    return { success: true, value: undefined };
+    return { ...binding, value: undefined };
   // Stated travels re-pose the carrier over the travels it holds at the start;
   // a carrier that cannot be posed has no material at them.
   const requested: ReturnType<typeof readHumanObjectArticulation> | undefined =
@@ -86,7 +89,7 @@ export function bind(
           ...state,
         });
   const errors: IAutoMovieMotionError[] = [];
-  const warnings: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(binding.warnings ?? [])];
   function report(finding: IAutoMovieArchetypeError): void {
     (finding.severity === "warning" ? warnings : errors).push(
       locateHumanObjectFinding(finding, context.offset, snapshot?.frame.position),
@@ -132,7 +135,7 @@ export function bind(
   };
   const local: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareRelative(named)(ORIGIN);
-  const onDeck = AutoMovieEngineRigidTransform.prepareCompose(local);
+  const onDeck: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> = AutoMovieEngineRigidTransform.prepareCompose(local);
   const halfWidth: number = surface.width / 2;
   const depth: number = surface.depth;
   const deck: SeatBox | undefined = shapes.find(
@@ -155,7 +158,7 @@ export function bind(
   const posture: IAutoMovieMotionHumanPosture = { ...final(), limbs: {} };
   const socket: IAutoMovieHumanoidSurfaces.IFrame =
     context.body.surfaces.sockets.seat;
-  const resolved = prepareResolveHumanPosture(context.body)(posture).pose;
+  const resolved: ReturnType<ReturnType<typeof prepareResolveHumanPosture>>["pose"] = prepareResolveHumanPosture(context.body)(posture).pose;
   const bones: IAutoMovieResolvedBones = preparePoseBones(context.body, [socket.bone])(
     resolved,
   );
@@ -167,7 +170,7 @@ export function bind(
     position: point,
     rotation: world.rotation,
   };
-  const relative = AutoMovieEngineRigidTransform.prepareRelative(basis);
+  const relative: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> = AutoMovieEngineRigidTransform.prepareRelative(basis);
   const pelvis: IPrepareMountSeatSolid[] = prepareHumanColliderPlacement(
     context.body,
   )(bones).flatMap(
@@ -209,6 +212,7 @@ export function bind(
   // anatomical socket even when hips angles displace it from that reference.
   const value: IBound = {
     subject: prop.prop.subject,
+    reader: prop,
     frame: snapshot?.frame,
     named,
     treads: { left: leftTread, right: rightTread },

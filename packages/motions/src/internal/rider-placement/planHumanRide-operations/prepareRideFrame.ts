@@ -53,12 +53,12 @@ export function prepareRideFrame(
     for (const ratio of ratios) {
       const part: ReturnType<typeof site> = site(t + period * ratio);
       warnings.push(...(part.warnings ?? []));
-      if (part.success) frames.push(part.value);
-      else errors.push(...part.errors);
+      if (part.value !== null) frames.push(part.value);
+      if (!part.success) errors.push(...part.errors);
     }
     return errors.length === 0
       ? { success: true, value: mean(frames), warnings }
-      : { success: false, value: null, errors, warnings };
+      : { success: false, value: frames.length === SAMPLES ? mean(frames) : null, errors, warnings };
   }
   return { success: true, value: sample };
 }

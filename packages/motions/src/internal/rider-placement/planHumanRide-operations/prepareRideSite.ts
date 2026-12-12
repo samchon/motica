@@ -1,31 +1,69 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import type { IHumanFrameReader } from "../../reference-frames/IHumanFrameReader";
-import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
+import { isPerformer } from "../../bearing/isPerformer";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
 import { mean } from "./mean";
 
 /**
- * Prepare the world frame of the ridden site, or the midpoint frame of two foot
- * sites, at an action second.
+ * Bind the actual carrier rather than a composite transform. A blocked
+ * articulation can still show a deck at its reachable position.
  */
 export function prepareRideSite(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IRide<string>,
-): IHumanFrameReader["at"] {
-  if (props.feet === undefined) return prepareHumanFrame(context, props.site)().at;
-  const left: IHumanFrameReader["at"] = prepareHumanFrame(context, props.feet.left)().at;
-  const right: IHumanFrameReader["at"] = prepareHumanFrame(context, props.feet.right)().at;
-  return (t: number): ReturnType<IHumanFrameReader["at"]> => {
-    const a: ReturnType<typeof left> = left(t);
-    const b: ReturnType<typeof right> = right(t);
+): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> {
+  type Binding = ReturnType<typeof readHumanPropBinding> | undefined;
+  type Site = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
+  type Sample = ReturnType<Site>;
+
+  function bind(target: IAutoMovieMotionFrameTargetSite): Binding {
+    const entity: string | undefined = target.entity;
+    if (entity === undefined || entity === context.subject || isPerformer(context, entity))
+      return undefined;
+    return readHumanPropBinding(context, entity);
+  }
+
+  function single(target: IAutoMovieMotionFrameTargetSite, binding: Binding): Site {
+    if (binding !== undefined && !binding.success) return (): Sample => binding;
+    const read: Site | undefined = binding?.value.prepareSite?.(target.site);
+    if (read === undefined) return prepareHumanFrame(context, target)().at;
+    return (t: number): Sample => read(context.offset + t);
+  }
+
+  if (props.feet === undefined) return single(props.site, bind(props.site));
+  const { left, right }: IAutoMovieMotionHumanBase.IFeet = props.feet;
+  const first: Binding = bind(left);
+  const shared: boolean = left.entity === right.entity;
+  if (shared && first !== undefined) {
+    if (!first.success) return (): Sample => first;
+    const pair: ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>> | undefined =
+      first.value.prepareSites?.([left.site, right.site]);
+    if (pair !== undefined)
+      return (t: number): Sample => {
+        const sample: ReturnType<typeof pair> = pair(context.offset + t);
+        if (sample.success) return { ...sample, value: mean(sample.value) };
+        return { ...sample, value: sample.value === null ? null : mean(sample.value) };
+      };
+  }
+  const footLeft: Site = single(left, first);
+  const footRight: Site = single(right, shared ? first : bind(right));
+  return (t: number): Sample => {
+    const a: Sample = footLeft(t);
+    const b: Sample = footRight(t);
     if (!a.success || !b.success)
       return withContactWarnings({
         success: false,
-        value: null,
+        value: a.value === null || b.value === null ? null : mean([a.value, b.value]),
         errors: [...(a.success ? [] : a.errors), ...(b.success ? [] : b.errors)],
       }, a, b);
     return withContactWarnings({ success: true, value: mean([a.value, b.value]) }, a, b);

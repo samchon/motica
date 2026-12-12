@@ -4,6 +4,7 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
@@ -53,6 +54,7 @@ import { prepareHumanFrameLocal } from "../../reference-frames/prepareHumanFrame
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
 import { prepareRoot as seatedPrepareRoot } from "../../seated-placement/seated/prepareRoot";
 import { prepareSocket as seatedPrepareSocket } from "../../seated-placement/seated/prepareSocket";
+import type { ISupportKeyBlendPair } from "../../locomotion/ISupportKeyBlendPair";
 import { prepareHumanTrunkPoseIncline } from "../../trunk-pose/prepareHumanTrunkPoseIncline";
 import { prepareHipJoints } from "../equestrian/prepareHipJoints";
 import { HUMAN_MOUNT_AHEAD } from "./HUMAN_MOUNT_AHEAD";
@@ -176,10 +178,15 @@ export function humanMountOffPlan(
       (bearing): boolean =>
         bearing.part === "seat" && bearing.kind === "seat",
     );
-  const seatSupport: ReturnType<typeof prepareHumanMountOffSupportsMaterial> | undefined =
+  const binding: ReturnType<typeof readHumanPropBinding> | undefined =
     sat?.astride === true && seat?.support.kind === "prop"
+      ? readHumanPropBinding(context, seat.support.subject)
+      : undefined;
+  const reader: IAutoMovieMotionHumanPropReader | undefined = binding?.value ?? undefined;
+  const seatSupport: ReturnType<typeof prepareHumanMountOffSupportsMaterial> | undefined =
+    reader !== undefined && seat?.support.kind === "prop"
       ? prepareHumanMountOffSupportsMaterial(
-          context.prop(seat.support.subject),
+          reader,
           seat.support.point,
           context.offset,
           seatOff,
@@ -192,11 +199,12 @@ export function humanMountOffPlan(
       : undefined;
   const footSupport: ReturnType<typeof prepareHumanMountOffSupportsFeet> | undefined =
     sat?.astride === true ? prepareHumanMountOffSupportsFeet(context, footOff) : undefined;
-  const warnings: IAutoMovieMotionError[] = [...(seatSupport?.warnings ?? []), ...(footSupport?.warnings ?? [])];
-  if (seatSupport?.success === false || footSupport?.success === false)
+  const warnings: IAutoMovieMotionError[] = [...(binding?.warnings ?? []), ...(seatSupport?.warnings ?? []), ...(footSupport?.warnings ?? [])];
+  if (binding?.success === false || seatSupport?.success === false || footSupport?.success === false)
     return {
       success: false, value: null, warnings,
       errors: [
+        ...(binding?.success === false ? binding.errors : []),
         ...(seatSupport?.success === false ? seatSupport.errors : []),
         ...(footSupport?.success === false ? footSupport.errors : []),
       ],
@@ -297,10 +305,10 @@ export function humanMountOffPlan(
       ? undefined
       : prepareHumanMountOffSupportsDeparture(carriedSeat, leanAt - seatOff);
   const peak: IPlanFrameAtTilt = incline(relaxed, HUMAN_MOUNT_LEAN);
-  const trunk =
+  const trunk: readonly ISupportKeyBlendPair[] =
     carriedSeat === undefined
       ? []
-      : TRUNK.map((bone: AutoMovieHumanoidBone) => ({
+      : TRUNK.map((bone: AutoMovieHumanoidBone): ISupportKeyBlendPair => ({
           bone,
           read: prepareBlendHumanJointBetween(body, bone)(
             enteredJoints[bone] ?? [0, 0, 0],
@@ -499,7 +507,7 @@ export function humanMountOffPlan(
   for (const side of ["left", "right"] as const) {
     const part: PlanPart = `${side}Foot`;
     if (entry.feet[side].planted) {
-      const held = carriedFeet[side]?.contact;
+      const held: NonNullable<(typeof carriedFeet)[typeof side]>["contact"] | undefined = carriedFeet[side]?.contact;
       contacts.push({
         part,
         kind: "plant",
@@ -805,8 +813,12 @@ export function humanMountOffPlan(
   // The hands' goals over the release: eased from the palms on the thighs
   // to the hanging hands, met at its end (`humanHangingGoals`), hanging
   // after.
-  const prepareReleased = (read: IAutoMovieMotionHumanActionPlan.Read): IAutoMovieMotionHumanActionPlan.Read =>
-    (t, projection, evaluation): IAutoMovieMotionHumanPosture => {
+  function prepareReleased(read: IAutoMovieMotionHumanActionPlan.Read): IAutoMovieMotionHumanActionPlan.Read {
+    return (
+      t: number,
+      projection?: IAutoMovieMotionHumanPosture.Projection,
+      evaluation?: Parameters<IAutoMovieMotionHumanActionPlan.Read>[2],
+    ): IAutoMovieMotionHumanPosture => {
       const clamped: number = Math.min(duration, Math.max(0, t));
       const hanging: IAutoMovieMotionHumanPosture = hung(
         clamped,
@@ -816,10 +828,11 @@ export function humanMountOffPlan(
       if (clamped === handRelease) return hangingGoals(hanging);
       return arms(hanging, 1 - share(clamped / handRelease));
     };
+  }
   const released: IAutoMovieMotionHumanActionPlan = {
     ...swung,
     posture: prepareReleased(swung.posture),
-    preparePosture: (channels) =>
+    preparePosture: (channels: Parameters<NonNullable<IAutoMovieMotionHumanActionPlan["preparePosture"]>>[0]): IAutoMovieMotionHumanActionPlan.Read =>
       prepareReleased(swung.preparePosture?.(channels) ?? swung.posture),
   };
   // Both hands leave the arms the entry shows (the grips a ride ends on)
@@ -847,10 +860,6 @@ export function humanMountOffPlan(
 
   // An iron its rider's leg had swung out (`prepareMountHang`) hangs back
   // against the barrel as its foot leaves it, over that foot's flight.
-  const reader: IAutoMovieMotionHumanPropReader | undefined =
-    sat?.astride === true && seat?.support.kind === "prop"
-      ? context.prop(seat.support.subject)
-      : undefined;
   const travels: Readonly<Record<string, number>> =
     reader?.state?.(context.offset) ?? {};
   const returns: IAutoMovieMotionPropDrive[] = [];

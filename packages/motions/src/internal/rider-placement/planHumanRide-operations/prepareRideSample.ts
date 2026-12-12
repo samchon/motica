@@ -7,7 +7,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { IHumanFrameReader } from "../../reference-frames/IHumanFrameReader";
+import type { prepareRideSite } from "./prepareRideSite";
 import { ZERO_RATE } from "./ZERO_RATE";
 
 /**
@@ -18,9 +18,10 @@ import { ZERO_RATE } from "./ZERO_RATE";
  * in chronological order with the current transform shared by placement.
  */
 export function prepareRideSample(
-  carrier: IHumanFrameReader["at"],
+  carrier: ReturnType<typeof prepareRideSite>,
   share: number,
   opening: IAutoMovieRigidTransform,
+  openingAdmitted: boolean,
 ): (time: number) => IAutoMovieResult<IAutoMovieMotionFrameSample, IAutoMovieMotionError, IAutoMovieMotionFrameSample | null> {
   const h: number = AutoMovieEngineMotionFrame.STEP;
   const perAcceleration: number = 1 / (h * h);
@@ -39,7 +40,7 @@ export function prepareRideSample(
       ...(now.success ? [] : now.errors),
       ...(after?.success === false ? after.errors : []),
     ];
-    if (!now.success) return { success: false, value: null, errors, warnings };
+    if (now.value === null) return { success: false, value: null, errors, warnings };
     const { x, z }: IAutoMovieVector3 = now.value.position;
     // Without both neighbours the root can still follow the measured
     // carrier, but the displayed fallback must not add an inferred lean.
@@ -47,7 +48,8 @@ export function prepareRideSample(
       transform: now.value,
       velocity: ZERO_RATE,
       angularVelocity: ZERO_RATE,
-      acceleration: before?.success && after?.success
+      acceleration: now.success && before?.success && after?.success &&
+        (openingAdmitted || (time !== 0 && time - h !== 0 && time + h !== 0))
         ? {
             x: (after.value.position.x - x + (before.value.position.x - x)) * perAcceleration,
             y: 0,

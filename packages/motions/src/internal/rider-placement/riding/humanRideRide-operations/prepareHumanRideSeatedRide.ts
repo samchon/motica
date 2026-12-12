@@ -4,6 +4,7 @@ import {
   AutoMovieEngineRigidCarrierSample,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
@@ -100,16 +101,22 @@ export function prepareHumanRideSeatedRide(
         reason: `a ride is entered seated on its support, and the performer is ${entered.kind}`,
         fix: "sit on the support's seat first, then ride it",
       }, context.offset);
-  const support: IAutoMovieMotionHumanPropReader = context.prop(on);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, on);
+  const requested: IAutoMovieMotionHumanRide.IPosting | undefined = context.params.rising;
+  const strideTrack: ReturnType<typeof context.cue> | undefined =
+    requested?.type === "cue" ? context.cue(requested.cue) : undefined;
+  const warnings: IAutoMovieMotionError[] = [
+    ...(binding.warnings ?? []), ...(strideTrack?.warnings ?? []),
+  ];
+  const errors: IAutoMovieMotionError[] =
+    strideTrack?.success === false ? [...strideTrack.errors] : [];
+  if (!binding.success) return { ...binding, errors: [...binding.errors, ...errors], warnings };
+  const support: IAutoMovieMotionHumanPropReader = binding.value;
     // A hand that holds a prop and takes no grip of the ride keeps the carriage it brought in, its prop gripped through the ride (`HeldRideArms`).
   const kept: IHeldRideArmsKept = HeldRideArms(context);
   const seated: IAutoMovieMotionHumanPosture = kept.posture;
   const origin: IAutoMovieRigidTransform = support.frame(context.offset);
     // A rising trot stands in the stirrups, so it needs both.
-  const requested: IAutoMovieMotionHumanRide.IPosting | undefined = context.params.rising;
-  const strideTrack = requested?.type === "period" || requested === undefined ? undefined : context.cue(requested.cue);
-  const warnings: IAutoMovieMotionError[] = [...(strideTrack?.warnings ?? [])];
-  const errors: IAutoMovieMotionError[] = strideTrack?.success === false ? [...strideTrack.errors] : [];
   const rising: IAutoMovieMotionHumanRide.IPosting | undefined = strideTrack?.success === false ? undefined : requested;
   const posted: ReturnType<typeof prepareHumanRidePosting> = prepareHumanRidePosting(
       rising === undefined

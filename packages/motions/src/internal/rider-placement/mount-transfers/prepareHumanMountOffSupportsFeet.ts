@@ -1,6 +1,8 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieAffordance,
   AutoMovieHumanoidBone,
   IAutoMovieMotionError,
   IAutoMovieResult,
@@ -68,9 +70,14 @@ export function prepareHumanMountOffSupportsFeet(
   )(entry.pose);
   for (const bearing of held) {
     if (bearing.support.kind !== "prop") continue;
-    const prop: ReturnType<IHumanMountOffSupportsContext["prop"]> = context.prop(
-      bearing.support.subject,
-    );
+    const binding: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding(context, bearing.support.subject);
+    warnings.push(...(binding.warnings ?? []));
+    if (!binding.success) {
+      errors.push(...binding.errors);
+      continue;
+    }
+    const prop: ReturnType<IHumanMountOffSupportsContext["prop"]> = binding.value;
     const name: string | undefined = bearing.support.point;
     const socket:
       | IAutoMovieMotionHumanContactWindowSocketSelection
@@ -78,7 +85,7 @@ export function prepareHumanMountOffSupportsFeet(
     if (
       socket?.type === "point" &&
       !prop.prop.affordances?.some(
-        (site) => site.id === name && site.kind === "stirrup",
+        (site: IAutoMovieAffordance): boolean => site.id === name && site.kind === "stirrup",
       )
     )
       continue;

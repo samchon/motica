@@ -6,6 +6,7 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
@@ -61,7 +62,9 @@ export function prepareBaseAstrideRide(
   const subject: string | undefined = props.site.entity;
   if (subject === undefined || subject === context.subject)
     return noRigidSite("site", props.site, context.offset);
-  const reader: IHumanPerformancePropMaterialReader = context.prop(subject);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!binding.success) return binding;
+  const reader: IHumanPerformancePropMaterialReader = binding.value;
   const prop: IAutoMovieMotionHumanProp = reader.prop;
   const material: IHumanPerformancePropMaterialReader[typeof HUMAN_PERFORMANCE_PROP_MATERIAL] =
     reader[HUMAN_PERFORMANCE_PROP_MATERIAL];
@@ -77,11 +80,20 @@ export function prepareBaseAstrideRide(
   const bones: IAutoMovieResolvedBones = context.body.poseResolution
     .prepareBones([soleLeft.bone, soleRight.bone]).map(context.entry.pose);
   const site: ReturnType<typeof rigidSite> = rigidSite(props.site, "site");
-  if (!site.success) return site;
   const left: ReturnType<typeof plant> = plant("left", soleLeft);
-  if (!left.success) return left;
   const right: ReturnType<typeof plant> = plant("right", soleRight);
-  if (!right.success) return right;
+  const warnings: IAutoMovieMotionError[] = [
+    ...(binding.warnings ?? []), ...(site.warnings ?? []), ...(left.warnings ?? []), ...(right.warnings ?? []),
+  ];
+  if (!site.success || !left.success || !right.success)
+    return {
+      success: false, value: null, warnings,
+      errors: [
+        ...(site.success ? [] : site.errors),
+        ...(left.success ? [] : left.errors),
+        ...(right.success ? [] : right.errors),
+      ],
+    };
   const value: IAutoMovieMotionHumanPreparedPart = entered({
     opening: AutoMovieEngineRigidTransform.prepareCompose(frame)(site.value.local),
     input: { name: "ride.astride", target: props.site },
@@ -93,7 +105,7 @@ export function prepareBaseAstrideRide(
       right.value,
     ],
   });
-  return { success: true, value };
+  return { success: true, value, warnings };
 
   function rigidSite(
     target: IAutoMovieMotionFrameTargetSite,
@@ -101,7 +113,7 @@ export function prepareBaseAstrideRide(
   ): IAutoMovieResult<ISite, IAutoMovieMotionError, null> {
     if (target.entity !== subject) return noRigidSite(axis, target, context.offset);
     const affordance: IAutoMovieAffordance | undefined = prop.affordances?.find(
-      ({ id }): boolean => id === target.site,
+      ({ id }: IAutoMovieAffordance): boolean => id === target.site,
     );
     if (affordance !== undefined)
       return {
@@ -134,7 +146,7 @@ export function prepareBaseAstrideRide(
     const measured: ReturnType<typeof rigidSite> = rigidSite(target, axis);
     if (!measured.success) return measured;
     const peg: ISite = measured.value;
-    const actual = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePointNormal(sole)(
+    const actual: ReturnType<ReturnType<typeof AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePointNormal>> = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePointNormal(sole)(
       bones[AutoMovieEngineBoneIndex[sole.bone]]!,
     );
     const gap: number = AutoMovieEngineVector3.distance(

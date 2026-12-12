@@ -39,7 +39,7 @@ import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotio
 export function planHumanRide(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IRide<string>,
-): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
   if (props.feet !== undefined && props.posture !== "stand")
     return refuseHumanMotion({
       kind: "parameter",
@@ -51,8 +51,12 @@ export function planHumanRide(
   const frame: ReturnType<typeof prepareRideFrame> = prepareRideFrame(context, props);
   if (!frame.success) return frame;
   const opening: ReturnType<typeof frame.value> = frame.value(0);
-  if (!opening.success) return withContactWarnings(opening, frame);
-  const site: IAutoMovieRigidTransform = opening.value;
+  let site: IAutoMovieRigidTransform;
+  if (opening.success) site = opening.value;
+  else {
+    if (opening.value === null) return withContactWarnings({ ...opening, value: null }, frame);
+    site = opening.value;
+  }
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   // The root's frame in the site's frame at the start: site⁻¹ · root.
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
@@ -79,12 +83,12 @@ export function planHumanRide(
     gravity: AutoMovieEngineGravity.STANDARD,
   });
   const sample: ReturnType<typeof prepareRideSample> =
-    prepareRideSample(frame.value, share, site);
+    prepareRideSample(frame.value, share, site, opening.success);
   const attitude: number = props.attitude ?? 0;
   const plan: IHumanPlan = {
     end: props.phases.end,
     events: [],
-    contacts: rideContacts(context, props),
+    contacts: opening.success ? rideContacts(context, props) : [],
     ...(leaned === undefined ? {} : { defaults: [leaned.use] }),
     posture: (t: number): IAutoMovieMotionHumanPosture => {
       const site: IAutoMovieMotionFrameSample | null = readSupportObservation(context, sample(t));
@@ -126,5 +130,5 @@ export function planHumanRide(
       };
     },
   };
-  return withContactWarnings({ success: true, value: plan }, frame, opening);
+  return withContactWarnings({ ...opening, value: plan }, frame);
 }
