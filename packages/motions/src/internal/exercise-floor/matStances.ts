@@ -8,7 +8,7 @@ import type {
 import type { IMatKey } from "./IMatKey";
 import { MAT_POSES } from "./MAT_POSES";
 import type { MatFamily } from "./MatFamily";
-import type { IMatSalutationPoses } from "./matSalutationPoses";
+import type { IMatSalutationPoses } from "./IMatSalutationPoses";
 
 /**
  * The seconds of one move between two keyed stances of a mat exercise: a

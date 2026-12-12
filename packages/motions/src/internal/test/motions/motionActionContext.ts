@@ -206,7 +206,7 @@ export function motionActionContext<P extends object>(
         target.kind === "point"
           ? preparePointAim(target, aiming)
           : target.kind === "self"
-            ? prepareSelfAim(aiming, target.region, target.tangent)
+            ? prepareSelfAim(aiming, target.region)
             : prepareNoneAim(target, aiming);
       return (t: number): ReturnType<HumanAimReader> =>
         read(t, posture);

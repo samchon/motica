@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { AutoMovieArchetypeExerciseBike, AutoMovieArchetypeRowingMachine } from "@automovie/archetypes";
 import { nclose } from "@automovie/config";
 import type {
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanGymMachine,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSeated,
@@ -62,8 +63,15 @@ test("The equipment plan shares one travel with the five material contacts", asy
       AutoMovieMotionHumanSeatedTransitions.sitCarried(before),
     );
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, transfer);
-    const frames = transfer.inputs.map((input) => prepareHumanFrame(before, input.target)(undefined));
-    const posture = read(transfer.end, frames.map((frame) => frame.sample(transfer.end)), undefined, before.entry.posture);
+    const posture: ReturnType<typeof read> = read(
+      transfer.end,
+      transfer.inputs.map(
+        (input: typeof transfer.inputs[number]): IAutoMovieMotionFrameSample =>
+          requireMotionValue(prepareHumanFrame(before, input.target)().sample(transfer.end)),
+      ),
+      undefined,
+      before.entry.posture,
+    );
     return motionActionContext(body, request, { posture, base: { kind: "seated", seat }, props: [prop] });
   }
   const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanWorkout.cycling(seated(cycling, bike)));

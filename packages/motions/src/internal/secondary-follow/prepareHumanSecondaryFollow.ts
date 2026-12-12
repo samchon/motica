@@ -84,11 +84,12 @@ export function prepareHumanSecondaryFollow<Instant extends string>(
     damping: ratio,
     window: humanInfluenceKeys(influence.value),
   });
-  if (tracks.value === null) return withContactWarnings({ ...tracks, value: null }, chain, influence);
+  if (!tracks.success && tracks.value === null)
+    return withContactWarnings({ ...tracks, value: null }, chain, influence);
   return withContactWarnings({
     ...tracks,
     value: prepareHumanPart({
-      tracks: tracks.value,
+      tracks: tracks.value!,
       defaults: [
         ...(frequency === undefined ? [] : [frequency.use]),
         ...(damping === undefined ? [] : [damping.use]),
