@@ -5,6 +5,7 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanRide,
 } from "@automovie/interface";
 
@@ -62,6 +63,38 @@ describe("AutoMovieMotionHumanBase.seatedRide", () => {
       ]),
       [["prop", "absent", 4], ["prop", "lantern", 4], ["prop", "bag", 4]],
     );
+  });
+
+  test("keeps the available hand and the ride when only the other hold is missing", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const seat: vehicleRiderFixture.IFixture = vehicleRiderFixture.create(body, true);
+    const params: IAutoMovieMotionHumanRide.IParams = { on: "carrier", duration: 2 };
+    const result: ReturnType<typeof AutoMovieMotionHumanBase.seatedRide> =
+      AutoMovieMotionHumanBase.seatedRide(motionActionContext(body, params, {
+        posture: seat.posture,
+        props: seat.props,
+        base: { kind: "seated" },
+        supports: [],
+        holds: { left: "lantern", right: "right" },
+        offset: vehicleRiderFixture.OFFSET,
+      }), params);
+    assert.ok(!result.success);
+    assert.equal(result.errors.length, 1);
+    assert.equal(result.errors[0]!.value, "lantern");
+    assert.ok(result.value !== null);
+    assert.equal(result.value.phases.end, 2);
+    assert.equal(result.value.base.holds.length, 1);
+    assert.equal(result.value.base.holds[0]!.prop, "right");
+    assert.equal(result.value.base.holds[0]!.side, "right");
+    const grips: readonly IAutoMovieMotionHumanPreparedContact[] =
+      result.value.base.contacts.filter(
+        (contact: IAutoMovieMotionHumanPreparedContact): boolean => contact.kind === "grip",
+      );
+    assert.equal(grips.length, 1);
+    assert.equal(grips[0]!.part, "rightHand");
+    assert.deepEqual(grips[0]!.support, { kind: "prop", subject: "right" });
+    assert.equal(grips[0]!.start, 0);
+    assert.equal(grips[0]!.end, 1);
   });
 
   test("locates a missing named rider support at the entry second", async (): Promise<void> => {
