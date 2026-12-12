@@ -31,7 +31,7 @@ export function projectHumanLidMargins(
   pitch: number,
 ): void {
   if (side.surface !== undefined) {
-    side.surface(samples, radius, closure, pitch);
+    side.surface.project(samples, radius, closure, pitch);
     return;
   }
   const closed: boolean = closure === 1;

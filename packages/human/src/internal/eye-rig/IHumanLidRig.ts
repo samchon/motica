@@ -4,7 +4,7 @@ import type {
   IAutoMovieHelperBone,
 } from "@automovie/interface";
 
-import type { IHumanLidSample } from "./IHumanLidSample";
+import type { IHumanLidSurface } from "./IHumanLidSurface";
 
 /** The bound eyes' lid helpers, their channel rows and their skin shares. */
 export interface IHumanLidRig {
@@ -59,12 +59,7 @@ export namespace IHumanLidRig {
     margins: readonly [readonly number[], readonly number[]] | undefined;
 
     /** Project a port's lining, shelf and face at one pose-space key. */
-    surface?: (
-      samples: ReadonlyMap<number, IHumanLidSample>,
-      radius: (x: number, y: number, z: number) => number,
-      closure: number,
-      pitch: number,
-    ) => void;
+    surface?: IHumanLidSurface;
 
     /** The angle between the margins over the pupil, degrees. */
     contact: number;

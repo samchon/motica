@@ -102,7 +102,7 @@ export function prepareHumanLidTargets(
     side.vertices.forEach((v: number, i: number): void => {
       const gap: number = side.gaps[i]!;
       const conform: number = 1 - smoothstep(INNER * equator, HUMAN_LID_OUTER * equator, gap);
-      if (conform > 0) near.set(v, [gap, conform]);
+      if (conform > 0 || side.surface?.vertices.has(v)) near.set(v, [gap, conform]);
       const pair: [number, number] = [0, 0];
       for (let s: number = 4 * v; s < 4 * v + 4; ++s) {
         const b: number = input.boneIndices[s]!;
@@ -201,7 +201,7 @@ export function prepareHumanLidTargets(
       // The joint stop's signed sum can differ by roundoff in degrees.
       const closed: boolean = closing >= side.contact - 1e-10;
       const candidates: Set<number> = new Set(near.keys());
-      if (closed && side.margins !== undefined)
+      if (closed && side.surface === undefined && side.margins !== undefined)
         for (const arc of side.margins)
           for (const v of arc) candidates.add(v);
       if (faceShift !== null)

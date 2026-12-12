@@ -17,7 +17,7 @@ import type { IHumanLidSample } from "./IHumanLidSample";
  * Re-evaluate the minimum after each projection since its location can move.
  *
  * Derived contact offset (PhysX, Advanced Collision Detection, shape
- * offsets): the smallest measured midpoint clearance of the rest lining.
+ * offsets): the least clearance over the closed edges at rest.
  * This leaves the thinnest available film between a chord and the globe,
  * including when the adjacent triangle extends inward past that chord.
  * If a coarse rest mesh already pierces the globe, it supports no positive
@@ -38,7 +38,32 @@ export function prepareHumanLidChords(
   samples: ReadonlyMap<number, IHumanLidSample>,
   surface: (x: number, y: number, z: number) => number,
 ) => void {
-  const edges: [number, number, number, boolean, boolean][] = [];
+  function nearest(
+    p: AutoMovieVector3Tuple,
+    q: AutoMovieVector3Tuple,
+    start: number,
+    end: number,
+    surface: typeof radius,
+  ): AutoMovieEngineMath.IBracketedMinimumResult {
+    // Brent samples the interior. Include the two endpoints explicitly
+    // as for Three.js Line3.closestPointToPointParameter with clamping.
+    const length: number = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    if (length === 0) return { at: 0, value: start };
+    function clearance(t: number): number {
+      const u: number = 1 - t;
+      const x: number = u * p[0] + t * q[0];
+      const y: number = u * p[1] + t * q[1];
+      const z: number = u * p[2] + t * q[2];
+      return Math.hypot(x, y, z) - surface(x, y, z);
+    }
+    // Convert the picometre depth resolution to a fraction of this edge.
+    const inner: AutoMovieEngineMath.IBracketedMinimumResult =
+      AutoMovieEngineMath.bracketedMinimum(clearance, 0, 1, 1e-12 / length);
+    if (start <= inner.value && start <= end) return { at: 0, value: start };
+    if (end <= inner.value) return { at: 1, value: end };
+    return inner;
+  }
+  const edges: [number, number, boolean, boolean][] = [];
   let offset: number = Infinity;
   const seen: Map<number, Set<number>> = new Map();
   for (let i: number = 0; i < indices.length; ++i) {
@@ -53,14 +78,11 @@ export function prepareHumanLidChords(
     const freeA: boolean = !margin.has(a);
     const freeB: boolean = !margin.has(b);
     if (!freeA && !freeB) continue;
-    const p: AutoMovieVector3Tuple = points.get(a)!.rest;
-    const q: AutoMovieVector3Tuple = points.get(b)!.rest;
-    const x: number = (p[0] + q[0]) / 2;
-    const y: number = (p[1] + q[1]) / 2;
-    const z: number = (p[2] + q[2]) / 2;
-    const gap: number = Math.hypot(x, y, z) - radius(x, y, z);
+    const p: IHumanLidPoint = points.get(a)!;
+    const q: IHumanLidPoint = points.get(b)!;
+    const gap: number = nearest(p.rest, q.rest, p.gap, q.gap, radius).value;
     offset = Math.min(offset, Math.max(0, gap));
-    if (gap >= 0) edges.push([a, b, gap, freeA, freeB]);
+    if (gap >= 0) edges.push([a, b, freeA, freeB]);
   }
   return (
     samples: ReadonlyMap<number, IHumanLidSample>,
@@ -69,29 +91,29 @@ export function prepareHumanLidChords(
     // A virtual sample cannot repair a penetrating endpoint pinned
     // to the closure curve. Reject that binding before solving for
     // the other end with arbitrarily small barycentric weight.
-    for (const v of margin.keys()) {
+    const clearance: Map<number, number> = new Map();
+    function gap(v: number): number {
+      const known: number | undefined = clearance.get(v);
+      if (known !== undefined) return known;
       const point: AutoMovieVector3Tuple = samples.get(v)!.point;
-      if (Math.hypot(...point) < surface(...point))
-        throw new Error("A pinned posterior eyelid vertex entered the globe");
+      const value: number = Math.hypot(...point) - surface(...point);
+      clearance.set(v, value);
+      return value;
     }
-    for (const [a, b, gap, freeA, freeB] of edges) {
+    for (const v of margin.keys())
+      if (gap(v) < 0)
+        throw new Error("A pinned posterior eyelid vertex entered the globe");
+    for (const [a, b, freeA, freeB] of edges) {
       const p: AutoMovieVector3Tuple = samples.get(a)!.point;
       const q: AutoMovieVector3Tuple = samples.get(b)!.point;
-      function clearance(t: number): number {
-        const u: number = 1 - t;
-        const x: number = u * p[0] + t * q[0];
-        const y: number = u * p[1] + t * q[1];
-        const z: number = u * p[2] + t * q[2];
-        return Math.hypot(x, y, z) - surface(x, y, z);
-      }
+      // The margin can move closer during closure. Its own clearance
+      // limits the offset attainable by the free end of this edge.
+      const target: number = Math.min(offset, freeA ? Infinity : gap(a), freeB ? Infinity : gap(b));
       let previous: number = -Infinity;
       for (;;) {
-        // Use the picometre depth tolerance in addition to Brent's relative tolerance.
-        const length: number = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-        if (length === 0) break;
         const minimum: AutoMovieEngineMath.IBracketedMinimumResult =
-          AutoMovieEngineMath.bracketedMinimum(clearance, 0, 1, 1e-12 / length);
-        if (minimum.value >= offset || minimum.value <= previous) break;
+          nearest(p, q, gap(a), gap(b), surface);
+        if (minimum.value >= target || minimum.value <= previous) break;
         previous = minimum.value;
         const t: number = minimum.at;
         const u: number = 1 - t;
@@ -101,13 +123,15 @@ export function prepareHumanLidChords(
         const mass: number = (freeA ? u * u : 0) + (freeB ? t * t : 0);
         const distance: number = Math.hypot(x, y, z);
         if (mass === 0 || distance === 0) break;
-        const scale: number = (gap - minimum.value) / (distance * mass);
+        const scale: number = (target - minimum.value) / (distance * mass);
         if (freeA) {
+          clearance.delete(a);
           p[0] += x * u * scale;
           p[1] += y * u * scale;
           p[2] += z * u * scale;
         }
         if (freeB) {
+          clearance.delete(b);
           q[0] += x * t * scale;
           q[1] += y * t * scale;
           q[2] += z * t * scale;

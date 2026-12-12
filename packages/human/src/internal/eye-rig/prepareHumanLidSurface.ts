@@ -130,12 +130,12 @@ export function prepareHumanLidSurface(
   const first: IHumanLidPoint = points.get(margins[0][0]!)!;
   const last: IHumanLidPoint = points.get(margins[0].at(-1)!)!;
   const rotation: ReturnType<typeof prepareHumanLidTurn> = prepareHumanLidTurn(first, last, centre);
-  return (
+  function project(
     samples: ReadonlyMap<number, IHumanLidSample>,
     radius: (x: number, y: number, z: number) => number,
     closure: number,
     pitch: number,
-  ): void => {
+  ): void {
     const turn: ReturnType<typeof rotation> = rotation(pitch);
     const close: number = Math.max(0, closure);
     const deltas: Map<number, AutoMovieVector3Tuple> = new Map();
@@ -191,5 +191,6 @@ export function prepareHumanLidSurface(
         for (let axis: number = 0; axis < 3; ++axis) point[axis]! *= scale;
       }
     }
-  };
+  }
+  return { vertices: new Set([...points.keys(), ...face]), project };
 }

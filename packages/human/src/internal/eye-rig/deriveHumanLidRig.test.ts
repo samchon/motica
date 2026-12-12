@@ -123,6 +123,57 @@ function syntheticLids(): {
 }
 
 describe("deriveHumanLidRig", (): void => {
+  /** Project the free second vertex while the first and third stay pinned. */
+  function projectTriangle(
+    rest: readonly AutoMovieVector3Tuple[],
+    free: AutoMovieVector3Tuple = rest[1]!,
+  ): ReadonlyMap<number, IHumanLidSample> {
+    const points: Map<number, IHumanLidPoint> = new Map();
+    const samples: Map<number, IHumanLidSample> = new Map();
+    rest.forEach((p: AutoMovieVector3Tuple, v: number): void => {
+      const gap: number = Math.hypot(...p) - RADIUS;
+      points.set(v, {
+        rest: p, latitude: Math.atan2(p[2], Math.hypot(p[0], p[1])),
+        elevation: Math.atan2(p[1], p[0]), gap,
+        spread: 0, turn: 0, roll: 0, lift: 0,
+      });
+      const point: AutoMovieVector3Tuple = v === 1 ? [...free] : [...p];
+      samples.set(v, {
+        point, posed: [...point], gap, upper: 0, lower: 0, conform: 1,
+      });
+    });
+    function radius(): number {
+      return RADIUS;
+    }
+    const project: ReturnType<typeof prepareHumanLidChords> =
+      prepareHumanLidChords(points, [0, 1, 2], new Map([[0, 0], [2, 0]]), radius);
+    project(samples, radius);
+    return samples;
+  }
+
+  /**
+   * A stationary chord's nearest point can lie anywhere on the closed interval.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation The
+   * radial edge is closest at its pinned end. The oblique edge is closest
+   * between that end and the midpoint. Neither needs a correction.
+   * @evidence contracts/development/testing.md#behavioral-verification Bind
+   * and project the lining with the same spherical surface on both calls.
+   * @evidence contracts/development/testing.md#independent-expectations The
+   * whole triangle lies in the half-space x > RADIUS. A rest sample stays
+   * fixed even if the edge midpoint has more clearance than the pin.
+   */
+  test.each([0, 0.18])("a clear resting lining stays fixed at angle %s", (angle: number): void => {
+    const r: number = 1.01 * RADIUS;
+    const length: number = 1.02 * RADIUS;
+    const rest: AutoMovieVector3Tuple[] = [
+      [r, 0, 0], [length * Math.cos(angle), length * Math.sin(angle), 0], [r, 0, r],
+    ];
+    const samples: ReadonlyMap<number, IHumanLidSample> = projectTriangle(rest);
+    for (const [v, sample] of samples)
+      assert.deepEqual(sample.point, rest[v]);
+  });
+
   /**
    * A lining triangle has one movable corner and a fixed posterior edge.
    *
@@ -143,26 +194,9 @@ describe("deriveHumanLidRig", (): void => {
     const rest: AutoMovieVector3Tuple[] = [
       [r, 0, 0], [r * Math.cos(angle), r * Math.sin(angle), 0], [r, 0, 3 * r],
     ];
-    const points: Map<number, IHumanLidPoint> = new Map();
-    const samples: Map<number, IHumanLidSample> = new Map();
-    rest.forEach((p: AutoMovieVector3Tuple, v: number): void => {
-      const point: AutoMovieVector3Tuple = v === 1
-        ? [length * Math.cos(turn), length * Math.sin(turn), 0]
-        : [...p];
-      const gap: number = Math.hypot(...p) - RADIUS;
-      points.set(v, {
-        rest: p, latitude: Math.atan2(p[2], Math.hypot(p[0], p[1])),
-        elevation: Math.atan2(p[1], p[0]), gap,
-        spread: 0, turn: 0, roll: 0, lift: 0,
-      });
-      samples.set(v, {
-        point, posed: [...point], gap,
-        upper: 0, lower: 0, conform: 1,
-      });
-    });
-    const project: ReturnType<typeof prepareHumanLidChords> =
-      prepareHumanLidChords(points, [0, 1, 2], new Map([[0, 0], [2, 0]]), (): number => RADIUS);
-    project(samples, (): number => RADIUS);
+    const samples: ReadonlyMap<number, IHumanLidSample> = projectTriangle(rest, [
+      length * Math.cos(turn), length * Math.sin(turn), 0,
+    ]);
     // The bound is the same picometre resolution as the depth projection.
     for (const v of [0, 2])
       for (let axis: number = 0; axis < 3; ++axis)
@@ -567,13 +601,25 @@ describe("deriveHumanLidRig", (): void => {
     }
   });
 
-  test.each([false, true])("both eyes keep blink clearance with a remote canthus %s", (remote: boolean): void => {
-    const { rig, restBones, lids, positions } = syntheticLids();
-    if (remote)
+  /**
+   * Exercise the band with and without a posterior edge beyond its reach.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation The
+   * remote canthi are outside the radial band and have no helper weights.
+   * @evidence contracts/development/testing.md#behavioral-verification Run
+   * every blink key through binding, target preparation and skinning.
+   * @evidence contracts/development/testing.md#independent-expectations Every
+   * vertex stays outside the globe, and the posterior band keeps the 0.05 mm
+   * clearance budget of #5091.
+   */
+  test.each(["none", "points", "triangles"])("both eyes keep blink clearance with remote canthi on %s", (remote: string): void => {
+    const { rig, restBones, lids, positions }: ReturnType<typeof syntheticLids> = syntheticLids();
+    const indices: number[] = [];
+    if (remote !== "none")
       for (const side of lids.sides) {
         // The port boundary can include a canthus beyond the conforming
         // band. Both margin paths still meet there at closure.
-        const [x, y, z] = side.centre;
+        const [x, y, z]: typeof side.centre = side.centre;
         const start: number = positions.length / 3;
         positions.push(x + RADIUS, y, z - RADIUS, x + RADIUS, y, z + RADIUS);
         const upper: number = side.vertices.find((v: number): boolean =>
@@ -584,6 +630,16 @@ describe("deriveHumanLidRig", (): void => {
         )!;
         assert.ok(Number.isInteger(upper) && Number.isInteger(lower));
         side.margins = [[start, upper, start + 1], [start, lower, start + 1]];
+        if (remote === "triangles") {
+          // Each canthus, the centre margin and its lateral neighbour
+          // form a triangle of the lining on the synthetic sphere.
+          indices.push(start, upper, upper - 1, start + 1, lower, lower + 1);
+          const gap: number = Math.SQRT2 * RADIUS - side.radius(RADIUS, 0, RADIUS);
+          side.vertices.push(start, start + 1);
+          side.gaps = Float64Array.from([...side.gaps, gap, gap]);
+          lids.upper = Float64Array.from([...lids.upper, 0, 0]);
+          lids.lower = Float64Array.from([...lids.lower, 0, 0]);
+        }
       }
     const skeleton: IAutoMovieSkeleton = { ...rig.skeleton, helpers: lids.helpers };
     const resolve: ReturnType<typeof AutoMovieEngineKinematics.prepareResolvePose> =
@@ -597,12 +653,14 @@ describe("deriveHumanLidRig", (): void => {
       ...lids.helpers.map((h: IAutoMovieHelperBone): AutoMovieSkinJoint => h.bone),
     ];
     const count: number = positions.length / 3;
+    const coordinates: number[] = new Array<number>(positions.length).fill(0);
+    for (const v of indices) coordinates[3 * v] = 1;
     const boneIndices: number[] = new Array<number>(4 * count).fill(0);
     const weights: number[] = new Array<number>(4 * count).fill(0);
     for (let v: number = 0; v < count; ++v) weights[4 * v] = 1;
     weighHumanLids(
       lids, palette, boneIndices, weights,
-      { positions, indices: [], coordinates: [], owners: [] },
+      { positions, indices, coordinates, owners: ["head", "eye.pocket"] },
       Int32Array.from({ length: count }, (_: unknown, i: number): number => i),
     );
     const targets: IAutoMovieMeshMorphTarget[] = prepareHumanLidTargets({
@@ -618,7 +676,7 @@ describe("deriveHumanLidRig", (): void => {
       follow,
       skeleton,
       carried: [],
-      // The fixture is a point cloud. Store its sparse shifts without a normal fan.
+      // Store sparse shifts directly. These checks read positions only.
       shape: (
         shift: Float64Array,
         moved: readonly number[],
