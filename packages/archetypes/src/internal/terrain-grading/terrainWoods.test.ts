@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { expect, test } from "vitest";
-import type { IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe } from "@automovie/interface";
 
 import { bakeTerrainHeight } from "./bakeTerrainHeight";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
@@ -74,6 +74,23 @@ test("refuses a bad spacing, scale, species, outline or count", (): void => {
   assert.ok(!full.success);
   expect(full.errors[0]).toMatchObject({ domain: "archetype", axis: "woods.stand.count" });
   assert.equal(full.value?.instanceSets[0]?.count, sites({}).length);
+});
+
+test("reports all independent wood inputs before allocating the grid", (): void => {
+  const result: ReturnType<typeof terrainWoods> = terrainWoods(CONTEXT, recipe({
+    spacing: 0,
+    scale: -1,
+    count: 0,
+    outline: [{ x: 0, z: 5 }, { x: 40, z: 5 }, { x: 40, z: 30 }],
+    species: { whiteOak: 0 },
+  }), GROUND, open);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieArchetypeError): string => error.axis),
+    ["woods.stand.spacing", "woods.stand.scale", "woods.stand.count",
+      "woods.stand.outline", "woods.stand.species"],
+  );
 });
 
 function refused(woods: Partial<IAutoMovieTerrainRecipe.IWoods>) {

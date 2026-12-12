@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { expect, test } from "vitest";
-import type { IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieEnvironmentModule, IAutoMovieTerrainRecipe } from "@automovie/interface";
 
 import { deriveArchetypeSeed } from "../seeded-parameters/deriveArchetypeSeed";
 import { createTreeArchetype } from "../vegetation-geometry/createTreeArchetype";
@@ -56,6 +56,27 @@ test("refuses a count outside 1 to 100,000, and a grove past the parcel's edge",
     });
   assert.match(refused(terrainTrees(CONTEXT, recipe({ center: { x: 5, z: 20 }, radius: 8, count: 3 }), GROUND, open)).reason, /must fit inside the parcel/);
   assert.match(refused(terrainTrees(CONTEXT, recipe({ center: { x: 30, z: 20 }, radius: 0, count: 3 }), GROUND, open)).reason, /positive radius and scale/);
+});
+
+test("keeps only the valid grove alongside every invalid disk dimension", (): void => {
+  const result: ReturnType<typeof terrainTrees> = terrainTrees(CONTEXT, {
+    size: { width: 60, depth: 40 },
+    trees: {
+      dry: { center: { x: 12, z: 12 }, radius: 0, scale: -1, count: 0 },
+      live: { center: { x: 30, z: 20 }, radius: 6, count: 8 },
+    },
+  }, GROUND, open);
+  assert.ok(!result.success);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieArchetypeError): string => error.axis),
+    ["trees.dry.radius", "trees.dry.scale", "trees.dry.count"],
+  );
+  assert.ok(result.value !== null);
+  assert.equal(result.value.models.length, 1);
+  assert.equal(result.value.models[0]!.id, "park/trees/live/prototype");
+  assert.equal(result.value.instanceSets.length, 1);
+  assert.equal(result.value.instanceSets[0]!.id, "park/trees/live");
+  assert.equal(result.value.instanceSets[0]!.count, 8);
 });
 
 function refused(result: ReturnType<typeof terrainTrees>) {

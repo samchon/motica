@@ -3,12 +3,15 @@ import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFi
 import { test } from "vitest";
 import type {
   IAutoMovieEnvironmentContribution,
+  IAutoMovieError,
   IAutoMovieEnvironmentModule,
   IAutoMovieFurnishingLayout,
   IAutoMovieModel,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { createLivingRoomKit } from "./createLivingRoomKit";
+import { createOfficeKit } from "./createOfficeKit";
 import { furnishRoom } from "./furnishRoom";
 import type { IFurnishRoomGrid } from "./IFurnishRoomGrid";
 import { prepareFurnishRoomLayout } from "./prepareFurnishRoomLayout";
@@ -104,6 +107,40 @@ test("refuses one group past the grid's capacity with the count that fits", (): 
   assert.equal(full.reason, "cannot fit 9 groups (8 available)");
   const empty = requireFurnishingRefusal(furnish({ room: { width: 2, depth: 2 }, aisle: 1 }, 1));
   assert.deepEqual(empty.feasible, { kind: "alternatives", values: [] });
+});
+
+test("locates each unusable aisle, grid and clearance at the placed office", (): void => {
+  const result: IAutoMovieEnvironmentModule.IResult = createOfficeKit({
+    ...LAYOUT,
+    aisle: 0,
+    desks: 0,
+    keepClear: {
+      door: { x: 0, z: 0, width: 0, depth: 1 },
+      stairs: { x: 4.5, z: 0, width: 1, depth: 1 },
+    },
+  })(CONTEXT);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieError): string => error.path),
+    ["room", "desks", "keepClear.door", "keepClear.stairs"],
+  );
+  for (const error of result.errors) {
+    assert.ok(error.domain === "archetype");
+    assert.equal(error.archetype, "hall");
+  }
+});
+
+test("reports both a kit-specific gap and an unavailable room", (): void => {
+  const result: IAutoMovieEnvironmentModule.IResult = createLivingRoomKit({
+    room: { width: 0, depth: 6 }, tableGap: -1,
+  }, 0.4)(CONTEXT);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieError): string => error.path),
+    ["tableGap", "room"],
+  );
 });
 
 test("refuses a count below one", (): void => {
