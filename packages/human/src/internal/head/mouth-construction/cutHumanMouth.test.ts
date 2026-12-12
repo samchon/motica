@@ -18,6 +18,7 @@ import type {
   IAutoMovieHumanSkinInstance,
   IAutoMovieHumanSkinInstanceUpdateResult,
   IAutoMovieMesh,
+  IAutoMovieMeshCrossing,
   IAutoMovieResolvedBone,
   IAutoMovieSignedMeshQueryHit,
   IAutoMovieSolidSurface,
@@ -41,6 +42,7 @@ import { prepareHumanVisemeInspection } from "../../../capture/viseme/prepareHum
 import { prepareHumanSkin } from "../../skin-rig/prepareHumanSkin";
 import { createHumanSkinTubeFrames } from "../../test/skin-rig/createHumanSkinTubeFrames";
 import { prepareHumanMouthLiningQuery } from "../../skin-rig/prepareHumanMouthLiningQuery";
+import { readHumanMouthRimSides } from "../../skin-rig/readHumanMouthRimSides";
 import { HUMAN_MOUTH_CLOSED } from "../mouth/HUMAN_MOUTH_CLOSED";
 import { humanMouthContactAt } from "../mouth/humanMouthContactAt";
 import { humanMouthVestibuleWall } from "../mouth/humanMouthVestibuleWall";
@@ -317,6 +319,34 @@ describe("cutHumanMouth", (): void => {
         assert.ok(Vector.dot(leaving, [-1, 0, 0]) > 1 - 1e-9, `clock ${clock}: the lining leaves along ${leaving}`);
       }
     }
+  });
+
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Read the registered sides on the realized port with the actual band triangulation.
+   * @evidence contracts/development/testing.md#independent-expectations Opposite samples have the same lateral chart position. The higher sample belongs to the upper lip even next to a corner.
+   */
+  test("opposite rims keep distinct sides up to both commissures", (): void => {
+    const { indices, coordinates, owners }: IAutoMovieConstructionRealization.IRealization["mesh"] = made.real.mesh;
+    const crease: Map<number, number> = new Map();
+    const sides: Int8Array = readHumanMouthRimSides(indices, coordinates, owners, crease);
+    assert.equal(crease.size, rim.length);
+    for (const [v, host] of crease) {
+      const clock: number = coordinates[3 * v + 2]!;
+      const gap: number = Vector.norm(Vector.sub(made.point(host), band.jet(0, clock).p));
+      assert.ok(gap < 1e-6, `column ${clock} leaves its host by ${gap} mm`);
+    }
+    const right: number = rim.indexOf(rim.reduce((a: number, b: number): number =>
+      made.point(a)[2] > made.point(b)[2] ? a : b,
+    ));
+    const failures: string[] = [];
+    for (let i: number = 1; i < rim.length / 2; ++i) {
+      const a: number = rim[(right + i) % rim.length]!;
+      const b: number = rim[(right + rim.length - i) % rim.length]!;
+      const side: number = Math.sign(made.point(a)[1] - made.point(b)[1]);
+      if (!side || sides[a] !== side || sides[b] !== -side)
+        failures.push(`pair ${a}/${b} expected ${side}/${-side}, got ${sides[a]}/${sides[b]}`);
+    }
+    assert.deepEqual(failures, []);
   });
 
   test("lines the mouth watertight from the rim", (): void => {
@@ -763,6 +793,52 @@ describe("cutHumanMouth", (): void => {
         const count: number = measure(probe.partPositions("mouth.tongue")).crossings.length;
         if (count) violations.push(`${entry.name} crosses ${count} triangle pairs`);
       }
+    } finally {
+      probe.dispose();
+    }
+    assert.deepEqual(violations, []);
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Check the skin, the lip junctions and the lining as one surface during jaw and speech motion.
+   * @evidence contracts/development/testing.md#behavioral-verification Pose every viseme and the full opening on a cut, bound synthetic face.
+   * @evidence contracts/development/testing.md#independent-expectations Translating a lip may close the fissure but cannot put one material triangle through another. A shared corner or seam is excluded by the independent strict query.
+   */
+  test("the moving lip and lining stay on their own sides of the fissure", (): void => {
+    const skin: IAutoMovieHumanPreparedSkin = prepareMouth();
+    const measure: ReturnType<typeof Crossing.prepareSelf> = Crossing.prepareSelf(skin.bodyMesh);
+    const probe: IAutoMovieHumanSkinInstance = skin.instantiate();
+    const violations: string[] = [];
+    const rest: ReturnType<IAutoMovieHumanSkinInstance["snapshot"]> = probe.snapshot();
+    function check(name: string): void {
+      const posed: Float64Array = probe.positions();
+      const pairs: IAutoMovieMeshCrossing[] = measure(posed).crossings;
+      if (pairs.length === 0) return;
+      function describeTriangle(t: number): string {
+        const corners: number[] = skin.bodyMesh.indices!.slice(3 * t, 3 * t + 3);
+        return corners.map((v: number): string => {
+          const position: string = Array.from(posed.subarray(3 * v, 3 * v + 3),
+            (x: number): string => (1000 * x).toFixed(5)).join(",");
+          return `${v} ${made.owner(v)} ${made.point(v).map((x: number): string => x.toFixed(5))} -> ${position}`;
+        }).join(" / ");
+      }
+      const first: IAutoMovieMeshCrossing = pairs[0]!;
+      violations.push(`${name} crossing count ${pairs.length}, first in mm: ${describeTriangle(first.triangle)} against ${describeTriangle(first.other)}`);
+    }
+    try {
+      for (const viseme of HUMAN_CAPTURE_VISEMES) {
+        const weights: Record<string, number> = {};
+        for (const name of HUMAN_CAPTURE_VISEMES)
+          if (name !== "sil") weights[`viseme_${name}`] = Number(name === viseme);
+        assert.ok(probe.patch({ expressionWeights: weights }).success);
+        check(viseme);
+      }
+      assert.ok(probe.restore(rest).success);
+      assert.ok(probe.applyPose({
+        skeleton: skin.skeleton.id, root: null,
+        joints: [{ bone: "jaw", flexion: openingLimit(skin), abduction: 0, twist: 0 }],
+      }).success);
+      check("maximum opening");
     } finally {
       probe.dispose();
     }

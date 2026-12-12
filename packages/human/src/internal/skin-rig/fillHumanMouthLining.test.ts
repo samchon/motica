@@ -48,6 +48,31 @@ describe("fillHumanMouthLining", (): void => {
     }
   const count: number = rows * columns;
 
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Drive a one-row lining with a welded copy of its first sample. The whole lining is fixed by the rim.
+   * @evidence contracts/development/testing.md#independent-expectations The first column lies on the head and the second on the jaw. Every copy of a column must keep its own rim's weight even with no harmonic unknowns.
+   */
+  test("the crease and its seam copies follow the rim without a free interior", (): void => {
+    const boneIndices: number[] = new Array<number>(20).fill(JAW);
+    boneIndices[0] = HEAD;
+    const weights: number[] = new Array<number>(20).fill(0);
+    for (let k: number = 0; k < 20; k += 4) weights[k] = 1;
+    const result: ReturnType<typeof fillHumanMouthLining> = fillHumanMouthLining({
+      positions: [
+        0.095, 0, 0, 0.095, 0, 0.001,
+        0.094, 0, 0, 0.094, 0, 0.001, 0.094, 0, 0,
+      ],
+      indices: [0, 1, 2, 1, 3, 4],
+      coordinates: [0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0],
+      owners: ["trunk", "band.mouth"],
+      coincident: Int32Array.of(0, 1, 2, 3, 2),
+      crease: new Map([[2, 0], [3, 1]]),
+      mouth, boneIndices, weights,
+    });
+    assert.deepEqual([boneIndices[8], boneIndices[12], boneIndices[16]], [HEAD, JAW, HEAD]);
+    assert.equal(result?.crease.get(4), 0);
+  });
+
   test("the grid's lining lies between the fornices", (): void => {
     for (let v: number = columns; v < count - columns; ++v)
       assert.equal(

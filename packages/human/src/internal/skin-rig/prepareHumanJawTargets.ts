@@ -8,8 +8,10 @@ import type {
 import type { IHumanFaceUnitsFollowers } from "../face-units/IHumanFaceUnitsFollowers";
 import type { IHumanRigidMotion } from "../face-units/IHumanRigidMotion";
 import { closeHumanBilabialRim } from "./closeHumanBilabialRim";
+import type { IHumanHarmonicField } from "./IHumanHarmonicField";
 import type { IHumanJawRig } from "./IHumanJawRig";
 import type { IHumanJawTargetShape } from "./IHumanJawTargetShape";
+import type { IHumanMouthLiningField } from "./IHumanMouthLiningField";
 import { prepareHumanLipCompression } from "./prepareHumanLipCompression";
 import { prepareHumanLipOpening } from "./prepareHumanLipOpening";
 import { prepareHumanMandibularClearance } from "./prepareHumanMandibularClearance";
@@ -36,8 +38,9 @@ import { subtractHumanJawCorrective } from "./subtractHumanJawCorrective";
  * (`prepareHumanLipOpening`). A donor lip's full shift need not fit the
  * recipient's vestibule. The lining has no HM08 shift of its own, so
  * the soft component is read on the carried skin
- * only. The free lining follows its lips' rims' soft tissue by the weights
- * it follows their shifts with (`followHumanMouthRims`). The mucosa bound to
+ * only. Speech and opening carry the whole lip through its central and
+ * corner controls. The free lining extends the resulting boundary motion
+ * with the same harmonic operator as its jaw shares. The mucosa bound to
  * the bone has none, so it rides the jaw as the lower teeth do: the gums and
  * the floor's lining on the mandible, the palate's on the maxilla (Gray 1918,
  * XI.2a; `prepareHumanMouthLiningBinding`).
@@ -57,8 +60,8 @@ import { subtractHumanJawCorrective } from "./subtractHumanJawCorrective";
  * their channel's name.
  *
  * A viseme's motion (`deriveHumanVisemeJaws`) is MakeHuman's own, `M = H`, so
- * its target reproduces `P(v) = v + T(v)`, the carried `viseme_<name>` shift,
- * over the jaw's turn, limited at the upper dental envelope by
+ * its target reproduces the carried `viseme_<name>` shift outside the lip
+ * paths, limited at the upper dental envelope by
  * `prepareHumanLipCompression`. It keeps its name. The turn also drives the opening
  * corrective. Each channel other than jawOpen therefore stores the difference
  * from the opening at its flexion, for positions and normals alike.
@@ -85,6 +88,7 @@ export function prepareHumanJawTargets(input: {
   carried: readonly IAutoMovieMeshMorphTarget[];
   motions: ReadonlyMap<string, IHumanRigidMotion>;
   lining: readonly number[];
+  liningField?: IHumanMouthLiningField | null;
   mouth?: IAutoMovieHumanOralAnatomy;
   rimSides?: Int8Array;
   lipContact?: (z: number) => number;
@@ -274,7 +278,8 @@ export function prepareHumanJawTargets(input: {
     ];
   }
 
-  const { jaw, positions, jawWeights, followers } = input;
+  const { jaw, positions, jawWeights, followers }: typeof input = input;
+  const { liningField, rimSides, mouth, lipContact }: typeof input = input;
   const vertexCount: number = positions.length / 3;
   const shift: Float64Array = new Float64Array(3 * vertexCount);
   const carried: Float64Array = new Float64Array(3 * vertexCount);
@@ -291,11 +296,20 @@ export function prepareHumanJawTargets(input: {
       support[v] = 1;
       weighed.push(v);
     }
-  for (const v of followers.vertices)
+  function include(v: number): void {
     if (support[v] === 0) {
       support[v] = 1;
       weighed.push(v);
     }
+  }
+  for (const v of followers.vertices) include(v);
+  if (liningField) {
+    for (const v of liningField.vertices) include(v);
+    for (const [v, host] of liningField.crease) {
+      include(v);
+      include(host);
+    }
+  }
 
   const pivot: readonly number[] = jaw.pivot;
   const open: IHumanJawRig.IMotion | undefined = jaw.channels.find(
@@ -310,6 +324,8 @@ export function prepareHumanJawTargets(input: {
   const mh: number[] = [0, 0, 0];
   const hm: number[] = [0, 0, 0];
   let opening: IHumanJawTargetShape | undefined;
+  let paths: ReturnType<typeof prepareHumanLipOpening> | null | undefined;
+  let rhs: Float64Array[] | undefined;
   const channels: readonly IHumanJawRig.IMotion[] =
     open === undefined || open === jaw.channels[0]
       ? jaw.channels
@@ -341,15 +357,18 @@ export function prepareHumanJawTargets(input: {
 
     if (channel.channel === "viseme_PP" && input.rimSides !== undefined)
       closeHumanBilabialRim(positions, input.rimSides, carried, support, vertices);
-    const lip: ReturnType<typeof prepareHumanLipOpening> | undefined =
-      channel === open && input.mouth !== undefined && input.lipContact !== undefined &&
-      input.rimSides?.some((side: number): boolean => side !== 0)
-        ? prepareHumanLipOpening(input.mouth, channel, input.rimSides, input.lipContact, positions, carried)
-        : undefined;
+    const speech: boolean = channel.channel.startsWith("viseme_");
+    const active: boolean = channel === open || speech;
+    if (active && paths === undefined)
+      paths = mouth && lipContact && rimSides?.some((side: number): boolean => side !== 0)
+        ? prepareHumanLipOpening(mouth, rimSides, lipContact, positions)
+        : null;
+    const lip: ReturnType<ReturnType<typeof prepareHumanLipOpening>> | undefined =
+      active ? paths?.(channel, carried) : undefined;
+    if (mouth && speech && compression === undefined)
+      compression = prepareHumanLipCompression(mouth, positions);
     const relief: ReturnType<typeof prepareHumanLipCompression> | undefined =
-      input.mouth && channel.channel.startsWith("viseme_")
-        ? (compression ??= prepareHumanLipCompression(input.mouth, positions))
-        : undefined;
+      speech ? compression : undefined;
     if (relief && clearance === undefined && input.indices && input.mouth && input.lining.length)
       clearance = prepareHumanMandibularClearance(
         input.mouth, positions, input.indices, lining, jawWeights, followers.vertices,
@@ -371,7 +390,38 @@ export function prepareHumanJawTargets(input: {
       }
       for (let a: number = 0; a < 3; ++a) carried[3 * v + a] = mh[a]!;
     }
-    for (let n: number = 0; n < followers.vertices.length; ++n) {
+    if (lip && liningField) {
+      // Reconstruct the boundary displacement, including the rigid jaw.
+      // The fixed head has no row in the compact channel vertex list.
+      for (const [v, host] of liningField.crease)
+        for (let a: number = 0; a < 3; ++a) {
+          const j: number = 3 * v + a;
+          const h: number = 3 * host + a;
+          soft[j] = carried[h]! + soft[h]! - positions[h]! + positions[j]! - carried[j]!;
+        }
+      if (liningField.field) {
+        const { boundary, nodes, solve }: IHumanHarmonicField = liningField.field;
+        rhs ??= Array.from(
+          { length: 3 }, (): Float64Array => new Float64Array(nodes.length),
+        );
+        const sums: Float64Array[] = rhs;
+        boundary((i: number, v: number, weight: number): void => {
+          for (let a: number = 0; a < 3; ++a) {
+            const j: number = 3 * v + a;
+            const motion: number = support[v] ? carried[j]! - positions[j]! : 0;
+            sums[a]![i]! += weight * (motion + soft[j]!);
+          }
+        });
+        for (let a: number = 0; a < 3; ++a) {
+          const values: Float64Array = solve(sums[a]!);
+          for (let i: number = 0; i < liningField.vertices.length; ++i) {
+            const j: number = 3 * liningField.vertices[i]! + a;
+            soft[j] = values[liningField.rows[i]!]! + positions[j]! - carried[j]!;
+          }
+          sums[a]!.fill(0);
+        }
+      }
+    } else for (let n: number = 0; n < followers.vertices.length; ++n) {
       const v: number = followers.vertices[n]!;
       for (let k: number = followers.starts[n]!; k < followers.starts[n + 1]!; ++k) {
         const leader: number = followers.leaders[k]!;

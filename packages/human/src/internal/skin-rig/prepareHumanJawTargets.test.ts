@@ -13,6 +13,7 @@ import type { IHumanJawRig } from "./IHumanJawRig";
 import { createHumanSkinTubeFace } from "../test/skin-rig/createHumanSkinTubeFace";
 import { HUMAN_MOUTH_PRIOR_MUCOSA } from "../head/mouth-prior/HUMAN_MOUTH_PRIOR_MUCOSA";
 import { humanToothLabialProfile } from "../head/mouth-construction/humanToothLabialProfile";
+import { fillHumanMouthLining } from "./fillHumanMouthLining";
 import { prepareHumanJawTargets } from "./prepareHumanJawTargets";
 import { prepareHumanLipContact } from "./prepareHumanLipContact";
 
@@ -133,6 +134,47 @@ const about = (
 };
 
 describe("prepareHumanJawTargets", (): void => {
+  /**
+   * @evidence contracts/development/testing.md#independent-expectations A fixed upper lip has no jaw translation. Its first lining edge retains its rest vector under an upper shift and when a second target omits that shift.
+   * @evidence contracts/development/testing.md#behavioral-verification Store two channels in order from one rim with a welded copy, no jaw weight and no free interior.
+   */
+  test("a stationary upper rim clears the preceding channel on every lining copy", (): void => {
+    const { mouth }: ReturnType<typeof createHumanSkinTubeFace> = createHumanSkinTubeFace();
+    const positions: number[] = [
+      100, 1509, 0, 100, 1507, 0, 90, 1508, -25, 90, 1508, 25,
+      99, 1509, 0, 99, 1509, 0,
+    ].map((value: number): number => value / 1000);
+    const liningField: ReturnType<typeof fillHumanMouthLining> = fillHumanMouthLining({
+      positions, mouth,
+      indices: [0, 2, 4, 0, 5, 3],
+      coordinates: [0, 1, 0, 0, -1, 0, 0, 0, -1, 0, 0, 1, 1, 1, 0, 1, 1, 0],
+      owners: ["trunk", "band.mouth"],
+      coincident: Int32Array.of(0, 1, 2, 3, 4, 4),
+      crease: new Map([[4, 0]]),
+      boneIndices: new Array<number>(24).fill(0),
+      weights: Array.from({ length: 24 }, (_: unknown, i: number): number => Number(i % 4 === 0)),
+    });
+    const names: string[] = ["viseme_aa", "viseme_E"];
+    const channels: IHumanJawRig.IMotion[] = names.map((channel: string): IHumanJawRig.IMotion => ({
+      ...JAW.channels[0]!, channel, flexion: 0, rotation: [0, 0, 0, 1], incisorShift: [0, 0, 0],
+    }));
+    const targets: IAutoMovieMeshMorphTarget[] = prepareHumanJawTargets({
+      jaw: { ...JAW, channels }, method: "linear", positions, mouth,
+      jawWeights: new Float64Array(6),
+      carried: names.map((name: string, i: number): IAutoMovieMeshMorphTarget => ({
+        name, indices: [i], positions: [0, i === 0 ? 0.001 : -0.001, 0], normals: null,
+      })),
+      motions: new Map(), lining: [4, 5], liningField,
+      rimSides: Int8Array.of(1, -1, 1, 1, 0, 0),
+      lipContact: (): number => mouth.stomion,
+      followers: NO_FOLLOWERS, shape,
+    });
+    for (const v of [0, 4, 5]) {
+      assert.ok(Math.abs(shiftOf(targets[0]!, v)[1]! - 0.001) < 1e-12);
+      assert.deepEqual(shiftOf(targets[1]!, v), [0, 0, 0]);
+    }
+  });
+
   /**
    * @evidence contracts/development/testing.md#independent-expectations When the donor lower rim already travels with this incisor, the transfer at the upper centre and the corners is the identity. Both lips must meet at each moving corner.
    * @evidence contracts/development/testing.md#behavioral-verification Change the donor's upper and lateral motion and the recipient's width independently. Evaluate the stored corrective after skinning.
