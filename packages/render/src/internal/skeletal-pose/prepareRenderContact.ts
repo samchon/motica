@@ -97,6 +97,7 @@ export function prepareRenderContact(
         slots.push([mesh.morphTargetInfluences, local, full]);
     }
     let previous: Int32Array = new Int32Array(0);
+    let shaded: Int32Array | undefined;
     const normals: Float64Array | undefined =
       source.skin?.strain !== undefined && source.normals !== null
         ? new Float64Array(source.positions.length)
@@ -119,15 +120,18 @@ export function prepareRenderContact(
           for (let i: number = 0; i < local.length; ++i)
             influences[local[i]!] = driven[full[i]!] ?? 0;
         const start: number = onContact === undefined ? 0 : performance.now();
-        const { regions, vertices, positions } = project(
+        const { regions, vertices, positions, normalVertices } = project(
           resolved,
           driven,
           pose.helpers,
           normals,
         );
         if (previous.length !== 0 || vertices.length !== 0) {
-          write(previous);
-          write(vertices, positions);
+          write(previous, "position", source.positions);
+          if (shaded) write(shaded, "normal", source.normals!);
+          write(vertices, "position", source.positions, positions);
+          if (normalVertices) write(normalVertices, "normal", normals!);
+          shaded = normalVertices;
           previous = vertices;
           for (const buffer of dirty) buffer.needsUpdate = true;
           dirty.clear();
@@ -136,7 +140,12 @@ export function prepareRenderContact(
       };
     }
 
-    function write(vertices: Int32Array, delta?: Float64Array): void {
+    function write(
+      vertices: Int32Array,
+      name: "position" | "normal",
+      values: ArrayLike<number>,
+      delta?: Float64Array,
+    ): void {
       for (let i: number = 0; i < vertices.length; ++i) {
         const v: number = vertices[i]!;
         for (let at: number = first[v]!; at !== -1; at = next[at]!) {
@@ -146,25 +155,16 @@ export function prepareRenderContact(
             mesh.geometry = createContactGeometry(mesh.geometry, normals !== undefined);
             owned.push(mesh.geometry);
           }
-          const position: THREE.BufferAttribute = mesh.geometry.getAttribute(
-            "position",
-          ) as THREE.BufferAttribute;
+          const attribute: THREE.BufferAttribute =
+            mesh.geometry.getAttribute(name) as THREE.BufferAttribute;
           const local: number = at - starts[region]!;
-          position.setXYZ(
+          attribute.setXYZ(
             local,
-            source.positions[3 * v]! + (delta?.[3 * i] ?? 0),
-            source.positions[3 * v + 1]! + (delta?.[3 * i + 1] ?? 0),
-            source.positions[3 * v + 2]! + (delta?.[3 * i + 2] ?? 0),
+            values[3 * v]! + (delta?.[3 * i] ?? 0),
+            values[3 * v + 1]! + (delta?.[3 * i + 1] ?? 0),
+            values[3 * v + 2]! + (delta?.[3 * i + 2] ?? 0),
           );
-          mark(position, local);
-          if (normals !== undefined) {
-            const normal: THREE.BufferAttribute = mesh.geometry.getAttribute(
-              "normal",
-            ) as THREE.BufferAttribute;
-            const values: ArrayLike<number> = delta === undefined ? source.normals! : normals;
-            normal.setXYZ(local, values[3 * v]!, values[3 * v + 1]!, values[3 * v + 2]!);
-            mark(normal, local);
-          }
+          mark(attribute, local);
         }
       }
     }

@@ -12,7 +12,7 @@ import { isAutoMovieSkinnedMesh } from "../three-kinds/isAutoMovieSkinnedMesh";
 for (const method of ["linear", "dual-quaternion"] as const)
   for (const scaled of [false, true])
     /**
-     * @evidence contracts/development/common.md#meaningful-documentation A bend with or without a scaled helper changes the tangent plane of the tube's three mixed rings. A position-only correction leaves highlights on the old surface.
+     * @evidence contracts/development/common.md#meaningful-documentation A bend with or without a scaled helper changes the tangent plane of the tube's three mixed rings and both adjacent rigid rings. A position-only correction leaves highlights on the old surface.
      * @evidence contracts/development/testing.md#behavioral-verification Reassemble the bent tube across render pieces. Compare each projected normal with the drawn surface, check a sibling and return to rest.
      * @evidence contracts/development/testing.md#independent-expectations Three computes area-weighted vertex normals on the original connectivity from independently skinned float positions. The tolerance allows float32 subtraction on a tube with 78 mm edges.
      */
@@ -56,7 +56,7 @@ for (const method of ["linear", "dual-quaternion"] as const)
         full.computeVertexNormals();
         const expected: THREE.BufferAttribute | THREE.InterleavedBufferAttribute =
           full.getAttribute("normal");
-        for (let i: number = 7 * 16; i < 10 * 16; ++i) {
+        for (let i: number = 6 * 16; i < 11 * 16; ++i) {
           const drawn: THREE.Vector3 = new THREE.Vector3().fromArray(normals, 3 * i);
           const normal: THREE.Vector3 = new THREE.Vector3().fromBufferAttribute(expected, i);
           const error: number = drawn.distanceTo(normal);

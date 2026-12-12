@@ -6,6 +6,6 @@ export interface IPreparedSkinStrain {
     positions: Float64Array,
     read: (vertices: Int32Array, out: Float64Array, slots: Int32Array) => void,
   ) => void;
-  /** Accumulate oriented double areas after both strain and contact. */
-  accumulateNormals(positions: Float64Array, normals: Float64Array): void;
+  /** Physical indices for all faces, including the rigid boundaries. */
+  readonly faces: Int32Array;
 }

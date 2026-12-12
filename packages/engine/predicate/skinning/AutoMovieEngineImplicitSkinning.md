@@ -114,7 +114,7 @@ The Human instance uses the prepared default. Render can supply an instance’s 
 
 ## @evidence contracts/development/common.md#meaningful-documentation
 
-The reader consumes posed bones, optional driven weights in target order and optional helper poses. Its output uses the source mesh’s vertex numbers. For a strain mesh with authored normals, Render supplies a source-sized buffer. Only triples at returned indices are valid. The engine accumulates oriented incident areas on the reconstructed surface, then undoes the shader’s direction transform and any driven normal deltas. Position-only readers skip this work.
+The reader consumes posed bones, optional driven weights in target order and optional helper poses. Its output uses the source mesh’s vertex numbers. For a strain mesh with authored normals, Render supplies a source-sized buffer. Only triples at the normal indices are valid. These include fixed corners of changed faces, which are absent from the displacement list. Their normals include every incident triangle on both sides of the boundary. The engine accumulates oriented incident areas on the reconstructed surface, then undoes the shader’s direction transform and any driven normal deltas. Position-only readers skip this work.
 
 ## @evidence contracts/development/design.md#principled-representation
 
@@ -128,7 +128,7 @@ The Human instance adds posed shifts. The renderer applies the corresponding res
 
 ## @evidence contracts/development/common.md#meaningful-documentation
 
-The result pairs each original vertex with two metre triples. Positions are offsets in the rest frame and shifts are offsets in the posed frame. Regions counts the participating regions.
+The result pairs each moved vertex with two metre triples. When a renderer requests normals, `normalVertices` lists the source indices whose normals changed. Its fixed neighbours do not enter the displacement count. Positions are offsets in the rest frame and shifts are offsets in the posed frame. Regions counts the participating regions.
 
 ## @evidence contracts/development/design.md#principled-representation
 

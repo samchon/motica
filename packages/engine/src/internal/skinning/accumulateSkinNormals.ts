@@ -6,13 +6,12 @@
  */
 export function accumulateSkinNormals(
   faces: Int32Array,
-  areas: Float64Array,
+  triangles: Int32Array,
   positions: Float64Array,
   normals: Float64Array,
 ): void {
   normals.fill(0);
-  for (let t: number = 0; t < faces.length; t += 3) {
-    if (!areas[t / 3]) continue;
+  for (const t of triangles) {
     const a: number = 3 * faces[t]!;
     const b: number = 3 * faces[t + 1]!;
     const c: number = 3 * faces[t + 2]!;

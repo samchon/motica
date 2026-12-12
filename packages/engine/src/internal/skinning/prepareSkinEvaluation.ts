@@ -18,7 +18,9 @@ import { prepareMorphedPositionsBuffer } from "./prepareMorphedPositionsBuffer";
  * Resolve one pose, then evaluate the requested points and differentials
  * with the same affine blend. The reader is valid until the next pose.
  * Positions use source offsets. Matrices follow the selected vertex order
- * and can cover a prefix when contact extends a strain patch.
+ * and can cover a prefix when contact extends a strain patch. One pose
+ * has one driven rest surface. Extra samples at its normal boundary
+ * request positions only where the first pass has not produced them.
  */
 export function prepareSkinEvaluation(
   mesh: IAutoMovieMesh,
@@ -34,6 +36,7 @@ export function prepareSkinEvaluation(
   out?: Float64Array,
   morphWeights?: readonly (number | undefined)[],
   rotations?: Float64Array,
+  needed?: Uint8Array,
 ) => void {
   const skin: IAutoMovieMeshSkin = mesh.skin!;
   const transforms: ReturnType<typeof prepareJointTransforms> =
@@ -66,6 +69,7 @@ export function prepareSkinEvaluation(
   const scale: Float64Array = new Float64Array(dual ? 9 : 0);
   const map: Float64Array = new Float64Array(12);
   let joints: readonly IJointTransform[];
+  let surface: Float64Array | undefined;
   let morph: ReturnType<typeof prepareMorphedPositionsBuffer> | undefined;
   return (
     posed: readonly IAutoMovieResolvedBone[],
@@ -73,6 +77,7 @@ export function prepareSkinEvaluation(
   ): typeof evaluate => {
     helperPose.helpers = helperPoses as IAutoMovieHelperPose[] | undefined;
     joints = transforms(posed, locals(helperPose, posed));
+    surface = undefined;
     ready.fill(0);
     return evaluate;
   };
@@ -83,21 +88,23 @@ export function prepareSkinEvaluation(
     out?: Float64Array,
     morphWeights?: readonly (number | undefined)[],
     rotations?: Float64Array,
+    needed?: Uint8Array,
   ): void {
     const positions: Float64Array | undefined = out === undefined
       ? undefined
-      : (morph ??= prepareMorphedPositionsBuffer(mesh))(morphWeights);
+      : (surface ??= (morph ??= prepareMorphedPositionsBuffer(mesh))(morphWeights));
     const length: number = subset?.length ?? count;
     for (let at: number = 0; at < length; ++at) {
       const vertex: number = subset?.[at] ?? at;
-      if (dual) blendDual(vertex, out !== undefined);
-      else blendLinear(vertex, out !== undefined);
+      const point: boolean = out !== undefined && (needed === undefined || !!needed[vertex]);
+      if (dual) blendDual(vertex, point);
+      else blendLinear(vertex, point);
       if (rotations !== undefined && 9 * at < rotations.length)
         rotations.set(rotation, 9 * at);
       if (matrices !== undefined && 9 * at < matrices.length)
         for (let k: number = 0; k < 9; ++k)
           matrices[9 * at + k] = map[k]!;
-      if (out === undefined || positions === undefined) continue;
+      if (!point || out === undefined || positions === undefined) continue;
       const offset: number = 3 * vertex;
       const x: number = positions[offset]!;
       const y: number = positions[offset + 1]!;

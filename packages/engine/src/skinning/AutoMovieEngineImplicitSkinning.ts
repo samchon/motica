@@ -135,8 +135,8 @@ export namespace AutoMovieEngineImplicitSkinning {
   /**
    * Reconstruct the driven skin and project contacts before expressions.
    * On a strain mesh with authored normals, pass a source-sized normal
-   * buffer to receive the corrected base direction at each moved vertex.
-   * Only those entries are valid, at three times the source vertex index.
+   * buffer for corrected base directions. Only the entries listed in
+   * normalVertices are valid, at three times the source vertex index.
    */
   export interface IProjectMeshContact {
     (
@@ -157,6 +157,8 @@ export namespace AutoMovieEngineImplicitSkinning {
     positions: Float64Array;
     /** Posed shifts, xyz per vertex. */
     shifts: Float64Array;
+    /** When requested, points of changed faces, including fixed neighbours. */
+    normalVertices?: Int32Array;
   }
 
   /**

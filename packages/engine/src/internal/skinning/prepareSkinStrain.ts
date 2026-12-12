@@ -1,7 +1,6 @@
 import type { IAutoMovieMesh, IAutoMovieMeshSkin } from "@automovie/interface";
 
 import type { IPreparedSkinStrain } from "./IPreparedSkinStrain";
-import { accumulateSkinNormals } from "./accumulateSkinNormals";
 import { prepareSkinPoisson } from "./prepareSkinPoisson";
 import { prepareStretchLimit } from "./prepareStretchLimit";
 import { resolveSkinRepresentatives } from "./resolveSkinRepresentatives";
@@ -157,13 +156,7 @@ export function prepareSkinStrain(
       ++at;
     }
   }
-  return {
-    vertex,
-    instantiate,
-    accumulateNormals(positions: Float64Array, normals: Float64Array): void {
-      accumulateSkinNormals(faces, areas, positions, normals);
-    },
-  };
+  return { vertex, faces, instantiate };
 
   function select(i: number): void {
     if (slots[i] === -1) slots[i] = 9 * (selected.push(i) - 1);
