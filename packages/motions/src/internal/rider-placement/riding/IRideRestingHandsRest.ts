@@ -6,7 +6,7 @@ import type {
 /*
  * A ride's hands that take none of its grips (`HumanRide`): an arm its seated
  * entry poses by its joints, which the trunk carries, and an arm that keeps a
- * held prop where the entry displays it (`HeldRideArms`), which the support
+ * held prop where the entry displays it (`prepareHeldRideArms`), which the support
  * carries. An equestrian articulation bends the trunk over the pelvis and tips
  * the pelvis with the stride (the jump's two-point flexes the spine and chest
  * forward while the seat lifts), so a hand the chest carries swings back and

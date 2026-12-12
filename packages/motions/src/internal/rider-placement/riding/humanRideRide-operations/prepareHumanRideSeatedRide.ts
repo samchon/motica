@@ -41,7 +41,7 @@ import { prepareHumanMountRiderHold } from "../../mount-transfers/prepareHumanMo
 import { prepareHumanMountRiderTaking } from "../../mount-transfers/prepareHumanMountRiderTaking";
 import { HUMAN_RIDE_POST } from "../HUMAN_RIDE_POST";
 import { HUMAN_RIDE_TAKE } from "../HUMAN_RIDE_TAKE";
-import { HeldRideArms } from "../HeldRideArms";
+import { prepareHeldRideArms } from "../prepareHeldRideArms";
 import { HumanRideHands } from "../HumanRideHands";
 import type { IHeldRideArmsKept } from "../IHeldRideArmsKept";
 import type { IHumanRideHandsHands } from "../IHumanRideHandsHands";
@@ -105,15 +105,17 @@ export function prepareHumanRideSeatedRide(
   const requested: IAutoMovieMotionHumanRide.IPosting | undefined = context.params.rising;
   const strideTrack: ReturnType<typeof context.cue> | undefined =
     requested?.type === "cue" ? context.cue(requested.cue) : undefined;
+  const entryArms: ReturnType<typeof prepareHeldRideArms> = prepareHeldRideArms(context);
   const warnings: IAutoMovieMotionError[] = [
-    ...(binding.warnings ?? []), ...(strideTrack?.warnings ?? []),
+    ...(binding.warnings ?? []), ...(strideTrack?.warnings ?? []), ...(entryArms.warnings ?? []),
   ];
-  const errors: IAutoMovieMotionError[] =
-    strideTrack?.success === false ? [...strideTrack.errors] : [];
+  const errors: IAutoMovieMotionError[] = [
+    ...(strideTrack?.success === false ? strideTrack.errors : []),
+    ...(entryArms.success ? [] : entryArms.errors),
+  ];
   if (!binding.success) return { ...binding, errors: [...binding.errors, ...errors], warnings };
   const support: IAutoMovieMotionHumanPropReader = binding.value;
-    // A hand that holds a prop and takes no grip of the ride keeps the carriage it brought in, its prop gripped through the ride (`HeldRideArms`).
-  const kept: IHeldRideArmsKept = HeldRideArms(context);
+  const kept: IHeldRideArmsKept = entryArms.value;
   const seated: IAutoMovieMotionHumanPosture = kept.posture;
   const origin: IAutoMovieRigidTransform = support.frame(context.offset);
     // A rising trot stands in the stirrups, so it needs both.

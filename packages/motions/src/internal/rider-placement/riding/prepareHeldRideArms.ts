@@ -6,17 +6,18 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmAngles,
   IAutoMovieMotionHumanContactWindow,
-  IAutoMovieMotionHumanHeld,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanRide,
   IAutoMovieMotionPropHold,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
-import { motionHumanHeld } from "../../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
 import { humanHeldGrip } from "../../held-prop/humanHeldGrip";
 import { humanHeldHold } from "../../held-prop/humanHeldHold";
 import type { IHeldRideArmsKept } from "./IHeldRideArmsKept";
@@ -24,11 +25,13 @@ import type { IHeldRideArmsKept } from "./IHeldRideArmsKept";
 /**
  * Keep each hand that holds a prop and takes none of the ride's grips.
  * Parameter context: The ride's context.
- * Returns: The posture and the records that keep the props held.
+ * Returns: The available holds and their posture, with findings for each missing hand or prop.
  */
-export function HeldRideArms(
+export function prepareHeldRideArms(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRide.IParams>,
-): IHeldRideArmsKept {
+): IAutoMovieResult<IHeldRideArmsKept, IAutoMovieMotionError> {
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
   const limbs: IAutoMovieMotionHumanPosture["limbs"] = { ...posture.limbs };
   let joints: IAutoMovieMotionHumanPosture["joints"] = posture.joints;
@@ -46,6 +49,16 @@ export function HeldRideArms(
         undefined
     )
       continue;
+    const held: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
+      context,
+      side,
+      prop,
+    );
+    warnings.push(...(held.warnings ?? []));
+    if (!held.success) {
+      errors.push(...held.errors);
+      continue;
+    }
     const chain: readonly AutoMovieHumanoidBone[] = left
       ? ["leftLowerArm", "leftHand"]
       : ["rightLowerArm", "rightHand"];
@@ -73,17 +86,17 @@ export function HeldRideArms(
     const angles: IAutoMovieMotionHumanArmAngles.IAngles =
       prepareHumanArmAnglesAngles(side)(context.entry.pose);
     joints = { ...joints, ...angles.fingers };
-    const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
-      context,
-      side,
-      prop,
-    );
-    contacts.push(humanHeldGrip(held));
-    holds.push(humanHeldHold(context, held));
+    contacts.push(humanHeldGrip(held.value));
+    holds.push(humanHeldHold(context, held.value));
   }
-  return {
+  const value: IHeldRideArmsKept = {
     posture: holds.length === 0 ? posture : { ...posture, limbs, joints },
     contacts,
     holds,
   };
+  const findings: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? { success: true, value, ...findings }
+    : { success: false, value, errors, ...findings };
 }
