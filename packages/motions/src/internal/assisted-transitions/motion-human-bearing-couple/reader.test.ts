@@ -6,6 +6,7 @@ import type {
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { refuseHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
 import { motionCoupleContext } from "../../test/motions/authoring/motionCoupleContext";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { readMotionFinding } from "../../test/motions/readMotionFinding";
@@ -33,4 +34,15 @@ test("reads the partner and locates absent performers at the authored role", asy
       reader({ ...context, performer: (): never => { throw error; } }, "bearer", "ben"),
     (thrown: unknown): boolean => thrown === error,
   );
+
+  // A partner reader can fail on its own dependency. That does not make Ben absent.
+  const nested: ReturnType<typeof refuseHumanMissing> =
+    refuseHumanMissing("performer", "cole", ["a", "ben"]);
+  assert.throws(
+    (): ReturnType<typeof reader> =>
+      reader({ ...context, performer: (): never => { throw nested; } }, "bearer", "ben"),
+    (thrown: unknown): boolean => thrown === nested,
+  );
+  assert.equal(refusal.location.subject, "absent");
+  assert.equal(refusal.location.filmTime, context.offset);
 });
