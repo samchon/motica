@@ -13,7 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { HUMAN_CHANNEL_ORDER } from "../internal/action-channels/HUMAN_CHANNEL_ORDER";
-import { planHumanAction } from "../internal/action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../internal/action-preparation/placeHumanActionResult";
 import { noHumanMotionValue } from "../internal/human-refusal-diagnostics/noHumanMotionValue";
 import { prepareHumanPlan } from "../internal/action-preparation/prepareHumanPlan";
 import { prepareHumanReachThread } from "../internal/action-preparation/prepareHumanReachThread";
@@ -262,8 +262,10 @@ export namespace AutoMovieMotionHumanReach {
     const result: ReturnType<typeof handToFace.plan> = handToFace.plan(context);
     const action: typeof result.value = result.value;
     if (action === null) return noHumanMotionValue(result);
-    const motion = planHumanAction(action, context);
-    const value = {
+    const prepared: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(result, context);
+    const motion: typeof prepared.value = prepared.value;
+    if (motion === null) return noHumanMotionValue(prepared);
+    const value: Omit<IPreparedFaceTask, "decisive"> = {
       end: motion.end,
       part: prepareHumanPlan(motion, context.carrier === undefined ? undefined : {
         name: "faceTask",
@@ -272,9 +274,9 @@ export namespace AutoMovieMotionHumanReach {
         channels: HUMAN_CHANNEL_ORDER.filter((channel) => action.channels?.includes(channel)),
       }),
     };
-    return result.success
-      ? { ...result, value: { ...value, decisive: motion.decisive ?? "ready" } }
-      : { ...result, value };
+    return prepared.success
+      ? { ...prepared, value: { ...value, decisive: motion.decisive ?? "ready" } }
+      : { ...prepared, value };
   }
 
   /**

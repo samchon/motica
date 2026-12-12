@@ -11,8 +11,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
@@ -91,9 +90,9 @@ export function prepareHumanTracedArmTrajectory(
     posture: read,
   };
   const start: number = props.span.start;
-  const traced: IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> = readHumanValidation(
+  const placed: ReturnType<typeof readHumanValidation<ReturnType<typeof readHumanActionPlan>>> = readHumanValidation(
     context,
-    (): IHumanPlan => planHumanAction(
+    (): ReturnType<typeof readHumanActionPlan> => readHumanActionPlan(
       trajectoryArmGoal({
         context: { ...context, notice },
         base,
@@ -121,6 +120,7 @@ export function prepareHumanTracedArmTrajectory(
     start,
   );
   preparing = false;
+  const traced: ReturnType<typeof readHumanActionPlan> = placed.success ? placed.value : placed;
   if (!lost) {
     if (traced.warnings !== undefined) warnings.push(...traced.warnings);
     if (!traced.success)

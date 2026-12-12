@@ -131,6 +131,7 @@ function solve(
   begun[index] = true;
   if (index > 0) solve(self, person, begun, index - 1, strikes);
   const segment: IAutoMovieMotionHumanSegment = person.segments[index]!;
+  let placedInstance: number | undefined;
   const end: number = person.segments[index + 1]?.entryTime ?? Infinity;
   segment.motion = prepareWriter(segment);
   for (const overlay of person.overlays)
@@ -145,15 +146,8 @@ function solve(
     prepareComposeHumanSegment(person, segment);
   const shown: ReturnType<typeof compose> = compose(segment.motion.tracks);
   segment.composed = shown(segment.transition, segment.anchors);
-  let settled: ReturnType<typeof anchored>;
-  try {
-    settled = anchored(person, segment);
-    segment.anchors = settled?.value ?? undefined;
-  } catch (error) {
-    if (!(isHumanMotionAbort(error))) throw error;
-    recordHumanRefusal(self, error);
-    segment.anchors = undefined;
-  }
+  let refused: boolean = false;
+  placeAnchors();
   if (segment.anchors !== undefined)
     segment.composed = shown(segment.transition, segment.anchors);
   // A redirect or zero-duration blend has no solved offset to replace.
@@ -174,10 +168,10 @@ function solve(
     } catch (error) {
       if (!(isHumanMotionAbort(error))) throw error;
       recordHumanRefusal(self, error);
+      refused = true;
     }
   }
   const motion: IAutoMovieMotionHumanPrepared = segment.motion;
-  let placedInstance: number | undefined;
   let installed: boolean = false;
   const tracks: readonly IAutoMovieMotionHumanPreparedTrack[] = motion.tracks.map(
     (track): IAutoMovieMotionHumanPreparedTrack => {
@@ -187,6 +181,7 @@ function solve(
       for (const warning of result.warnings ?? []) record(warning);
       if (!result.success) {
         for (const error of result.errors) record(error);
+        refused = true;
         return track;
       }
       const placement: typeof result.value = result.value;
@@ -204,32 +199,44 @@ function solve(
   }
   if (carryHumanHoldsOverlays(person, segment)) {
     segment.anchors = undefined;
-    settled = anchored(person, segment);
-    segment.anchors = settled?.value ?? undefined;
+    placeAnchors();
   }
-  function record(finding: IAutoMovieMotionError): void {
-    const instance: number = placedInstance ??= occurrence(segment);
+  function placeAnchors(): void {
+    try {
+      const settled: ReturnType<typeof anchored> = anchored(person, segment);
+      segment.anchors = settled?.value ?? undefined;
+      if (settled === undefined) return;
+      for (const warning of settled.warnings ?? []) record(warning);
+      if (!settled.success) {
+        for (const error of settled.errors) record(error);
+        refused = true;
+      }
+    } catch (error: unknown) {
+      if (!isHumanMotionAbort(error) || error.structural) throw error;
+      recordHumanRefusal(self, error);
+      segment.anchors = undefined;
+      refused = true;
+    }
+  }
+  function record(finding: IAutoMovieMotionError, action: IAutoMovieMotionHumanSegment = segment): void {
+    const instance: number = action === segment ? (placedInstance ??= occurrence(segment)) : occurrence(action);
     const performer: string = person.performer.subject;
     recordHumanMotionFinding(self, {
       ...finding,
       performer,
-      act: segment.name,
+      act: action.name,
       instance,
-      location: { ...finding.location, subject: performer, act: segment.name, instance },
+      location: { ...finding.location, subject: performer, act: action.name, instance },
     });
   }
-  if (settled !== undefined && (!settled.success || settled.warnings !== undefined)) {
-    for (const warning of settled.warnings ?? []) record(warning);
-    if (!settled.success) {
-      for (const error of settled.errors) record(error);
-      const previous: typeof segment.motion.tracks = segment.motion.tracks;
-      segment.attempted = true;
-      segment.motion = previewHumanMotion(segment.motion);
-      clearHumanDrivenProps(self, segment, previous);
-      segment.composed = prepareComposeHumanSegment(person, segment)(segment.motion.tracks)(
-        segment.transition, segment.anchors,
-      );
-    }
+  if (refused) {
+    const previous: typeof segment.motion.tracks = segment.motion.tracks;
+    segment.attempted = true;
+    segment.motion = previewHumanMotion(segment.motion);
+    clearHumanDrivenProps(self, segment, previous);
+    segment.composed = prepareComposeHumanSegment(person, segment)(segment.motion.tracks)(
+      segment.transition, segment.anchors,
+    );
   }
   person.holds = carryHumanHolds(person, segment);
 
@@ -267,7 +274,14 @@ function solve(
         clearHumanDrivenProps(self, action, previous);
         return action.motion;
       }
-      return fitHumanSegment(person, action);
+      const fitted: ReturnType<typeof fitHumanSegment> = fitHumanSegment(person, action);
+      for (const warning of fitted.warnings ?? []) record(warning, action);
+      if (fitted.success) return fitted.value;
+      for (const finding of fitted.errors) record(finding, action);
+      action.attempted = true;
+      action.motion = previewHumanMotion(fitted.value);
+      clearHumanDrivenProps(self, action, [...previousMotion.tracks, ...previousTracks]);
+      return action.motion;
     } catch (error) {
       if (!(isHumanMotionAbort(error))) throw error;
       const instance: number = occurrence(action);
