@@ -1,12 +1,14 @@
+import { AutoMovieEngineBoneIndex } from "@automovie/engine";
+import type { IAutoMovieMotionHumanPreparedLimb } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { verifyHumanDrivenGripKeys } from "./admitHumanDrivenGripKeys";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
 
@@ -29,7 +31,7 @@ describe("admitHumanDrivenGripKeys", () => {
     };
     const propFrame = { position: { x: 0, y: 0, z: 0 }, rotation: identity };
     const keys = [{ time: 0, frame: propFrame, posture: context.entry.posture }];
-    const track = prepareHumanLimbTrack({
+    const track: IAutoMovieMotionHumanPreparedLimb = requireMotionValue(prepareHumanLimbTrackResult({
       start: 0,
       end: 1.0,
       body,
@@ -40,7 +42,7 @@ describe("admitHumanDrivenGripKeys", () => {
         { time: 1.0, frame: propFrame, pose: context.entry.pose, type: "stop", goal },
       ],
       command: "unit",
-    });
+    }));
 
     const unresolved: ReturnType<typeof verifyHumanDrivenGripKeys> = verifyHumanDrivenGripKeys({
       body,

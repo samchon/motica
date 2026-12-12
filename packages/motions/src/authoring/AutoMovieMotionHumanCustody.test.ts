@@ -2601,6 +2601,24 @@ describe("custody push", () => {
     await push();
   });
 
+  test("retain handle and load errors when the carrier is missing", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 3 });
+    const result: ReturnType<typeof AutoMovieMotionHumanCustody.measurePush> =
+      AutoMovieMotionHumanCustody.measurePush(context, {
+        direction: "push",
+        carrier: "cart",
+        handles: [],
+        resistance: { type: "weight", load: -1, coefficient: -1 },
+      });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.axis), [
+      "handles", "prop", "resistance.load", "resistance.coefficient",
+    ]);
+    for (const error of result.errors) assert.equal(error.location?.filmTime, 3);
+  });
+
   /**
    * The carrier's handle stops at its joint limit. The negative load remains
    * independently invalid even when the handle cannot be placed.

@@ -1,6 +1,5 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
-  AutoMovieHumanoidRegion,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanGraspUse,
   IAutoMovieMotionHumanPropReader,
@@ -13,6 +12,8 @@ import type {
  * The setup a presented key is built from.
  */
 export interface IPreparedGraspUseGeometry {
+  type: "presented";
+
   /**
    * The request's context.
    */
@@ -32,12 +33,6 @@ export interface IPreparedGraspUseGeometry {
    * The working-point affordance.
    */
   tip: IAutoMovieAffordance;
-
-  /**
-   * The region of the performer's own body the use is at; ahead of the body
-   * when absent.
-   */
-  at: AutoMovieHumanoidRegion | undefined;
 
   /**
    * The region's point on the entry body, world metres; absent ahead of the

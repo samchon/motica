@@ -1,10 +1,12 @@
 import type {
   AutoMovieHumanoidRegion,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanTrunk,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -20,21 +22,25 @@ import { prepareWearablePlacement } from "./prepareWearablePlacement";
  * Returns: For the posture whose region receives the wearable, `frame`, the
  * wearable's world frame at a turn about the region's normal, degrees; `point`,
  * a copy of the region's world point, metres.
- * When the wearable declares no `wear` socket.
+ * A missing socket is reported before any posture is read.
  */
 export function prepareWearableSite(
   body: IAutoMovieMotionHumanBody,
   prop: IAutoMovieMotionHumanProp,
   region: AutoMovieHumanoidRegion,
-): (posture: IAutoMovieMotionHumanPosture) => IWearableSite {
-  const { align, place, trunk }: ReturnType<typeof prepareWearablePlacement> =
-    prepareWearablePlacement(body, prop, region);
-  return (posture: IAutoMovieMotionHumanPosture): IWearableSite => {
+  filmTime?: number,
+): IAutoMovieResult<(posture: IAutoMovieMotionHumanPosture) => IWearableSite, IAutoMovieMotionError, null> {
+  const placement: ReturnType<typeof prepareWearablePlacement> =
+    prepareWearablePlacement(body, prop, region, filmTime);
+  if (!placement.success) return placement;
+  const { align, place, trunk, wear }: typeof placement.value = placement.value;
+  function read(posture: IAutoMovieMotionHumanPosture): IWearableSite {
     const at: IAutoMovieMotionHumanTrunk.IRegionResult = trunk(posture);
     const aligned: IAutoMovieQuaternion = align(at, posture.yaw);
     function frame(turn: number): IAutoMovieRigidTransform {
       return place(at, aligned, turn);
     }
-    return { frame, point: (): IAutoMovieVector3 => ({ ...at.point }) };
-  };
+    return { socket: wear.frame.translation, frame, point: (): IAutoMovieVector3 => ({ ...at.point }) };
+  }
+  return { ...placement, value: read };
 }

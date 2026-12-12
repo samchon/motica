@@ -13,6 +13,7 @@ import type {
 
 import type { ILine } from "./ILine";
 import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type { IRead } from "./IRead";
 import { refusal } from "./refusal";
 
@@ -31,8 +32,7 @@ export function read(
   id: string,
   mode?: "fixedRigid",
 ): IAutoMovieResult<ILine, IAutoMovieMotionError, null> {
-  const staged: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, () => context.prop(subject));
+  const staged: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
   if (!staged.success) return staged;
   const reader: IAutoMovieMotionHumanPropReader = staged.value;
   const bar: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(

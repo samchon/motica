@@ -24,6 +24,8 @@ import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import type { IGraspUseRequest } from "./IGraspUseRequest";
 import type { IPreparedGraspUseGeometry } from "./IPreparedGraspUseGeometry";
+import type { IWornGraspUseGeometry } from "./IWornGraspUseGeometry";
+import { prepareWornGraspKey } from "../worn-prop/prepareWornGraspKey";
 import { graspUseRegion } from "./graspUseRegion";
 import { placeGraspUse } from "./placeGraspUse";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
@@ -56,7 +58,7 @@ const GRASP_USE_RISE: Readonly<
 export function prepareGraspUseGeometry(
   props: IGraspUseRequest,
   closure?: IAutoMovieRigidTransform,
-): IAutoMovieResult<IPreparedGraspUseGeometry, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IPreparedGraspUseGeometry | IWornGraspUseGeometry, IAutoMovieMotionError, null> {
   const context: (typeof props)["context"] = props.context;
   const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
   if (!bound.success) return bound;
@@ -84,6 +86,21 @@ export function prepareGraspUseGeometry(
       fix: "name one of the prop's contacts as the tip, or pick the prop up without a use",
     }, context.offset);
 
+  const at: AutoMovieHumanoidRegion | undefined = graspUseRegion(props.use.at);
+  if (props.use.line === "worn" && at !== undefined && context.body.surfaces.regions[at] !== undefined) {
+    const key: ReturnType<typeof prepareWornGraspKey> = prepareWornGraspKey({
+      context,
+      held,
+      world,
+      at,
+      side: props.side,
+      ...(props.use.round === undefined ? {} : { round: props.use.round }),
+      ...(props.clear === undefined ? {} : { clear: props.clear }),
+    });
+    if (!key.success) return key;
+    return { ...key, value: { type: "worn", key: key.value } };
+  }
+
   // The tool's line as it lies now, and the line asked: forward of the
   // body, risen by the use's angle.
   const lying: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
@@ -107,7 +124,6 @@ export function prepareGraspUseGeometry(
   // a region it runs back into the body, from the hand before it to the
   // working point there: a line that ran forward would put the handle
   // inside the head.
-  const at: AutoMovieHumanoidRegion | undefined = graspUseRegion(props.use.at);
   const level: number = at === undefined ? 1 : -1;
 
   // At the mouth or a region, the tool's working point goes there and
@@ -218,11 +234,11 @@ export function prepareGraspUseGeometry(
   )().point;
 
   const value: IPreparedGraspUseGeometry = {
+    type: "presented",
     context,
     held,
     world,
     tip,
-    at,
     site,
     turn,
     ahead,

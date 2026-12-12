@@ -4,7 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import { fastenAffordance } from "./fastenAffordance";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 
 /** Admit a stationary rigid prop for the straight, world-space stroke. */
 export function fixedFastenProp(
@@ -12,8 +12,8 @@ export function fixedFastenProp(
   subject: string,
   axis: string,
   time: number = 0,
-): ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> {
-  const read: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> = readHumanValidation(context, () => context.prop(subject), time);
+): ReturnType<typeof readHumanPropBinding> {
+  const read: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject, time);
   if (!read.success) return read;
   const reader: IAutoMovieMotionHumanPropReader = read.value;
   const prop: IAutoMovieMotionHumanPropReader["prop"] = reader.prop;

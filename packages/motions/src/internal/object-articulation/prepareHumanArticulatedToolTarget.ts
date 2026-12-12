@@ -21,7 +21,7 @@ import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanN
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareReadPreparedScalar } from "../prepared-track-sampling/prepareReadPreparedScalar";
 import { prepareHumanStopScalarCurve } from "../prepared-tracks/prepareHumanStopScalarCurve";
-import { prepareHumanFrameScopeOther } from "../reference-frames/prepareHumanFrameScopeOther";
+import { prepareHumanPropReferenceReader } from "../reference-frames/prepareHumanPropReferenceReader";
 import { prepareHumanObjectAffordance } from "./prepareHumanObjectAffordance";
 import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { locateHumanObjectFinding } from "./locateHumanObjectFinding";
@@ -115,8 +115,7 @@ export function prepareHumanArticulatedToolTarget(
     prepareSites: undefined,
     prepareSite(site: string): ReadSite {
       if (site === target.site) return place;
-      if (receiver.prepareSite !== undefined) return receiver.prepareSite(site);
-      return prepareHumanFrameScopeOther(context, target.entity, 0).prepareSite!(site);
+      return prepareHumanPropReferenceReader(context, target.entity, receiver).prepareSite(site);
     },
     restsThrough: (film: number): boolean => film <= context.offset + start && (receiver.restsThrough?.(film) ?? false),
   };

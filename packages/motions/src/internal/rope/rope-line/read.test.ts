@@ -10,6 +10,7 @@ import type {
 
 import type { IRead } from "./IRead";
 import { read } from "./read";
+import { refuseHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
 
 import type { ILine } from "./ILine";
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
@@ -38,6 +39,16 @@ function context(affordances: IAutoMovieAffordance[], extra: Partial<IAutoMovieM
 function close(a: number, b: number): boolean {
   return Math.abs(a - b) < 1e-12;
 }
+
+test("refuses an unstaged rope at the start of the action", (): void => {
+  const at: IRead = {
+    ...context([]),
+    prop: (subject: string): never => { throw refuseHumanMissing("prop", subject, []); },
+  };
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(read(at, "rope", "line"));
+  assert.equal(error.value, "rope");
+  assert.equal(error.location?.filmTime, 1);
+});
 
 test("reads a vertical line from its bar's centre and length, low to high", () => {
   const line: ILine = requireMotionValue(read(context([bar(QUARTER_Z, 4)]), "rope", "line"));

@@ -52,6 +52,7 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { selectHeldPropHand } from "../prop-custody/selectHeldPropHand";
 import { prepareCheckHumanReach } from "../reach-placement/prepareCheckHumanReach";
 import { DOWN as PALM } from "../reference-frames/DOWN";
+import { FORWARD } from "../reference-frames/FORWARD";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import { normal as humanSkillNormal } from "../striking-timing/human-skill/normal";
 import { quantity as humanSkillQuantity } from "../striking-timing/human-skill/quantity";
@@ -71,7 +72,7 @@ import { prepareUseToolCycle } from "./prepareUseToolCycle";
 import { prepareUseToolTarget } from "./prepareUseToolTarget";
 import { useToolClock } from "./useToolClock";
 import { useToolPose } from "./useToolPose";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
+import { prepareSameFrame } from "./prepare-tool-playback/prepareSameFrame";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /** Prepare a held tool's measured reach, recurring work and return once. */
@@ -178,7 +179,8 @@ export function motionHumanToolCycles(
     world: Pick<IAutoMovieMotionHumanHand.IFrame, HumanHandAxis>,
   ) => IAutoMovieQuaternion = prepareHumanHandAlignment({
     normal: line,
-    forward: keyed ? face.direction : PALM,
+    // A shaft along the palm normal takes its roll from the hand's forward axis.
+    forward: keyed ? face.direction : tangent(PALM, line, FORWARD),
   });
   const surface: IAutoMovieVector3 = work.normal ?? up;
   const intoWork: IAutoMovieVector3 = AutoMovieEngineVector3.scale(surface, -1);
@@ -409,11 +411,26 @@ export function motionHumanToolCycles(
    */
   const reaching: (t: number) => number = clock.ratio("reaching", "ready");
   const recovering: (t: number) => number = clock.ratio("recover", "end");
-  const weight = (t: number): number => reaching(t) - recovering(t);
-  function compose(
-    frame: IAutoMovieMotionHumanArmTarget.Frame,
-  ): ReturnType<typeof composeMotionHumanAction> {
-    return composeMotionHumanAction({
+  function weight(t: number): number {
+    return reaching(t) - recovering(t);
+  }
+  // The held goal is identical on approach and recovery in the entry frame.
+  const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
+  const sameFrame: ReturnType<typeof prepareSameFrame> = prepareSameFrame(entry);
+  const fixed: IAutoMovieMotionHumanArmTarget.ITarget | undefined =
+    context.carrier === undefined ? target(entry, ready) : undefined;
+  function frame(posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieMotionHumanArmTarget.ITarget {
+    if (fixed === undefined || (ready < t && t < recover) || !sameFrame(posture))
+      return target(posture, t);
+    return {
+      ...fixed,
+      point: { ...fixed.point },
+      rotation: { ...fixed.rotation },
+      bend: { ...fixed.bend },
+    };
+  }
+  const movement: ReturnType<typeof composeMotionHumanAction> = withContactWarnings(
+    composeMotionHumanAction({
       base,
       clock,
       contact: "contact1",
@@ -428,10 +445,7 @@ export function motionHumanToolCycles(
           weight,
         }),
       ],
-    });
-  }
-  const movement: ReturnType<typeof compose> = withContactWarnings(
-    compose(target), admitted, manner, custody, faceSite, gripSite, task, timed,
+    }), admitted, manner, custody, faceSite, gripSite, task, timed,
   );
   if (!movement.success) return movement;
   const composed: IAutoMovieMotionHumanActionPlan = movement.value;
@@ -470,8 +484,8 @@ export function motionHumanToolCycles(
       };
     };
   }
-  const grip = humanHeldGrip(held);
-  const hold = humanHeldHold(context, held);
+  const grip: ReturnType<typeof humanHeldGrip> = humanHeldGrip(held);
+  const hold: ReturnType<typeof humanHeldHold> = humanHeldHold(context, held);
   function preparedPlan(source: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanUseTool.IPlan {
     const { prepare: _prepare, preparePosture, ...prepared } =
       source;
@@ -514,16 +528,11 @@ export function motionHumanToolCycles(
       plan,
       body,
       side,
-      entry: context.entry.posture,
       base: base.posture,
       clock,
       fingers,
       ready,
       recover,
-      target,
-      compose: (frame: IAutoMovieMotionHumanArmTarget.Frame): IAutoMovieMotionHumanActionPlan =>
-        requireHumanValidation(compose(frame)),
-      finish,
       ...(workFace !== undefined
         ? {
             work: {

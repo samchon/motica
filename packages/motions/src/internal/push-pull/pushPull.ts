@@ -73,6 +73,18 @@ export function pushPull(
     });
     if (!stationary.success) return withContactWarnings(stationary, timed, planned);
     const phases: typeof stationary.value = stationary.value;
+    // As in ozz RawAnimation::Validate, distinct motion keys must advance
+    // the clock. Even a positive dwell may absorb the return in rounding.
+    const release: number = phases.time("release");
+    if (!(phases.time("press") < release && release < phases.end))
+      return withContactWarnings(refuseHumanMotion({
+        kind: "parameter",
+        performer: context.subject,
+        axis: "duration",
+        value: duration,
+        reason: "the pressure and return need distinct start and end times",
+        fix: "choose a dwell that leaves the release after contact and before the end",
+      }, context.offset), timed, planned, stationary);
     const entered: ReturnType<typeof AutoMovieMotionHumanBase.enteredStanding> =
       AutoMovieMotionHumanBase.enteredStanding(context, { phases });
     if (!entered.success) return withContactWarnings(entered, timed, planned, stationary);

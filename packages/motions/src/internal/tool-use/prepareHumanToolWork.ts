@@ -11,6 +11,7 @@ import type { IHumanToolWork } from "./IHumanToolWork";
 import type { IOfWork } from "./prepare-human-tool-work/IOfWork";
 import type { OfContext } from "./prepare-human-tool-work/OfContext";
 import { prepareHumanToolStir } from "./prepareHumanToolStir";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
@@ -49,7 +50,9 @@ export function prepareHumanToolWork(
       fix: 'aim the stir at a vessel\'s inside, { kind: "prop", subject, point: "inside" }, as createVessel declares it',
     }]);
   const subject: string = work.on.subject;
-  const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!bound.success) return bound;
+  const read: IAutoMovieMotionHumanPropReader = bound.value;
   const affordances: readonly IAutoMovieAffordance[] =
     read.prop.affordances ?? [];
   const inside: IAutoMovieAffordance | undefined = affordances.find((a: IAutoMovieAffordance): boolean => a.id === "inside");

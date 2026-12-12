@@ -51,13 +51,14 @@ export function measureCustodyPush(
       fix: "give one handle or one for each hand",
     });
   const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.carrier);
-  if (!binding.success) return binding;
-  const reader: IAutoMovieMotionHumanPropReader = binding.value;
-  const sites: readonly IAutoMovieAffordance[] = reader.prop.affordances ?? [];
-  const entry: IAutoMovieRigidTransform = reader.frame(context.offset);
-  const place: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> =
-    AutoMovieEngineRigidTransform.preparePoint(entry);
-  const heading: IAutoMovieVector3 | undefined = props.direction === "drag"
+  warnings.push(...(binding.warnings ?? []));
+  if (!binding.success) errors.push(...binding.errors);
+  const reader: IAutoMovieMotionHumanPropReader | null = binding.value;
+  const sites: readonly IAutoMovieAffordance[] = reader?.prop.affordances ?? [];
+  const entry: IAutoMovieRigidTransform | undefined = reader?.frame(context.offset);
+  const place: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> | undefined =
+    entry === undefined ? undefined : AutoMovieEngineRigidTransform.preparePoint(entry);
+  const heading: IAutoMovieVector3 | undefined = reader !== null && props.direction === "drag"
     ? AutoMovieEngineQuaternion.rotateVector(
         AutoMovieEngineQuaternion.prepareAxisAngle(UP)(posture.yaw),
         FORWARD,
@@ -65,6 +66,7 @@ export function measureCustodyPush(
     : undefined;
   let totalHeight: number = 0;
   for (const [index, { site }] of handles.entries()) {
+    if (reader === null || place === undefined) break;
     const handle: IAutoMovieAffordance | undefined = sites.find(
       (candidate: IAutoMovieAffordance): boolean => candidate.id === site,
     );
@@ -125,7 +127,7 @@ export function measureCustodyPush(
           fix: `give a nonnegative ${field}`,
         });
     }
-    if (reader.prop.body === undefined)
+    if (reader !== null && reader.prop.body === undefined)
       refuse({
         kind: "parameter",
         axis: "resistance",
@@ -134,7 +136,7 @@ export function measureCustodyPush(
         reason: `"${props.carrier}" has no mass for a weight-based resistance`,
         fix: "give the carrier a body mass or state its resistance in newtons",
       });
-    else if (resistance.load >= 0 && resistance.coefficient >= 0)
+    else if (reader?.prop.body !== undefined && resistance.load >= 0 && resistance.coefficient >= 0)
       newtons =
         resistance.coefficient === 0
           ? 0
@@ -154,7 +156,7 @@ export function measureCustodyPush(
       reason: `the requested ${newtons} N falls outside the nominal traction range`,
       fix: "give a resistance from zero to the stated traction limit",
     });
-  if (errors.length !== 0)
+  if (errors.length !== 0 || reader === null || entry === undefined)
     return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
   if (newtons === undefined) throw new Error("Admitted resistance needs an effort");
 

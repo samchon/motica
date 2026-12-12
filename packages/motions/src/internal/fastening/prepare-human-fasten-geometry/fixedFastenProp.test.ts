@@ -9,6 +9,7 @@ import type {
 
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import { fixedFastenProp } from "./fixedFastenProp";
+import { refuseHumanMissing } from "../../human-performance-reading/refuseHumanMissing";
 import { readMotionFinding } from "../../test/motions/readMotionFinding";
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
@@ -39,6 +40,19 @@ function context(prop: IAutoMovieMotionHumanProp): {
 }
 
 describe("fixedFastenProp", () => {
+  test("locates an absent fixture at the fastening time", (): void => {
+    const at: IAutoMovieMotionHumanActionContext = {
+      ...context(FIXED).context,
+      offset: 3,
+      prop: (subject: string): never => { throw refuseHumanMissing("prop", subject, ["cabinet"]); },
+    };
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      fixedFastenProp(at, "desk", "fastener.pull", 2),
+    );
+    assert.equal(error.value, "desk");
+    assert.equal(error.location?.filmTime, 5);
+  });
+
   test("reads a fixed rigid prop's own reader", () => {
     const { context: at, reader } = context(FIXED);
     assert.equal(requireMotionValue(fixedFastenProp(at, "cabinet", "fastener.pull")), reader);

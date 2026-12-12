@@ -23,12 +23,35 @@ import type {
 
 import { AutoMovieMotionHumanEveryday } from "../everyday/AutoMovieMotionHumanEveryday";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { refuseHumanMissing } from "../internal/human-performance-reading/refuseHumanMissing";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
 import { testAffordance } from "../internal/test/motions/testAffordance";
 import { AutoMovieMotionHumanEvaluator } from "../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanToolUse } from "./AutoMovieMotionHumanToolUse";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+
+test("useTool reports the absent vessel for a held stirring tool", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const tool: IAutoMovieMotionHumanProp = driverWithFace({ x: 0, y: 0.24, z: 0 });
+  const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanUseTool.IParams> =
+    motionActionContext(body, {
+      tool: "stir", prop: tool.subject, hand: "right",
+      on: { kind: "prop", subject: "bowl", point: "inside" },
+    }, { props: [tool], holds: { right: tool.subject }, carried: { right: tool.frame } });
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(
+    AutoMovieMotionHumanToolUse.useTool({
+      ...context,
+      offset: 4,
+      prop: (subject: string): ReturnType<typeof context.prop> => {
+        if (subject === "bowl") throw refuseHumanMissing("prop", subject, [tool.subject]);
+        return context.prop(subject);
+      },
+    }),
+  );
+  assert.equal(error.value, "bowl");
+  assert.equal(error.location?.filmTime, 4);
+});
 
 /** The test driver in the wrist frame, with its tip along the shaft. */
 function driverWithFace(face: IAutoMovieVector3): IAutoMovieMotionHumanProp {

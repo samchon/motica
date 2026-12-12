@@ -1,21 +1,26 @@
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
+  IAutoMovieResult,
 } from "@automovie/interface";
-import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The wearable's `wear` socket, or the refusal naming the contacts it does
  * declare.
  */
-export function socketOf(prop: IAutoMovieMotionHumanProp): IAutoMovieAffordance {
+export function socketOf(
+  prop: IAutoMovieMotionHumanProp,
+  filmTime?: number,
+): IAutoMovieResult<IAutoMovieAffordance, IAutoMovieMotionError, null> {
   const affordances: readonly IAutoMovieAffordance[] = prop.affordances ?? [];
   const wear: IAutoMovieAffordance | undefined = affordances.find(
     (a: IAutoMovieAffordance): boolean => a.id === "wear",
   );
   if (wear === undefined)
-    throw createHumanMotionAbort({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: prop.subject,
@@ -25,6 +30,6 @@ export function socketOf(prop: IAutoMovieMotionHumanProp): IAutoMovieAffordance 
       },
       reason: `${prop.subject} declares no wear socket to put on by`,
       fix: "dress in a wearable that declares where it is worn, as AutoMovieArchetypeWearable.create does",
-    });
-  return wear;
+    }, filmTime);
+  return { success: true, value: wear };
 }

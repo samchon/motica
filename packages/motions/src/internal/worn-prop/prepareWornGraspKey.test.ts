@@ -6,9 +6,12 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanProp,
   IAutoMovieRigidTransform,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
@@ -16,9 +19,10 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanTrunkRegion } from "../trunk-pose/prepareHumanTrunkRegion";
 
 import { prepareWornGraspKey } from "./prepareWornGraspKey";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IKeyProps } from "./prepare-worn-grasp-key/IKeyProps";
 
-const ROTATION = { x: 0, y: 0, z: 0, w: 1 };
+const ROTATION: IAutoMovieRigidTransform["rotation"] = { x: 0, y: 0, z: 0, w: 1 };
 const WORLD: IAutoMovieRigidTransform = {
   position: { x: 0.3, y: 1.2, z: 0.35 },
   rotation: ROTATION,
@@ -39,57 +43,56 @@ const WEAR: IAutoMovieAffordance = {
 };
 
 test("places the held object's wear socket on the body region", async () => {
-  const props = await fixture(true);
-  const key = prepareWornGraspKey(props)(WRIST);
-  const originalSocket = AutoMovieEngineVector3.add(
+  const props: IKeyProps = await fixture(true);
+  const key: IAutoMovieMotionHumanGrasp.IKey = requireMotionValue(prepareWornGraspKey(props))(WRIST);
+  const originalSocket: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     WORLD.position,
     WEAR.frame.translation,
   );
-  const wristSocket = AutoMovieEngineVector3.subtract(
+  const wristSocket: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     originalSocket,
     WRIST.point,
   );
-  const wornSocket = AutoMovieEngineVector3.add(
+  const wornSocket: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     key.wrist.point,
     AutoMovieEngineQuaternion.rotateVector(key.wrist.rotation, wristSocket),
   );
-  assert.ok(AutoMovieEngineVector3.distance(wornSocket, props.site) < 1e-10);
+  const site: IAutoMovieVector3 = prepareHumanTrunkRegion({
+    body: props.context.body, region: props.at,
+  })(props.context.entry.posture).point;
+  assert.ok(AutoMovieEngineVector3.distance(wornSocket, site) < 1e-10);
 });
 
 test("refuses a held prop that does not declare a wear socket", async () => {
-  const props = await fixture(false);
-  assert.throws(
-    () => prepareWornGraspKey(props),
-    (error: unknown): boolean =>
-      isHumanMotionAbort(error) &&
-      error.kind === "affordance" &&
-      error.axis === "prop" &&
-      error.value === "badge",
-  );
+  const props: IKeyProps = await fixture(false);
+  const result: ReturnType<typeof prepareWornGraspKey> = prepareWornGraspKey(props);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  const [error]: typeof result.errors = result.errors;
+  assert.ok(error !== undefined);
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, "prop");
+  assert.equal(error.value, "badge");
 });
 
 async function fixture(
   withSocket: boolean,
 ): Promise<Parameters<typeof prepareWornGraspKey>[0]> {
-  const body = await humanFixtureBody("m-average");
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const badge: IAutoMovieMotionHumanProp = {
     subject: "badge",
     frame: WORLD,
     points: {},
     affordances: withSocket ? [WEAR] : [],
   };
-  const context = motionActionContext(body, {}, { props: [badge] });
-  const region = "chestLeft";
-  const site = prepareHumanTrunkRegion({ body, region })(
-    context.entry.posture,
-  ).point;
+  const context: ReturnType<typeof motionActionContext> = motionActionContext(body, {}, { props: [badge] });
+  const region: IKeyProps["at"] = "chestLeft";
   return {
     context,
     held: context.prop(badge.subject),
     world: WORLD,
-    tip: WEAR,
     at: region,
-    site,
     side: "right",
   };
 }

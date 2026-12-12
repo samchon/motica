@@ -20,14 +20,14 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "../arm-pose-planning/prepareProjectHumanLimb";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { humanFreedomChoiceChosen } from "../contact-freedom/humanFreedomChoiceChosen";
 import { humanFreedomChoiceTurns } from "../contact-freedom/humanFreedomChoiceTurns";
 import { STRIKING_ROLL_LIMITS } from "../striking-held/STRIKING_ROLL_LIMITS";
 import { readStrikingHeldFrame } from "../striking-held/readStrikingHeldFrame";
-import { prepareWornGraspKey } from "../worn-prop/prepareWornGraspKey";
+import type { IWornGraspUseGeometry } from "./IWornGraspUseGeometry";
 import type { IGraspUseRequest } from "./IGraspUseRequest";
 import type { IPreparedGraspUseGeometry } from "./IPreparedGraspUseGeometry";
 import { prepareGraspDemandKey } from "./prepareGraspDemandKey";
@@ -60,16 +60,16 @@ import { prepareHumanHeldGrasped } from "./prepareHumanHeldGrasped";
  */
 export function prepareGraspUse(
   props: IGraspUseRequest,
-  geometry: IPreparedGraspUseGeometry,
+  geometry: IPreparedGraspUseGeometry | IWornGraspUseGeometry,
 ): (
   wrist: IAutoMovieMotionHumanHand.IWrist,
 ) => IAutoMovieMotionHumanGrasp.IKey {
+  if (geometry.type === "worn") return geometry.key;
   const {
     context,
     held,
     world,
     tip,
-    at,
     site,
     turn,
     ahead,
@@ -77,19 +77,6 @@ export function prepareGraspUse(
     roll: rollAt,
   }: IPreparedGraspUseGeometry = geometry;
 
-  // Worn: the key is the thing on the place it is worn (`HumanGraspWorn`).
-  if (props.use.line === "worn")
-    return prepareWornGraspKey({
-      context,
-      held,
-      world,
-      tip,
-      at: at!,
-      site: site!,
-      side: props.side,
-      ...(props.use.round === undefined ? {} : { round: props.use.round }),
-      ...(props.clear === undefined ? {} : { clear: props.clear }),
-    });
   const affordances: readonly IAutoMovieAffordance[] =
     held.prop.affordances ?? [];
   const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
@@ -124,7 +111,7 @@ export function prepareGraspUse(
       world,
       affordances,
     );
-  const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+  const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
     context.body,
     limb,
   );

@@ -20,7 +20,8 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { UP } from "../reference-frames/UP";
 import { prepareWearablePlacement } from "./prepareWearablePlacement";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IPreparedWearablePlacement } from "./prepare-wearable-placement/IPreparedWearablePlacement";
 
 const HALF: number = Math.SQRT1_2;
 // A cap's socket under its crown, its +Y the cap's own; a badge's socket
@@ -52,8 +53,9 @@ describe("prepareWearablePlacement", () => {
       ["crown", CAP],
       ["chestLeft", BADGE],
     ] as const satisfies readonly (readonly [AutoMovieHumanoidRegion, IAutoMovieAffordance])[]) {
-      const { align, place, trunk } = prepareWearablePlacement(body, wearable(wear), region);
-      const at = trunk(posture);
+      const { align, place, trunk }: IPreparedWearablePlacement =
+        requireMotionValue(prepareWearablePlacement(body, wearable(wear), region));
+      const at: ReturnType<typeof trunk> = trunk(posture);
       const into: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(wear.frame.rotation, UP);
       for (const turn of [0, 70]) {
         const frame: IAutoMovieRigidTransform = place(at, align(at, posture.yaw), turn);
@@ -74,13 +76,16 @@ describe("prepareWearablePlacement", () => {
 
   test("refuses a wearable without a wear socket before reading the body", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    assert.throws(
-      (): unknown => prepareWearablePlacement(body, wearable(testAffordance("hold", "handle", CAP.frame.translation)), "crown"),
-      (error: unknown): boolean =>
-        isHumanMotionAbort(error) &&
-        error.kind === "affordance" &&
-        error.axis === "prop" &&
-        error.value === "piece",
+    const result: ReturnType<typeof prepareWearablePlacement> = prepareWearablePlacement(
+      body, wearable(testAffordance("hold", "handle", CAP.frame.translation)), "crown",
     );
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 1);
+    const [error]: typeof result.errors = result.errors;
+    assert.ok(error !== undefined);
+    assert.equal(error.kind, "affordance");
+    assert.equal(error.axis, "prop");
+    assert.equal(error.value, "piece");
   });
 });

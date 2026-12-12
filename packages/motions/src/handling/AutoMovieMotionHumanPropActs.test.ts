@@ -23,7 +23,7 @@ describe("AutoMovieMotionHumanPropActs.pushPull", () => {
       await humanFixtureBody("m-average");
     const cases: [IAutoMovieMotionHumanPushPull.IParams, string][] = [
       [{ prop: "crate", way: "drag", moves: false, duration: 2 }, "way"],
-      [{ prop: "crate", way: "push", moves: false, duration: Infinity }, "duration"],
+      [{ prop: "crate", way: "push", moves: false, duration: 0 }, "duration"],
       [{ prop: "crate", way: "push", moves: false }, "duration"],
       [{ prop: "crate", way: "push" }, "to"],
       [{ prop: "crate", way: "drag", to: { x: 0, y: 0, z: -2 } }, "to"],
@@ -33,6 +33,32 @@ describe("AutoMovieMotionHumanPropActs.pushPull", () => {
         motionActionContext(performer, params),
       ));
       assert.deepEqual([finding.kind, finding.axis], ["parameter", axis]);
+    }
+  });
+
+  test("admits an unbounded dwell but requires a separate release and return", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const prop: IAutoMovieMotionHumanProp = drivenCarrierFixture(body);
+    const params: IAutoMovieMotionHumanPushPull.IParams = {
+      prop: prop.subject, way: "push", moves: false, load: "light", duration: Infinity,
+    };
+    const missing: ReturnType<typeof AutoMovieMotionHumanPropActs.pushPull> =
+      AutoMovieMotionHumanPropActs.pushPull(motionActionContext(body, params));
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.equal(missing.errors[0]!.kind, "affordance");
+    assert.equal(missing.errors[0]!.axis, "prop");
+    assert.equal(missing.errors[0]!.value, prop.subject);
+    for (const duration of [Infinity, Number.MAX_VALUE]) {
+      const result: ReturnType<typeof AutoMovieMotionHumanPropActs.pushPull> =
+        AutoMovieMotionHumanPropActs.pushPull(
+          motionActionContext(body, { ...params, duration }, { props: [prop] }),
+        );
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]!.kind, "parameter");
+      assert.equal(result.errors[0]!.axis, "duration");
+      assert.equal(result.errors[0]!.value, duration);
     }
   });
 

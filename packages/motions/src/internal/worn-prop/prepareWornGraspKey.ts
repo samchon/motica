@@ -5,12 +5,14 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -36,12 +38,19 @@ import { prepareWearableSite } from "./prepareWearableSite";
  */
 export function prepareWornGraspKey(
   props: IKeyProps,
-): (wrist: IAutoMovieMotionHumanHand.IWrist) => IAutoMovieMotionHumanGrasp.IKey {
-  const { context, held, world, tip, at, site }: typeof props = props;
+): IAutoMovieResult<
+  (wrist: IAutoMovieMotionHumanHand.IWrist) => IAutoMovieMotionHumanGrasp.IKey,
+  IAutoMovieMotionError,
+  null
+> {
+  const { context, held, world, at }: typeof props = props;
   const hand: number = AutoMovieEngineBoneIndex[`${props.side}Hand`];
   const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const wearing: ReturnType<ReturnType<typeof prepareWearableSite>> =
-    prepareWearableSite(context.body, held.prop, at)(posture);
+  const prepared: ReturnType<typeof prepareWearableSite> =
+    prepareWearableSite(context.body, held.prop, at, context.offset);
+  if (!prepared.success) return prepared;
+  const wearing: ReturnType<typeof prepared.value> = prepared.value(posture);
+  const site: IAutoMovieVector3 = wearing.point();
   // A turn's elbow is left to the body (`HumanPosture.IGoal.elbow`): the
   // fit takes the least hand error, then the least strain, in its own
   // sweep; the hanging arm's place is only where no place is legal.
@@ -68,9 +77,9 @@ export function prepareWornGraspKey(
         ? -WORN_GRASP_TURN_STEP
         : WORN_GRASP_TURN_STEP
       : 0;
-  return (
+  function key(
     wrist: IAutoMovieMotionHumanHand.IWrist,
-  ): IAutoMovieMotionHumanGrasp.IKey => {
+  ): IAutoMovieMotionHumanGrasp.IKey {
     const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
       wrist.rotation,
     );
@@ -90,7 +99,7 @@ export function prepareWornGraspKey(
           world.position,
           AutoMovieEngineQuaternion.rotateVector(
             world.rotation,
-            tip.frame.translation,
+            wearing.socket,
           ),
         ),
         wrist.point,
@@ -174,5 +183,6 @@ export function prepareWornGraspKey(
         );
       },
     };
-  };
+  }
+  return { ...prepared, value: key };
 }

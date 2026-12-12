@@ -7,6 +7,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanLongTool,
   IAutoMovieMotionHumanPreparedPart,
@@ -50,12 +51,12 @@ describe("tool cycles", () => {
 
   test("Check tool timing and reach through the direct authoring commands", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const standing = motionActionContext(body, {});
-    const wrist: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(standing, { target: { type: "link", link: "rightHand" } })(
-      0,
+    const standing: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    const wrist: IAutoMovieRigidTransform = requireMotionValue(
+      AutoMovieMotionHumanFrame.prepareAt(standing, { target: { type: "link", link: "rightHand" } })(0),
     );
-    const grip: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(standing, { target: { type: "site", site: "gripRight" } })(
-      0,
+    const grip: IAutoMovieRigidTransform = requireMotionValue(
+      AutoMovieMotionHumanFrame.prepareAt(standing, { target: { type: "site", site: "gripRight" } })(0),
     );
     function tool(length: number): IAutoMovieMotionHumanProp {
       const handle: IAutoMovieAffordance = {
