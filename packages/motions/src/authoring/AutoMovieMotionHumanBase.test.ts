@@ -7332,6 +7332,42 @@ describe("base travel pass", () => {
   /** The still hold on the passed frame before walking on, seconds. */
   const HOLD: number = 0.3;
 
+  /** A refused onward leg cannot keep the passed frame planted through the rest. */
+  test("ends a refused onward route at the passed frame", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    const pass: IAutoMovieMotionFrameTarget = frame({ x: 0, y: 0, z: 0.8 }, 10);
+    const phases: IAutoMovieMotionHumanPhases<string> =
+      AutoMovieMotionHumanPhases.sequence(context, {
+        phases: [
+          { name: "walk", length: 4, fixed: true },
+          { name: "on", length: 0.1, fixed: true },
+          { name: "rest", length: 1, fixed: true },
+        ],
+      });
+    const travel: ReturnType<typeof AutoMovieMotionHumanBase.travel> =
+      AutoMovieMotionHumanBase.travel(context, {
+        target: frame({ x: 0, y: 0, z: 4 }, 10),
+        phases,
+        start: "walk",
+        pass: { target: pass, time: "on" },
+        end: "rest",
+      });
+    assert.deepEqual(motionFindingPair(travel), ["parameter", "to"]);
+    assert.ok(travel.value !== null);
+    assert.ok(travel.value.tracks.length > 0);
+    for (const track of travel.value.tracks)
+      if (track.type === "posture" || track.type === "goals")
+        assert.equal(track.end, phases.time("on"));
+    assert.ok(travel.value.contacts.length > 0);
+    for (const contact of travel.value.contacts)
+      assert.ok(contact.end <= phases.time("on") / phases.end);
+    for (const event of travel.value.events) {
+      assert.notEqual(event.name, "arrive");
+      assert.ok(event.time <= phases.time("on"));
+    }
+  });
+
   /** A world frame on the floor at a point, turned about +Y by degrees. */
   function frame(
     position: IAutoMovieVector3,
