@@ -3550,7 +3550,7 @@ describe("perform flight successor landing", () => {
             }));
             return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
-              base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
+              base: AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
               parts: [],
               interrupts: {
                 air: [{ kind: "inertialize", window: { start: 1, end: 1 }, entry: 0, blend: 0 }],
@@ -3617,7 +3617,7 @@ describe("perform flight successor landing", () => {
             }));
             return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
-              base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
+              base: AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
               parts: [],
             }));
           },
