@@ -31,11 +31,10 @@ import { refuseFurnishRoomLayout } from "./refuseFurnishRoomLayout";
 export function createFurnishedRoom(
   params: AutoMovieArchetypeEnvironmentFurnishing.IFurnishedRoomParams,
 ): IAutoMovieEnvironmentItem["use"] {
-  const layout = prepareFurnishRoomLayout(params);
-  const refusal = layout.refusal;
-  if (refusal !== undefined)
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params);
+  if (layout.refusals.length !== 0)
     return (context: IAutoMovieEnvironmentModule.IContext): IAutoMovieEnvironmentModule.IResult =>
-      refuseFurnishRoomLayout(context.id, refusal);
+      refuseFurnishRoomLayout(context.id, layout.refusals);
   const bounds = new Map<IAutoMovieFurnishingPiece["model"], IResolveFurnishingPiecesPiece["bounds"]>();
   const pieces: Readonly<Record<string, IResolveFurnishingPiecesPiece>> = Object.fromEntries(
     Object.entries(params.pieces).map(

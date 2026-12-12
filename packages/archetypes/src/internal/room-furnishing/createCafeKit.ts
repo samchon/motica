@@ -35,12 +35,12 @@ export function createCafeKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.ICafeKitParams,
 ): IAutoMovieEnvironmentItem["use"] {
   const tables: number = params.tables;
-  const layout = prepareFurnishRoomLayout(params, { count: tables, capacity: "tables" });
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params, { count: tables, capacity: "tables" });
   return (
     context: IAutoMovieEnvironmentModule.IContext,
   ): IAutoMovieEnvironmentModule.IResult => {
-    if (layout.refusal !== undefined)
-      return refuseFurnishRoomLayout(context.id, layout.refusal);
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const seed: number | undefined = context.seed;
     const counter: IAutoMovieModel = requireStockArchetype(createTableArchetype(
       { kind: "serviceCounter" },

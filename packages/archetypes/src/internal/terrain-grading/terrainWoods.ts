@@ -78,10 +78,11 @@ export function terrainWoods(
     const id: string = `${context.id}/woods/${name}`;
     const scale: number = woods.scale ?? 1;
     const spacing: number = woods.spacing;
-    if (spacing <= 0 || scale <= 0) {
-      const axis: string = spacing <= 0 ? "spacing" : "scale";
-      reject(name, axis, spacing <= 0 ? spacing : scale, `Terrain woods "${id}" need a positive ${axis}.`, `Give the wood a positive ${axis}.`);
-      continue;
+    const prior: number = errors.length;
+    for (const axis of ["spacing", "scale"] as const) {
+      const dimension: number = axis === "spacing" ? spacing : scale;
+      if (dimension <= 0)
+        reject(name, axis, dimension, `Terrain woods "${id}" need a positive ${axis}.`, `Give the wood a positive ${axis}.`);
     }
     if (
       woods.count !== undefined &&
@@ -95,7 +96,6 @@ export function terrainWoods(
         `Terrain woods "${id}" need a count from one to 100,000: ${woods.count}.`,
         `set a count from 1 to ${MAX_TREES}`,
       ));
-      continue;
     }
     const outline: IAutoMoviePlanarPoint[] = woods.outline.map(
       ({ x, z }: IAutoMovieTerrainRecipe.IXzPoint): IAutoMoviePlanarPoint => ({
@@ -111,9 +111,7 @@ export function terrainWoods(
     );
     if (failure !== null) {
       reject(name, "outline", woods.outline, failure, "Give the wood a simple outline.");
-      continue;
-    }
-    if (
+    } else if (
       outline.some(
         (p: IAutoMoviePlanarPoint): boolean =>
           p.x <= 0 || p.y <= 0 || p.x >= width || p.y >= depth,
@@ -123,15 +121,9 @@ export function terrainWoods(
         `Terrain woods "${id}" need an outline strictly inside the parcel.`,
         "Move the outline inside the parcel.",
       );
-      continue;
     }
 
     // The weighted species in a fixed order, each with its own prototype.
-    const seed: string = AutoMovieEngineRandom.deriveSeed(
-      String(context.seed ?? 0),
-      "woods",
-      name,
-    );
     const weights: ITerrainWoodSpeciesWeight[] =
       TREE_KINDS.flatMap(
         (
@@ -152,15 +144,20 @@ export function terrainWoods(
           ),
       ) ||
       weights.some(
-        ({ weight }): boolean => weight <= 0,
+        ({ weight }: ITerrainWoodSpeciesWeight): boolean => weight <= 0,
       )
     ) {
       reject(name, "species", woods.species,
         `Terrain woods "${id}" need positive weights for whiteOak or douglasFir.`,
         "Use positive weights for the available species.",
       );
-      continue;
     }
+    if (errors.length !== prior) continue;
+    const seed: string = AutoMovieEngineRandom.deriveSeed(
+      String(context.seed ?? 0),
+      "woods",
+      name,
+    );
     const total: number = weights.reduce(
       (
         sum: number,
@@ -170,7 +167,7 @@ export function terrainWoods(
     );
     const prototypes: Extract<ReturnType<typeof createTreeArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"][] =
       weights.map(
-        ({ kind }): Extract<ReturnType<
+        ({ kind }: ITerrainWoodSpeciesWeight): Extract<ReturnType<
           typeof createTreeArchetype
         >, IAutoMovieResult.ISuccess<unknown>>["value"] =>
           requireStockArchetype(createTreeArchetype(

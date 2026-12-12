@@ -31,12 +31,12 @@ export function createGymKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.IGymKitParams,
 ): IAutoMovieEnvironmentItem["use"] {
   const stations: number = params.stations;
-  const layout = prepareFurnishRoomLayout(params, { count: stations, capacity: "stations" });
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params, { count: stations, capacity: "stations" });
   return (
     context: IAutoMovieEnvironmentModule.IContext,
   ): IAutoMovieEnvironmentModule.IResult => {
-    if (layout.refusal !== undefined)
-      return refuseFurnishRoomLayout(context.id, layout.refusal);
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const seed: number | undefined = context.seed;
     const benchResult = createBenchArchetype(
       { kind: "flat" },

@@ -9,7 +9,8 @@ export interface IPreparedFurnishRoomLayout {
   width: number;
   depth: number;
   aisle: number;
-  refusal?: Omit<IArchetypeErrorInput, "archetype">;
+  /** Independent findings to address once the occurrence id is known. */
+  refusals: readonly Omit<IArchetypeErrorInput, "archetype">[];
   room: IFurnishingRectRect;
   keepClear: ReadonlyMap<string, IFurnishingRectRect>;
   overrides: IAutoMovieFurnishingLayout["overrides"];

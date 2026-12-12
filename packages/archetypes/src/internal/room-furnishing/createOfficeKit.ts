@@ -42,13 +42,13 @@ export function createOfficeKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.IOfficeKitParams,
 ): IAutoMovieEnvironmentItem["use"] {
   const desks: number = params.desks;
-  const layout = prepareFurnishRoomLayout(params, { count: desks, capacity: "desks" });
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params, { count: desks, capacity: "desks" });
   const approach: number = ROOM_CLEARANCES.clearFloor.width!;
   return (
     context: IAutoMovieEnvironmentModule.IContext,
   ): IAutoMovieEnvironmentModule.IResult => {
-    if (layout.refusal !== undefined)
-      return refuseFurnishRoomLayout(context.id, layout.refusal);
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const seed: number | undefined = context.seed;
     function draw(role: string): number | undefined {
       return seed === undefined ? undefined : deriveArchetypeSeed(seed, role);

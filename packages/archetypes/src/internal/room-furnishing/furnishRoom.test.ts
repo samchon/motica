@@ -65,9 +65,9 @@ function anchor(result: IAutoMovieEnvironmentContribution, role: string): IAutoM
 }
 function furnish(layout: IAutoMovieFurnishingLayout, count?: number) {
   const groups = count === undefined ? undefined : grid(count);
-  const prepared = prepareFurnishRoomLayout(layout, groups);
-  if (prepared.refusal !== undefined)
-    return refuseFurnishRoomLayout(CONTEXT.id, prepared.refusal);
+  const prepared: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(layout, groups);
+  if (prepared.refusals.length !== 0)
+    return refuseFurnishRoomLayout(CONTEXT.id, prepared.refusals);
   return furnishRoom(CONTEXT, {
     layout: prepared,
     grid: groups,

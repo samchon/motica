@@ -10,7 +10,7 @@ import type { AutoMovieArchetypeEnvironmentFurnishing } from "../../environments
 import { createRangeArchetype } from "../cabinet-and-appliance/createRangeArchetype";
 import { createRefrigeratorArchetype } from "../cabinet-and-appliance/createRefrigeratorArchetype";
 import { deriveArchetypeSeed } from "../seeded-parameters/deriveArchetypeSeed";
-import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { requireStockArchetype } from "../seeded-parameters/requireStockArchetype";
 import { createTableArchetype } from "../table-geometry/createTableArchetype";
 import type { IResolveFurnishingPiecesPiece } from "./IResolveFurnishingPiecesPiece";
@@ -41,7 +41,7 @@ import { refuseFurnishRoomLayout } from "./refuseFurnishRoomLayout";
 export function createKitchenKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.IKitchenKitParams,
 ): IAutoMovieEnvironmentItem["use"] {
-  const layout = prepareFurnishRoomLayout(params);
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params);
   const cooks: number = params.cooks ?? 1;
   const aisle: number = (
     cooks === 1 ? ROOM_CLEARANCES.workAisle : ROOM_CLEARANCES.sharedWorkAisle
@@ -50,7 +50,7 @@ export function createKitchenKit(
     context: IAutoMovieEnvironmentModule.IContext,
   ): IAutoMovieEnvironmentModule.IResult => {
     if (cooks !== 1 && cooks !== 2)
-      return refuseArchetypeOperation({
+      return refuseFurnishRoomLayout(context.id, layout.refusals, createArchetypeError({
         kind: "parameter",
         archetype: context.id,
         axis: "cooks",
@@ -58,9 +58,9 @@ export function createKitchenKit(
         feasible: { kind: "range", minimum: 1, maximum: 2, unit: "" },
         reason: `${context.id} cooks must be 1 or 2: ${cooks}`,
         fix: "Use the aisle for one cook or the shared aisle for two cooks.",
-      });
-    if (layout.refusal !== undefined)
-      return refuseFurnishRoomLayout(context.id, layout.refusal);
+      }));
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const seed: number | undefined = context.seed;
     function draw(role: string): number | undefined {
       return seed === undefined ? undefined : deriveArchetypeSeed(seed, role);

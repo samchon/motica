@@ -9,7 +9,7 @@ import type {
 import type { AutoMovieArchetypeEnvironmentFurnishing } from "../../environments/AutoMovieArchetypeEnvironmentFurnishing";
 import { createPlatformBedArchetype } from "../bed-geometry/createPlatformBedArchetype";
 import { deriveArchetypeSeed } from "../seeded-parameters/deriveArchetypeSeed";
-import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { createDrawerUnitArchetype } from "../storage-mechanisms/createDrawerUnitArchetype";
 import { createHingedCabinetArchetype } from "../storage-mechanisms/createHingedCabinetArchetype";
 import { ROOM_CLEARANCES } from "./ROOM_CLEARANCES";
@@ -43,7 +43,7 @@ export function createBedroomKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.IBedroomKitParams,
   defaultGap: number,
 ): IAutoMovieEnvironmentItem["use"] {
-  const layout = prepareFurnishRoomLayout(params);
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params);
   const chestGap: number = params.chestGap ?? defaultGap;
   const bedKind = params.bed ?? "double";
   const front: IAutoMovieFurnishingClearance = {
@@ -67,7 +67,7 @@ export function createBedroomKit(
       return seed === undefined ? undefined : deriveArchetypeSeed(seed, role);
     }
     if (chestGap < 0)
-      return refuseArchetypeOperation({
+      return refuseFurnishRoomLayout(context.id, layout.refusals, createArchetypeError({
         kind: "parameter",
         archetype: context.id,
         axis: "chestGap",
@@ -75,9 +75,9 @@ export function createBedroomKit(
         feasible: { kind: "range", minimum: 0, maximum: null, unit: "m" },
         reason: `${context.id} chestGap needs a nonnegative distance: ${chestGap}`,
         fix: "Give the wardrobe-to-chest gap in nonnegative metres.",
-      });
-    if (layout.refusal !== undefined)
-      return refuseFurnishRoomLayout(context.id, layout.refusal);
+      }));
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const bed: IAutoMovieModel = requireStockArchetype(createPlatformBedArchetype(
       { kind: bedKind },
       draw("bed"),

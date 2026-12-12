@@ -45,13 +45,14 @@ export function terrainTrees(
     const id: string = `${context.id}/trees/${name}`;
     const scale: number = trees.scale ?? 1;
     const { x, z }: IAutoMovieTerrainRecipe.IXzPoint = trees.center;
-    if (trees.radius <= 0 || scale <= 0) {
-      reject(name, trees.radius <= 0 ? "radius" : "scale",
-        trees.radius <= 0 ? trees.radius : scale,
-        `Terrain trees "${id}" need geometry, positive radius and scale, and a count from one to 100,000.`,
-        "Give the disk a positive radius and scale.",
-      );
-      continue;
+    const prior: number = errors.length;
+    for (const field of ["radius", "scale"] as const) {
+      const dimension: number = field === "radius" ? trees.radius : scale;
+      if (dimension <= 0)
+        reject(name, field, dimension,
+          `Terrain trees "${id}" need geometry, positive radius and scale, and a count from one to 100,000.`,
+          "Give the disk a positive radius and scale.",
+        );
     }
     // The count's range is the instance set's slot budget.
     if (trees.count < 1 || trees.count > 100_000) {
@@ -64,8 +65,8 @@ export function terrainTrees(
         reason: `Terrain trees "${id}" need geometry, positive radius and scale, and a count from one to 100,000.`,
         fix: "set a count from 1 to 100000",
       }));
-      continue;
     }
+    if (errors.length !== prior) continue;
     const seed: string = AutoMovieEngineRandom.deriveSeed(
       String(context.seed ?? 0),
       "trees",
