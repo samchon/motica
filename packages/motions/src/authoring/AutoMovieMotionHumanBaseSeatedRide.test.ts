@@ -45,6 +45,25 @@ describe("AutoMovieMotionHumanBase.seatedRide", () => {
     assert.deepEqual(result.warnings, [warning]);
   });
 
+  test("reports each unavailable held prop even when there is no seat", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const params: IAutoMovieMotionHumanRide.IParams = { on: "absent", duration: 2 };
+    const result: ReturnType<typeof AutoMovieMotionHumanBase.seatedRide> =
+      AutoMovieMotionHumanBase.seatedRide(motionActionContext(body, params, {
+        base: { kind: "seated" },
+        holds: { left: "lantern", right: "bag" },
+        offset: 4,
+      }), params);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(
+      result.errors.map((error: IAutoMovieMotionError): unknown[] => [
+        error.axis, error.value, error.location?.filmTime,
+      ]),
+      [["prop", "absent", 4], ["prop", "lantern", 4], ["prop", "bag", 4]],
+    );
+  });
+
   test("locates a missing named rider support at the entry second", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const params: IAutoMovieMotionHumanRide.IParams = { on: "absent", duration: 2 };
