@@ -14,6 +14,7 @@ import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import type { IArchetypeTowingFront } from "./IArchetypeTowingFront";
 import type { IArchetypeTowingPrepared } from "./IArchetypeTowingPrepared";
+import type { IArchetypeTowedLineTail } from "./IArchetypeTowedLineTail";
 import type { ITowedRideModel } from "./ITowedRideModel";
 import { checkSteeringArchetypeTowing } from "./checkSteeringArchetypeTowing";
 import { prepareArchetypeTowing } from "./prepareArchetypeTowing";
@@ -37,7 +38,7 @@ export function towedRideArchetype<
   coupling: Id,
   options: AutoMovieArchetypeRide.ITowedOptions<Id, Dimension> = {},
 ): IAutoMovieResult<AutoMovieArchetypeRide.ITowedWithLeader<LeaderId, LeaderDimension, Id, Dimension>, IAutoMovieArchetypeError, AutoMovieArchetypeRide.ITowedWithLeader<LeaderId, LeaderDimension, Id, Dimension> | null> {
-  type Tow = AutoMovieArchetypeRide.ITowedWithLeader<LeaderId, LeaderDimension, Id, Dimension>;
+  type IPreparedTow = AutoMovieArchetypeRide.ITowedWithLeader<LeaderId, LeaderDimension, Id, Dimension>;
   const prepared: AutoMovieArchetype.IAdmission<IArchetypeTowingPrepared<Id>> = prepareArchetypeTowing(
     trailer,
     coupling,
@@ -324,10 +325,25 @@ export function towedRideArchetype<
         ),
       tail: (id: string): ReturnType<AutoMovieArchetypeRide.ITowedSample<Id>["tail"]> => {
         const line: AutoMovieArchetypeRide.ILine | undefined = lines.get(id);
-        if (line === undefined) return undefined;
+        if (line === undefined) return { success: true, value: undefined };
         const from: ReturnType<typeof pointAt> = pointAt(line.points.at(-2)!);
         const to: ReturnType<typeof pointAt> = pointAt(line.points.at(-1)!);
-        return from.success && to.success ? { from: from.value, to: to.value } : undefined;
+        const advice: IAutoMovieArchetypeError[] = [
+          ...warnings, ...(from.warnings ?? []), ...(to.warnings ?? []),
+        ];
+        const failures: IAutoMovieArchetypeError[] = [
+          ...(articulation?.success === false ? articulation.errors : []),
+        ];
+        for (const endpoint of [from, to])
+          if (!endpoint.success)
+            for (const error of endpoint.errors)
+              failures.push({ ...error, location: { filmTime: t, ...error.location } });
+        if (!from.success || !to.success)
+          return { success: false, value: null, errors: failures, warnings: advice };
+        const value: IArchetypeTowedLineTail = { from: from.value, to: to.value };
+        return failures.length === 0
+          ? { success: true, value, warnings: advice }
+          : { success: false, value, errors: failures, warnings: advice };
       },
       full: (): AutoMovieArchetypeRide.ISample<Id, Dimension> => {
         const value: AutoMovieArchetypeRide.ISample<Id, Dimension> = {
@@ -375,14 +391,16 @@ export function towedRideArchetype<
         leader: sample,
         placement: sample.placement,
         frame: (id: Id): IAutoMovieTransform => AutoMovieArchetypeFrame.compose(sample.placement, posed.affordance(id).frame),
-        tail: () => undefined,
+        tail: (id: string): ReturnType<AutoMovieArchetypeRide.ITowedSample<Id>["tail"]> =>
+          lines.has(id) ? refusal : { success: true, value: undefined },
         full: () => ({ archetype: posed, placement: sample.placement, trajectory: sample.trajectory, articulation: refusal }),
       };
       const held: ReturnType<typeof read> = read(previous);
       return {
         ...held,
         leader: sample,
-        tail: () => undefined,
+        tail: (id: string): ReturnType<AutoMovieArchetypeRide.ITowedSample<Id>["tail"]> =>
+          lines.has(id) ? refusal : { success: true, value: undefined },
         full: () => {
           const { lines: _lines, articulation: earlier, ...value } = held.full();
           return {
@@ -402,7 +420,7 @@ export function towedRideArchetype<
   function at(t: number): AutoMovieArchetypeRide.ISample<Id, Dimension> {
     return read(t).full();
   }
-  const value: Tow = {
+  const value: IPreparedTow = {
     plan: leader.plan,
     duration,
     instants: duration === leader.duration ? leader.instants : leader.instants.filter(({ time }: (typeof leader.instants)[number]): boolean => time <= duration),
