@@ -14,7 +14,6 @@ import type {
 import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import {
@@ -90,37 +89,32 @@ export function prepareHumanTracedArmTrajectory(
     posture: read,
   };
   const start: number = props.span.start;
-  const placed: ReturnType<typeof readHumanValidation<ReturnType<typeof readHumanActionPlan>>> = readHumanValidation(
-    context,
-    (): ReturnType<typeof readHumanActionPlan> => readHumanActionPlan(
-      trajectoryArmGoal({
-        context: { ...context, notice },
-        base,
-        plan: {
-          ...base,
-          posture: (t: number): IAutoMovieMotionHumanPosture => {
-            const posture: IAutoMovieMotionHumanPosture = read(t);
-            const goal: IAutoMovieHumanLimbGoal = aimed(posture, t);
-            return {
-              ...posture,
-              limbs: left ? { leftArm: goal } : { rightArm: goal },
-            };
-          },
+  const traced: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(
+    trajectoryArmGoal({
+      context: { ...context, notice },
+      base,
+      plan: {
+        ...base,
+        posture: (t: number): IAutoMovieMotionHumanPosture => {
+          const posture: IAutoMovieMotionHumanPosture = read(t);
+          const goal: IAutoMovieHumanLimbGoal = aimed(posture, t);
+          return {
+            ...posture,
+            limbs: left ? { leftArm: goal } : { rightArm: goal },
+          };
         },
-        side: props.side,
-        span: props.span,
-        ...(props.rest === undefined ? {} : { rest: props.rest }),
-        ...(props.transports === undefined
-          ? {}
-          : { transports: props.transports }),
-        ...(props.after === undefined ? {} : { after: props.after }),
-      }),
-      context,
-    ),
-    start,
+      },
+      side: props.side,
+      span: props.span,
+      ...(props.rest === undefined ? {} : { rest: props.rest }),
+      ...(props.transports === undefined
+        ? {}
+        : { transports: props.transports }),
+      ...(props.after === undefined ? {} : { after: props.after }),
+    }),
+    context,
   );
   preparing = false;
-  const traced: ReturnType<typeof readHumanActionPlan> = placed.success ? placed.value : placed;
   if (!lost) {
     if (traced.warnings !== undefined) warnings.push(...traced.warnings);
     if (!traced.success)

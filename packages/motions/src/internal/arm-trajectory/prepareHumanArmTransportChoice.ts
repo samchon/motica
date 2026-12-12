@@ -1,7 +1,6 @@
 import type { IAutoMovieHumanLimbGoal, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import { motionHumanArmPlannedChoice } from "../arm-pose-planning/motionHumanArmPlannedChoice";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanArmPlannedChoice } from "../arm-pose-planning/IHumanArmPlannedChoice";
 
@@ -35,7 +34,7 @@ export function prepareHumanArmTransportChoice<
     changedFamily?: number,
   ): Transport<Prepared> | undefined {
     const warnings: IAutoMovieMotionError[] = [];
-    let prepare: PrepareSpan<Prepared, Playback> | undefined;
+    const prepare: PrepareSpan<Prepared, Playback> = bind(values);
     let completed: number = 0;
     let previous: Prepared | undefined;
     const preferred: boolean = changedFamily === undefined;
@@ -44,24 +43,15 @@ export function prepareHumanArmTransportChoice<
         ? 0
         : (firstSpanByFamily?.[changedFamily] ?? 0);
     if (preferred) finishPreferred = () => complete(false);
-    try {
-      // A candidate still binds its own law. Once bound, a refused prefix
-      // need not be solved again for a change entirely after that refusal.
-      prepare = bind(values);
-      if (preferredRefusal !== undefined && preferredRefusal < changedSpan)
-        return undefined;
-      const result: Transport<Prepared> = complete(true);
-      if (result.success) return result;
-      if (preferred) preferredRefusal = completed;
+    // A change entirely after a refused prefix cannot repair that prefix.
+    if (preferredRefusal !== undefined && preferredRefusal < changedSpan)
       return undefined;
-    } catch (error: unknown) {
-      if (!(isHumanMotionAbort(error))) throw error;
-      if (preferred && prepare !== undefined) preferredRefusal = completed;
-      return undefined;
-    }
+    const result: Transport<Prepared> = complete(true);
+    if (result.success) return result;
+    if (preferred) preferredRefusal = completed;
+    return undefined;
 
     function complete(trial: boolean): Transport<Prepared> {
-      prepare ??= bind(values);
       for (; completed < spans; ++completed) {
         const span: number = completed;
         const result: Transport<Prepared> = prepare(

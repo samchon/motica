@@ -36,7 +36,6 @@ import { composeMotionHumanAction } from "../../internal/phase-clock/composeMoti
 import { motionClock } from "../../internal/phase-clock/motionClock";
 import { prepareMotionIntervalProgress } from "../../internal/phase-clock/prepareMotionIntervalProgress";
 import { prepareHumanArmAnglesAngles } from "./prepareHumanArmAnglesAngles";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IComposedHumanActionPlan } from "../phase-clock/IComposedHumanActionPlan";
@@ -169,12 +168,7 @@ export function trajectoryArmGoal(
           (choice: readonly (readonly number[])[]): true | undefined => {
             for (const [place, family] of families.entries())
               if ("choose" in family) family.choose(choice[place]!);
-            try {
-              return readPreparedHumanPlan(selected(choice, true)).success ? true : undefined;
-            } catch (error: unknown) {
-              if (isHumanMotionAbort(error)) return undefined;
-              throw error;
-            }
+            return readPreparedHumanPlan(selected(choice, true)).success ? true : undefined;
           },
         ).values;
       for (const [place, family] of families.entries())

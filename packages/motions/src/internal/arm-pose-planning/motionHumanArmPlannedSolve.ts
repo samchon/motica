@@ -65,6 +65,7 @@ export function motionHumanArmPlannedSolve(
     planned,
   }: IHumanArmPlannedSolveScope = scope;
   let solved: IAutoMovieMotionHumanArmTrajectory.Trajectory[] | undefined;
+  const warnings: IAutoMovieMotionError[] = [];
   const admitted: IAdmittedHumanArmTrajectory | undefined =
     laid?.admitted === true ? laid : undefined;
   if (admitted === undefined) {
@@ -84,7 +85,7 @@ export function motionHumanArmPlannedSolve(
         refused.group = key;
         refused.error = error;
       }
-      return { success: false, value: null, errors };
+      return { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
     }
     if (certificateOnly) {
       const evaluation: IHumanArmTrajectoryModelEvaluation | undefined =
@@ -175,6 +176,7 @@ export function motionHumanArmPlannedSolve(
         return reject(error.findings?.map((finding) =>
           toHumanMotionError(finding.refusal, finding.time, finding.point)) ?? [error]);
       }
+      if (result.warnings !== undefined) warnings.push(...result.warnings);
       if (!result.success) {
         if (!tentative && told.state !== undefined) keep(told.state);
         return reject(result.errors);
@@ -206,7 +208,7 @@ export function motionHumanArmPlannedSolve(
       digits: digits(t),
     });
   });
-  return { success: true, value };
+  return { success: true, value, ...(warnings.length ? { warnings } : {}) };
 
   /**
    * Try separate paths while keeping the coupled clock and borrowing
@@ -231,6 +233,7 @@ export function motionHumanArmPlannedSolve(
     }
     try {
       const tracks: IAutoMovieMotionHumanArmTrajectory.Trajectory[] = [];
+      const notes: IAutoMovieMotionError[] = [];
       for (const [arm, carry] of carries.entries()) {
         const own: (t: number) => IAutoMovieHumanLimbGoal = aimed(arm);
         const result = planned(
@@ -251,9 +254,13 @@ export function motionHumanArmPlannedSolve(
           trajectory.read.context.speed,
         );
         if (!result.success) return undefined;
+        if (result.warnings !== undefined) notes.push(...result.warnings);
         tracks.push(result.value[0]!);
       }
-      return certifyHumanArmTracks(trajectory.read.context, tracks);
+      const certified: ReturnType<typeof certifyHumanArmTracks> =
+        certifyHumanArmTracks(trajectory.read.context, tracks);
+      if (certified !== undefined) warnings.push(...notes);
+      return certified;
     } catch (error: unknown) {
       if (error === outside || (isHumanMotionAbort(error) && !error.structural))
         return undefined;

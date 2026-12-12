@@ -3,7 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionError, IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
-import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type { ITrajectoryHumanElbowPathTrajectory } from "./ITrajectoryHumanElbowPathTrajectory";
 import { trajectoryHumanElbowPathLaid } from "./trajectoryHumanElbowPathLaid";
@@ -11,7 +11,7 @@ import { trajectoryHumanElbowPathLaid } from "./trajectoryHumanElbowPathLaid";
 /** A trajectory of integer knots, each one more than the one before, that fails where asked. */
 function counted(
   body: IAutoMovieMotionHumanBody,
-  fail: (index: number) => Error | IAutoMovieMotionError | undefined,
+  fail: (index: number) => IAutoMovieMotionError | undefined,
 ): ITrajectoryHumanElbowPathTrajectory<number> {
   return {
     body,
@@ -20,15 +20,11 @@ function counted(
     posture: () => {
       throw new Error("the fitted path reads no posture");
     },
-    first: (): number => {
-      const error: ReturnType<typeof fail> = fail(0);
-      if (error !== undefined) throw error;
-      return 10;
-    },
-    next: (index: number, before: number): number => {
-      const error: ReturnType<typeof fail> = fail(index);
-      if (error !== undefined) throw error;
-      return before + 1;
+    first: (): number => 10,
+    next: (_index: number, before: number): number => before + 1,
+    admission(knot: number): ReturnType<NonNullable<ITrajectoryHumanElbowPathTrajectory<number>["admission"]>> {
+      const error: ReturnType<typeof fail> = fail(knot - 10);
+      return error === undefined ? undefined : { success: false, value: null, errors: [error] };
     },
     arm: () => {
       throw new Error("the fitted path reads no arm");
@@ -47,17 +43,23 @@ describe("trajectoryHumanElbowPathLaid", async () => {
     assert.deepEqual(requireMotionValue(trajectoryHumanElbowPathLaid(counted(body, () => undefined))), [10, 11, 12, 13]);
   });
 
-  test("rethrows a fit's refusal for any cause but a vanished arc", () => {
+  test("propagates structural errors during a fit", () => {
     const other: Error = new Error("no reach");
     assert.throws(
-      () => trajectoryHumanElbowPathLaid(counted(body, (i: number) => (i === 2 ? other : undefined))),
+      () => trajectoryHumanElbowPathLaid({
+        ...counted(body, () => undefined),
+        next(index: number, before: number): number {
+          if (index === 2) throw other;
+          return before + 1;
+        },
+      }),
       (error: unknown): boolean => error === other,
     );
   });
 
   for (const failed of [0, 2])
     test(`retains the prefix before a refusal at knot ${failed}`, () => {
-      const refusal: IAutoMovieMotionError = createHumanMotionAbort({
+      const refusal: IAutoMovieMotionError = toHumanMotionError({
         kind: "reach",
         axis: failed === 0 ? "rotation" : "point",
         value: "leftArm",

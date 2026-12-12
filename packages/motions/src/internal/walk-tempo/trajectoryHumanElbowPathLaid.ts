@@ -5,7 +5,6 @@ import type {
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { ITrajectoryHumanElbowPathStretch } from "./ITrajectoryHumanElbowPathStretch";
 import type { ITrajectoryHumanElbowPathTrajectory } from "./ITrajectoryHumanElbowPathTrajectory";
 import type { TrajectoryHumanElbowPathLimb } from "./TrajectoryHumanElbowPathLimb";
@@ -47,10 +46,10 @@ export function trajectoryHumanElbowPathLaid<Knot>(
     return result.success ? { ...result, value: knot } : result;
   }
   for (let i: number = 0; i < times.length; ++i) {
-    const read: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
-      undefined, (): Knot => i === 0 ? trajectory.first() : trajectory.next(i, out[i - 1]!),
+    const fit: ReturnType<typeof admit> = admit(
+      i === 0 ? trajectory.first() : trajectory.next(i, out[i - 1]!),
+      out[i - 1],
     );
-    const fit: ReturnType<typeof admit> = read.success ? admit(read.value, out[i - 1]) : read;
     if (fit.warnings !== undefined) warnings.push(...fit.warnings);
     if (fit.success) {
       out.push(fit.value);
@@ -92,10 +91,10 @@ export function trajectoryHumanElbowPathLaid<Knot>(
       if (!played.success) return { ...played, value: out, warnings };
       out.length = from + 1;
       for (let k: number = from + 1; k <= to; ++k) {
-        const planned: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
-          undefined, (): Knot => trajectory.planned(k, out[k - 1]!, limb, played.value(times[k]!)),
+        const replacement: ReturnType<typeof admit> = admit(
+          trajectory.planned(k, out[k - 1]!, limb, played.value(times[k]!)),
+          out[k - 1],
         );
-        const replacement: ReturnType<typeof admit> = planned.success ? admit(planned.value, out[k - 1]) : planned;
         if (replacement.warnings !== undefined) warnings.push(...replacement.warnings);
         if (!replacement.success) return { ...replacement, value: out, warnings };
         out.push(replacement.value);
