@@ -13,6 +13,7 @@ import { HUMAN_BODY_WEIGHTS_METAHUMAN } from "../../body-rig/HUMAN_BODY_WEIGHTS_
 import { HUMAN_BODY_WEIGHTS_HM08 } from "../../body-weights/HUMAN_BODY_WEIGHTS_HM08";
 import { HUMAN_EYE_TURN } from "../../eye-rig/HUMAN_EYE_TURN";
 import { HUMAN_LID_LAW } from "../../eye-rig/HUMAN_LID_LAW";
+import { HUMAN_LID_OUTER } from "../../eye-rig/HUMAN_LID_OUTER";
 import { HUMAN_FACE_UNITS_HM08 } from "../../face-units/HUMAN_FACE_UNITS_HM08";
 import { HUMAN_MOUTH_ROUNDED_END } from "../../head/mouth-construction/HUMAN_MOUTH_ROUNDED_END";
 import { HUMAN_MOUTH_PRIOR_MUCOSA } from "../../head/mouth-prior/HUMAN_MOUTH_PRIOR_MUCOSA";
@@ -74,7 +75,9 @@ export function digestHumanSkin(
       HUMAN_VISEME_TONGUE_CONTACTS,
       [...HUMAN_MOUTH_LINING_OWNERS].sort(AutoMovieEngineText.compareCodeUnits),
       HUMAN_EYE_TURN,
-      ...((options.eyePieces?.length ?? 0) === 0 ? [] : [HUMAN_LID_LAW]),
+      ...((options.eyePieces?.length ?? 0) === 0
+        ? []
+        : [HUMAN_LID_LAW, HUMAN_LID_OUTER]),
       ...(options.bodyRig === true
         ? [
             HUMAN_BODY_DRIVERS_METAHUMAN,

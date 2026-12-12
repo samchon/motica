@@ -1,13 +1,13 @@
 import { AutoMovieEngineImplicitSkinning } from "@automovie/engine";
 import type {
   IAutoMovieHumanMaterialCoordinate,
-  IAutoMovieHumanOralAnatomy,
   IAutoMovieHumanPreparedSkin,
   IAutoMovieHumanPreparedSkinMouthPart,
   IAutoMovieHumanSkinInstance,
   IAutoMovieMesh,
 } from "@automovie/interface";
 
+import type { IHumanTongueRest } from "./IHumanTongueRest";
 import { createHumanSkinInstance } from "./createHumanSkinInstance";
 import { prepareHumanTongueContacts } from "./prepareHumanTongueContacts";
 import { prepareLocateHumanSkinPoint } from "./prepareLocateHumanSkinPoint";
@@ -17,14 +17,14 @@ import { prepareLocateHumanSkinPoint } from "./prepareLocateHumanSkinPoint";
  *
  * Instances share the material charts, strain operator and contact fields.
  * Each instance owns its workspace for the projections the skin requests.
- * Cold preparation supplies the mouth to bake consonants with the same
- * surface operator. Decoded skins already contain those targets.
+ * Cold preparation supplies the tongue's rest thickness for consonant
+ * contact. Decoded skins already contain those targets.
  */
 export function restoreHumanSkin(
   data: Omit<IAutoMovieHumanPreparedSkin, "coordinate" | "locate" | "instantiate">,
-  mouth?: IAutoMovieHumanOralAnatomy,
+  rest?: IHumanTongueRest,
 ): IAutoMovieHumanPreparedSkin {
-  const { bodyMesh, coordinates, owners } = data;
+  const { bodyMesh, coordinates, owners }: typeof data = data;
   if (bodyMesh.indices === null)
     throw new Error("A prepared Human skin needs indexed body triangles.");
   const contact: AutoMovieEngineImplicitSkinning.IMeshContact | undefined =
@@ -63,7 +63,9 @@ export function restoreHumanSkin(
       return createHumanSkinInstance(prepared, contact, strain);
     },
   };
-  if (mouth && tongue && strain && owners.includes("mouth.sac"))
-    prepareHumanTongueContacts(prepared, mouth, tongue, strain.instantiate());
+  if (rest && tongue && strain && owners.includes("mouth.sac"))
+    prepareHumanTongueContacts(
+      prepared, rest.mouth, tongue, strain.instantiate(), rest.thickness,
+    );
   return prepared;
 }

@@ -17,12 +17,14 @@ import { AutoMovieHumanPreparedSkin as Skin } from "../../../skeleton/AutoMovieH
 import { createHumanSkinTubeFace } from "../../test/skin-rig/createHumanSkinTubeFace";
 import { createHumanSkinTubeFrames } from "../../test/skin-rig/createHumanSkinTubeFrames";
 import { createHumanSkinTubeMesh } from "../../test/skin-rig/createHumanSkinTubeMesh";
+import type { IHumanSkinHeader } from "./IHumanSkinHeader";
+import type { IHumanSkinTensor } from "./IHumanSkinTensor";
 
 describe("prepared skin archive", (): void => {
   const mesh: IAutoMovieConstructionRealization.IMesh = createHumanSkinTubeMesh();
   const frames: Map<string, IAutoMovieHumanSegmentFrame> = createHumanSkinTubeFrames();
   const face: ReturnType<typeof createHumanSkinTubeFace> = createHumanSkinTubeFace();
-  const { tip, tipTop, molars, dorsum } = face.mouth.tongue;
+  const { tip, tipTop, molars, dorsum }: typeof face.mouth.tongue = face.mouth.tongue;
   const options: Skin.IPrepareOptions = {
     ...face,
     // A meridian of each globe, from the pupil to the posterior pole.
@@ -152,10 +154,11 @@ describe("prepared skin archive", (): void => {
     assert.equal(start % 8, 0);
     assert.deepEqual(raw.subarray(-32), createHash("sha256").update(raw.subarray(0, -32)).digest());
     const text: string = raw.toString("utf8", 8, start);
-    const header: Record<string, { dtype: string; shape: number[]; data_offsets: number[] }> =
-      JSON.parse(text);
-    const name: string = Object.keys(header).find((key: string): boolean => key.startsWith("coordinates."))!;
-    const chart: (typeof header)[string] = header[name]!;
+    const header: IHumanSkinHeader = JSON.parse(text);
+    const name: `coordinates.${number}` = Object.keys(header).find(
+      (key: string): key is `coordinates.${number}` => /^coordinates\.\d+$/u.test(key),
+    )!;
+    const chart: IHumanSkinTensor = header[name]!;
     assert.equal(chart.dtype, "F64");
     assert.deepEqual(chart.shape, [prepared.coordinates.length]);
     const begin: number = chart.data_offsets[0]!;
@@ -176,7 +179,7 @@ describe("prepared skin archive", (): void => {
   /**
    * @evidence contracts/development/common.md#meaningful-documentation Only the tongue has strain on the tube fixture.
    * @evidence contracts/development/testing.md#behavioral-verification Read the tongue radii directly from the binary payload without the decoder.
-   * @evidence contracts/development/testing.md#independent-expectations Half the rest thickness in millimetres gives the screening radius in metres after division by 2,000. Each palette joint needs one double.
+   * @evidence contracts/development/testing.md#independent-expectations The Helmholtz response at one rest thickness must retain half the amplitude for each palette joint.
    */
   test("stores the tongue screening radii in palette order", (): void => {
     const tongue: IAutoMovieHumanPreparedSkinMouthPart = prepared.mouthMeshes.find(
@@ -184,19 +187,25 @@ describe("prepared skin archive", (): void => {
     )!;
     const raw: Buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
     const start: number = 8 + Number(raw.readBigUInt64LE(0));
-    const header: Record<string, { dtype: string; shape: number[]; data_offsets: number[] }> =
-      JSON.parse(raw.toString("utf8", 8, start));
-    const names: string[] = Object.keys(header).filter((key: string): boolean => key.startsWith("radii."));
+    const header: IHumanSkinHeader = JSON.parse(raw.toString("utf8", 8, start));
+    const names: `radii.${number}`[] = Object.keys(header).filter(
+      (key: string): key is `radii.${number}` => /^radii\.\d+$/u.test(key),
+    );
     assert.equal(names.length, 1);
-    const tensor: (typeof header)[string] = header[names[0]!]!;
+    const tensor: IHumanSkinTensor = header[names[0]!]!;
     const count: number = tongue.mesh.skin!.joints.length;
     assert.equal(tensor.dtype, "F64");
     assert.deepEqual(tensor.shape, [count]);
     const begin: number = tensor.data_offsets[0]!;
     assert.equal(tensor.data_offsets[1], begin + 8 * count);
-    const radius: number = (dorsum - face.mouth.tongue.floor) / 2000;
-    for (let i: number = 0; i < count; ++i)
-      assert.equal(raw.readDoubleLE(start + begin + 8 * i), radius);
+    const wavelength: number = (dorsum - face.mouth.tongue.floor) / 1000;
+    const frequency: number = (2 * Math.PI) / wavelength;
+    for (let i: number = 0; i < count; ++i) {
+      const radius: number = raw.readDoubleLE(start + begin + 8 * i);
+      assert.ok(radius > 0);
+      const response: number = 1 / (1 + (frequency * radius) ** 2);
+      assert.ok(Math.abs(response - 0.5) <= Number.EPSILON, String(response));
+    }
   });
 
   /**
@@ -258,7 +267,7 @@ describe("prepared skin archive", (): void => {
   test("changes the archive version with prepared output", (): void => {
     assert.deepEqual(
       [Skin.version, createHash("sha256").update(bytes).digest("hex")],
-      [27, "1806118debf8843d3cf364204b49861b66476a43b2c4b628a003c2e053f4ef3a"],
+      [30, "661bb217091310713d7faf686bf37df3f8daf98e8be1a1e8d9242a42892aaa37"],
     );
   });
 });

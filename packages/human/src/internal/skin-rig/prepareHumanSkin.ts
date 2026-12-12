@@ -53,6 +53,7 @@ import type { IHumanDerivedSkinRig } from "./IHumanDerivedSkinRig";
 import type { IHumanJawRig } from "./IHumanJawRig";
 import type { IHumanMouthLiningField } from "./IHumanMouthLiningField";
 import type { IHumanTongueBinding } from "./IHumanTongueBinding";
+import type { IHumanTongueRest } from "./IHumanTongueRest";
 import type { IHumanTongueRig } from "./IHumanTongueRig";
 import type { IPrepareHumanSkinOptions } from "./IPrepareHumanSkinOptions";
 import { buildHumanSkinCorrectives } from "./buildHumanSkinCorrectives";
@@ -624,10 +625,26 @@ export function prepareHumanSkin(
         };
       },
     );
+  let tongueRest: IHumanTongueRest | undefined;
   const mouthMeshes: IAutoMovieHumanPreparedSkinMouthPart[] = (
     options.mouthPieces ?? []
-  ).map((piece): IAutoMovieHumanPreparedSkinMouthPart => {
+  ).map((
+    piece: NonNullable<IPrepareHumanSkinOptions["mouthPieces"]>[number],
+  ): IAutoMovieHumanPreparedSkinMouthPart => {
     const bone: "head" | "jaw" = piece.name.endsWith(".upper") ? "head" : "jaw";
+    let binding: IHumanTongueBinding | null = null;
+    if (piece.name === "mouth.tongue") {
+      tongueRest = {
+        mouth,
+        thickness: (mouth.tongue.dorsum - mouth.tongue.floor) / 1000,
+      };
+      // A wave one thickness long keeps half its amplitude, as on the body.
+      // See docs/sources/posed-surface-strain.md#body-length-scale.
+      binding = {
+        weigh: tongue.weigh,
+        radius: tongueRest.thickness / (2 * Math.PI),
+      };
+    }
     return {
       bone,
       name: piece.name,
@@ -641,9 +658,7 @@ export function prepareHumanSkin(
         bone,
         method,
         bone === "jaw" ? slides : [],
-        piece.name === "mouth.tongue"
-          ? { weigh: tongue.weigh, radius: (mouth.tongue.dorsum - mouth.tongue.floor) / 2000 }
-          : null,
+        binding,
       ),
     };
   });
@@ -827,7 +842,7 @@ export function prepareHumanSkin(
     },
     tongueMotions: tongue.motions,
     discardedWeightStats,
-  }, mouth);
+  }, tongueRest);
   lap("model");
   return prepared;
 }
