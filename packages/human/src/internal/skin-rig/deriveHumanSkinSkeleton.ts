@@ -136,12 +136,12 @@ export function deriveHumanSkinSkeleton(
     origin: [...jaw.pivot],
     axes: [[...IDENTITY_AXES[0]], [...IDENTITY_AXES[1]], [...IDENTITY_AXES[2]]],
   };
-  const jawReach = (key: "abduction" | "twist"): number =>
-    Math.max(
-      ...jaw.channels.map((c: IHumanJawRig.IChannel): number =>
-        Math.abs(c[key]),
-      ),
-    );
+  let abduction: number = 0;
+  let twist: number = 0;
+  for (const channel of jaw.channels) {
+    abduction = Math.max(abduction, Math.abs(channel.abduction));
+    twist = Math.max(twist, Math.abs(channel.twist));
+  }
   // Sternoclavicular pivot on upperChest toward glenohumeral joint (MPFB2 clavicle proportions).
   const clavicleRight: IAutoMovieHumanSegmentFrame = {
     origin: [
@@ -345,8 +345,8 @@ export function deriveHumanSkinSkeleton(
       // aside as far as its channels turn it.
       constraint: {
         flexion: range(0, jaw.flexionLimit),
-        abduction: range(-jawReach("abduction"), jawReach("abduction")),
-        twist: range(-jawReach("twist"), jawReach("twist")),
+        abduction: range(-abduction, abduction),
+        twist: range(-twist, twist),
       },
     },
     {

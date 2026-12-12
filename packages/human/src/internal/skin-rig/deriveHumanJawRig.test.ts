@@ -10,6 +10,7 @@ import { humanSkeletonMathFromAxisAngle } from "../kinematics/skeleton-math/huma
 import { humanSkeletonMathMultiply } from "../kinematics/skeleton-math/humanSkeletonMathMultiply";
 import { humanSkeletonMathRotate } from "../kinematics/skeleton-math/humanSkeletonMathRotate";
 import { HUMAN_JAW_METAHUMAN } from "./HUMAN_JAW_METAHUMAN";
+import type { IHumanJawMetaHuman } from "./IHumanJawMetaHuman";
 import type { IHumanJawRig } from "./IHumanJawRig";
 import { deriveHumanJawRig } from "./deriveHumanJawRig";
 
@@ -70,6 +71,31 @@ describe("deriveHumanJawRig", (): void => {
     eye[1] + HUMAN_JAW_METAHUMAN.incisor[1],
   ];
   const rig: IHumanJawRig = head(eye, incisor);
+
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Count source reads as the hinge and all corrective slides are prepared.
+   * @evidence contracts/development/testing.md#independent-expectations Solving for the pivot and carrying jawOpen both use the same physical slide. Each channel supplies only one slide.
+   */
+  test("the pivot and channel residuals share each measured slide", (): void => {
+    let reads: number = 0;
+    type Row = IHumanJawMetaHuman["channels"][number];
+    const channels: Row[] = HUMAN_JAW_METAHUMAN.channels.map(
+      (row: Row): Row => ({
+        ...row,
+        get slide(): Row["slide"] {
+          ++reads;
+          return row.slide;
+        },
+      }),
+    );
+    const measured: IHumanJawRig = deriveHumanJawRig(
+      eye,
+      { teeth: [central(incisor, 1), central(incisor, -1)] },
+      { ...HUMAN_JAW_METAHUMAN, channels },
+    );
+    assert.deepEqual(measured, rig);
+    assert.equal(reads, channels.length);
+  });
 
   test("carries MetaHuman's joint onto its own head unchanged", (): void => {
     close(

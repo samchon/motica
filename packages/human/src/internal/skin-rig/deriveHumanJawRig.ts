@@ -61,14 +61,15 @@ export function deriveHumanJawRig(
   const centrals: IAutoMovieHumanToothPlacement[] = mouth.teeth
     .filter((t: IAutoMovieHumanToothPlacement): boolean => t.jaw === "lower")
     .sort(
-      (a: IAutoMovieHumanToothPlacement, b: IAutoMovieHumanToothPlacement) =>
+      (a: IAutoMovieHumanToothPlacement, b: IAutoMovieHumanToothPlacement): number =>
         Math.abs(a.neck[2]) - Math.abs(b.neck[2]),
     )
     .slice(0, 2);
   if (centrals.length !== 2)
     throw new Error("A jaw needs the lower central incisors.");
-  const edge = (t: IAutoMovieHumanToothPlacement, k: number): number =>
-    t.neck[k]! + t.axis[k]! * t.crown.height;
+  function edge(t: IAutoMovieHumanToothPlacement, k: number): number {
+    return t.neck[k]! + t.axis[k]! * t.crown.height;
+  }
   const incisor: AutoMovieVector3Tuple = [
     (edge(centrals[0]!, 0) + edge(centrals[1]!, 0)) / 2,
     (edge(centrals[0]!, 1) + edge(centrals[1]!, 1)) / 2,
@@ -84,72 +85,77 @@ export function deriveHumanJawRig(
   const ka: number = (ux * Ux + uy * Uy) / norm;
   const kb: number = (uy * Ux - ux * Uy) / norm;
   const scale: number = Math.hypot(ka, kb);
-  const carry = (v: readonly number[]): AutoMovieVector3Tuple => [
-    ka * v[0]! - kb * v[1]!,
-    kb * v[0]! + ka * v[1]!,
-    scale * (v[2] ?? 0),
-  ];
-  const turn = (axis: readonly number[]): AutoMovieVector3Tuple => {
-    const n: number = Math.hypot(axis[0]!, axis[1]!, axis[2]!);
+  function carry(v: readonly number[]): AutoMovieVector3Tuple {
     return [
-      (ka * axis[0]! - kb * axis[1]!) / (scale * n),
-      (kb * axis[0]! + ka * axis[1]!) / (scale * n),
+      ka * v[0]! - kb * v[1]!,
+      kb * v[0]! + ka * v[1]!,
+      scale * (v[2] ?? 0),
+    ];
+  }
+  function turn(axis: readonly number[]): AutoMovieVector3Tuple {
+    const n: number = Math.hypot(axis[0]!, axis[1]!, axis[2]!);
+    const scaled: number = scale * n;
+    return [
+      (ka * axis[0]! - kb * axis[1]!) / scaled,
+      (kb * axis[0]! + ka * axis[1]!) / scaled,
       axis[2]! / n,
     ];
-  };
+  }
   const facial: AutoMovieVector3Tuple = carry(law.joint);
   facial[0] += eye[0]!;
   facial[1] += eye[1]!;
 
   // The fixed point of jawOpen's turn about -Z and slide: (I - R) d = s in
   // the plane, where R turns (x, y) to (x cos + y sin, -x sin + y cos).
-  const open = law.channels.find((row) => row.channel === "jawOpen");
+  type Row = IHumanJawMetaHuman["channels"][number];
+  const open: Row | undefined = law.channels.find(
+    (row: Row): boolean => row.channel === "jawOpen",
+  );
   if (open === undefined || open.axis[0] !== 0 || open.axis[1] !== 0)
     throw new Error("MetaHuman's jawOpen must turn about the frame's Z.");
   const theta: number = (-open.axis[2] * open.degrees) / DEGREES;
   const s: AutoMovieVector3Tuple = carry(open.slide);
-  const c: number = Math.cos(theta);
+  const gap: number = 1 - Math.cos(theta);
   const sn: number = Math.sin(theta);
-  const det: number = 2 * (1 - c);
+  const det: number = 2 * gap;
   const pivot: AutoMovieVector3Tuple = [
-    facial[0] + ((1 - c) * s[0] + sn * s[1]) / det,
-    facial[1] + (-sn * s[0] + (1 - c) * s[1]) / det,
+    facial[0] + (gap * s[0] + sn * s[1]) / det,
+    facial[1] + (-sn * s[0] + gap * s[1]) / det,
     0,
   ];
-  const reach: number = Math.hypot(
+  const lever: AutoMovieVector3Tuple = [
     incisor[0] - pivot[0],
     incisor[1] - pivot[1],
-  );
+    incisor[2] - pivot[2],
+  ];
+  const reach: number = Math.hypot(lever[0], lever[1]);
   if (reach <= OPENING / 2)
     throw new Error("A jaw's incisors stand too near its joint to open.");
 
+  const offset: AutoMovieVector3Tuple = [
+    pivot[0] - facial[0],
+    pivot[1] - facial[1],
+    pivot[2] - facial[2],
+  ];
   const channels: IHumanJawRig.IChannel[] = law.channels.map(
-    (row): IHumanJawRig.IChannel => {
+    (row: Row): IHumanJawRig.IChannel => {
       const rotation: AutoMovieQuaternionTuple =
         humanSkeletonMathFromAxisAngle(turn(row.axis), row.degrees);
       // r = (R - I)(pivot - facial) + slide: what turning about the joint
       // misses of turning about FACIAL_C_Jaw and sliding.
-      const offset: AutoMovieVector3Tuple = [
-        pivot[0] - facial[0],
-        pivot[1] - facial[1],
-        pivot[2] - facial[2],
-      ];
       const turned: AutoMovieVector3Tuple = humanSkeletonMathRotate(
         rotation,
         offset,
       );
-      const slide: AutoMovieVector3Tuple = carry(row.slide);
+      const slide: AutoMovieVector3Tuple = row === open ? s : carry(row.slide);
       const residual: AutoMovieVector3Tuple = [
         turned[0] - offset[0] + slide[0],
         turned[1] - offset[1] + slide[1],
         turned[2] - offset[2] + slide[2],
       ];
-      const arm: AutoMovieVector3Tuple = humanSkeletonMathRotate(rotation, [
-        incisor[0] - pivot[0],
-        incisor[1] - pivot[1],
-        incisor[2] - pivot[2],
-      ]);
-      const [flexion, abduction, twist] = humanJawAngles(rotation);
+      const arm: AutoMovieVector3Tuple = humanSkeletonMathRotate(rotation, lever);
+      const [flexion, abduction, twist]: ReturnType<typeof humanJawAngles> =
+        humanJawAngles(rotation);
       return {
         channel: row.channel,
         flexion,
