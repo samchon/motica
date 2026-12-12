@@ -6,6 +6,8 @@ import type {
   IAutoMovieMotionHumanPreparedContact,
 } from "@automovie/interface";
 
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+
 export function prepareHumanKeyedSupportContactOwner(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTarget,
@@ -25,7 +27,7 @@ export function prepareHumanKeyedSupportContactOwner(
     return { kind: "ground" };
   const subject: string = target.entity ?? context.subject;
   try {
-    context.performer(subject);
+    if (subject !== context.subject) context.performer(subject);
     return target.type === "site"
       ? {
           kind: "person",
@@ -42,7 +44,7 @@ export function prepareHumanKeyedSupportContactOwner(
             : "hips",
         };
   } catch (error: unknown) {
-    if (!(error instanceof Error)) throw error;
+    if (!isHumanMissing(error, "performer", subject)) throw error;
     return target.type === "site"
       ? { kind: "prop", subject, point: target.site }
       : { kind: "prop", subject };

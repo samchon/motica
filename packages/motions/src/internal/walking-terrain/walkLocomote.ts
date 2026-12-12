@@ -41,6 +41,7 @@ import { walkPoleCarriageGrips } from "../locomotion/walkPoleCarriageGrips";
 import { walkPoleCarriageKept } from "../locomotion/walkPoleCarriageKept";
 import { walkStationCadenced } from "../locomotion/walkStationCadenced";
 import { walkStationResolve } from "../locomotion/walkStationResolve";
+import { finishWalkStation } from "../locomotion/finishWalkStation";
 import { walkWindows } from "../locomotion/walkWindows";
 import { motionManner } from "../phase-clock/motionManner";
 import { prepareHumanTravelAvoidance } from "../travel-clearance/prepareHumanTravelAvoidance";
@@ -86,8 +87,9 @@ export function walkLocomote(
   const stationed: ReturnType<typeof walkStationResolve<typeof given.params>> = drill === undefined
     ? walkStationResolve(given)
     : { success: true, value: { context: given, station: drill.station } };
-  if (!stationed.success) return stationed;
-  const { context: resolved, station } = stationed.value;
+  if (!stationed.success && stationed.value === null) return { ...stationed, value: null };
+  const { context: resolved, station }: NonNullable<typeof stationed.value> = stationed.value!;
+  const span: number | undefined = station === undefined ? undefined : station.end - given.offset;
   const body: IAutoMovieMotionHumanBody = resolved.body;
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const l: number = m.hipHeight;
@@ -103,16 +105,16 @@ export function walkLocomote(
     Math.sqrt(froude * AutoMovieEngineGravity.STANDARD * l) / manner.tempo;
   const avoidance: ReturnType<typeof prepareHumanTravelAvoidance<typeof resolved.params>> | undefined =
     resolved.params.avoid === undefined ? undefined : prepareHumanTravelAvoidance(resolved, speed);
-  if (avoidance?.success === false) return withContactWarnings(avoidance, stationed);
+  if (avoidance?.success === false) return finishWalkStation(stationed, span, avoidance);
   const prepare: (context: typeof resolved) => IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> = (context: typeof resolved): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError, IWalkStationPlan | null> =>
     planWalk(context, gait, lead, manner, speed, station, drill);
-  return withContactWarnings(avoidance?.value === undefined
+  return finishWalkStation(stationed, span, withContactWarnings(avoidance?.value === undefined
     ? prepare(resolved)
     : avoidance.value.select(prepare, (plan) => ({
         read: plan.horizontalRoot ?? ((t: number) => plan.posture(t).root),
         end: plan.end,
         knots: plan.events.map(({ time }): number => time),
-      })), stationed, avoidance);
+      })), avoidance));
 }
 
 function planWalk(
@@ -299,11 +301,17 @@ function planWalk(
   // A hand carrying a long prop is driven by the walk, which takes the prop
   // over with a grip window, so the performance lets the walk's carriage
   // reach it (`walkPoleCarriage`).
-  const poles: IWalkPoleCarriageHold[] = prepareWalkPoleCarriage(
+  const grips: ReturnType<typeof prepareWalkPoleCarriage> = prepareWalkPoleCarriage(
     context,
     events,
     duration,
   );
+  if (!grips.success)
+    return withContactWarnings({
+      ...grips,
+      errors: [...(scheduled.success ? [] : scheduled.errors), ...grips.errors],
+    }, clear, scheduled, carried);
+  const poles: IWalkPoleCarriageHold[] = grips.value;
   const planned: IWalkTempoPlan = {
     end: duration,
     events,
@@ -323,7 +331,13 @@ function planWalk(
 
   // The steps' timing: uneven, entrained to a beat, or kept on a station (`walkClock`).
   const timed: ReturnType<typeof walkClock> = walkClock(context, planned, gait, clock, station, drill);
-  const warnings: IAutoMovieMotionError[] = [...(clear.warnings ?? []), ...(scheduled.warnings ?? []), ...(carried.warnings ?? []), ...(timed.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [
+    ...(clear.warnings ?? []),
+    ...(scheduled.warnings ?? []),
+    ...(carried.warnings ?? []),
+    ...(grips.warnings ?? []),
+    ...(timed.warnings ?? []),
+  ];
   const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (scheduled.success && timed.success) return { ...timed, ...notes };
   return {

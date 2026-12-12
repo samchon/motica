@@ -12,6 +12,7 @@ import { holds } from "./holds";
 import { local } from "./local";
 import { outside } from "./outside";
 import { prepareSurfaces } from "./prepareSurfaces";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /** Rounding of a quarter turn, metres. */
@@ -121,7 +122,7 @@ describe("prepareSurfaces", () => {
       affordance("rail", "handle", {}),
       affordance("wall", "surface", { width: 0.4, depth: 1 }, AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(90)),
     ]);
-    const surfaces = prepareSurfaces(context, "escalator")(0.5);
+    const surfaces: ISurface[] = requireMotionValue(prepareSurfaces(context, "escalator")(0.5));
     assert.deepEqual(reads.frame, [3.5]);
     assert.equal(surfaces.length, 1);
     assert.equal(surfaces[0]!.id, "tread");
@@ -131,7 +132,9 @@ describe("prepareSurfaces", () => {
   });
 
   test("gives a surface without an extent an unbounded face", () => {
-    const [deck] = prepareSurfaces(support([affordance("deck", "surface", {})]).context, "deck")(0);
+    const [deck]: ISurface[] = requireMotionValue(
+      prepareSurfaces(support([affordance("deck", "surface", {})]).context, "deck")(0),
+    );
     assert.equal(deck!.width, Infinity);
     assert.equal(deck!.depth, Infinity);
   });
@@ -141,8 +144,8 @@ describe("prepareSurfaces", () => {
       [affordance("stepFace", "surface", { width: 0.2, depth: 0.5 })],
       () => (seconds: number) => ({ position: { x: seconds, y: 0.2, z: 0 }, rotation: QUARTER }),
     );
-    const surfaces = prepareSurfaces(context, "deck");
-    for (const t of [1.7, 0.3, 1.7]) assert.equal(surfaces(t)[0]!.origin.x, t + 3);
+    const surfaces: ReturnType<typeof prepareSurfaces> = prepareSurfaces(context, "deck");
+    for (const t of [1.7, 0.3, 1.7]) assert.equal(requireMotionValue(surfaces(t))[0]!.origin.x, t + 3);
     assert.deepEqual(reads.frame, []);
   });
 
@@ -151,12 +154,12 @@ describe("prepareSurfaces", () => {
       affordance("a", "surface", { width: 0.4, depth: 1 }),
       affordance("b", "surface", { width: 0.4, depth: 1 }),
     ]);
-    const surfaces = prepareSurfaces(context, "deck");
+    const surfaces: ReturnType<typeof prepareSurfaces> = prepareSurfaces(context, "deck");
     assert.deepEqual({ prop: reads.prop, frame: reads.frame.length }, { prop: 1, frame: 0 });
     // Repeated, reversed and interleaved seconds: both faces share one
     // frame read per second.
     const seconds: number[] = [0.5, 0, 0.5, 0.25];
-    for (const t of seconds) assert.equal(surfaces(t).length, 2);
+    for (const t of seconds) assert.equal(requireMotionValue(surfaces(t)).length, 2);
     assert.deepEqual(reads.frame, seconds.map((t) => t + 3));
     assert.equal(reads.prop, 1);
   });
@@ -166,8 +169,8 @@ describe("prepareSurfaces", () => {
       [affordance("a", "surface", { width: 0.4, depth: 1 }), affordance("b", "surface", { width: 0.4, depth: 1 })],
       () => (seconds: number) => ({ position: { x: seconds, y: 0.2, z: 0 }, rotation: QUARTER }),
     );
-    const surfaces = prepareSurfaces(context, "deck");
-    for (const t of [1, 0, 1]) surfaces(t);
+    const surfaces: ReturnType<typeof prepareSurfaces> = prepareSurfaces(context, "deck");
+    for (const t of [1, 0, 1]) requireMotionValue(surfaces(t));
     assert.deepEqual({ prop: reads.prop, site: reads.site, frame: reads.frame.length }, { prop: 1, site: 2, frame: 0 });
   });
 });

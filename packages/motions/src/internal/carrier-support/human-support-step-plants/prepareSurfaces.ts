@@ -4,14 +4,17 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { UP as HUMAN_SUPPORT_STEP_DATA_UP } from "../../reference-frames/UP";
-import { readSupportObservation } from "../readSupportObservation";
 import type { ISurface as IHumanSupportStepPlantsSurface } from "./ISurface";
 import type { ISurfaceSite as IHumanSupportStepPlantsSurfaceSite } from "./ISurfaceSite";
 import type { ISurfacesContext as IHumanSupportStepPlantsSurfacesContext } from "./ISurfacesContext";
+
+type Surfaces = IAutoMovieResult<IHumanSupportStepPlantsSurface[], IAutoMovieMotionError>;
 
 /**
  * A support's declared surfaces in the world at a second.
@@ -22,7 +25,7 @@ import type { ISurfacesContext as IHumanSupportStepPlantsSurfacesContext } from 
 export function prepareSurfaces(
   context: IHumanSupportStepPlantsSurfacesContext,
   prop: string,
-): (t: number) => IHumanSupportStepPlantsSurface[] {
+): (t: number) => Surfaces {
   const offset: number = context.offset;
   const reader: ReturnType<IHumanSupportStepPlantsSurfacesContext["prop"]> = context.prop(
     prop,
@@ -34,13 +37,20 @@ export function prepareSurfaces(
       ? [{ item, read: reader.prepareSite?.(item.id) }]
       : [],
   );
-  return (t: number): IHumanSupportStepPlantsSurface[] => {
+  return (t: number): Surfaces => {
     const seconds: number = offset + t;
+    const warnings: IAutoMovieMotionError[] = [];
+    const errors: IAutoMovieMotionError[] = [];
     // The support's frame is read once, when the first surface without a
     // displayed site of its own needs it.
     const shown: (IAutoMovieRigidTransform | null | undefined)[] = items.map(
-      ({ read }: IHumanSupportStepPlantsSurfaceSite): IAutoMovieRigidTransform | null | undefined =>
-        read === undefined ? undefined : readSupportObservation(context, read(seconds)),
+      ({ read }: IHumanSupportStepPlantsSurfaceSite): IAutoMovieRigidTransform | null | undefined => {
+        if (read === undefined) return undefined;
+        const result: ReturnType<typeof read> = read(seconds);
+        warnings.push(...(result.warnings ?? []));
+        if (!result.success) errors.push(...result.errors);
+        return result.value;
+      },
     );
     const frame:
       | Pick<IAutoMovieRigidTransform, "position" | "rotation">
@@ -68,7 +78,7 @@ export function prepareSurfaces(
         ),
       };
     }
-    return items
+    const value: IHumanSupportStepPlantsSurface[] = items
       .flatMap(({ item }: IHumanSupportStepPlantsSurfaceSite, index: number): IHumanSupportStepPlantsSurface[] => {
         const displayed: IAutoMovieRigidTransform | null | undefined = shown[index];
         if (displayed === null) return [];
@@ -90,5 +100,9 @@ export function prepareSurfaces(
           ).y >=
           1 - 1e-8,
       );
+    const notes: Pick<Surfaces, "warnings"> = warnings.length === 0 ? {} : { warnings };
+    return errors.length === 0
+      ? { success: true, value, ...notes }
+      : { success: false, value, errors, ...notes };
   };
 }

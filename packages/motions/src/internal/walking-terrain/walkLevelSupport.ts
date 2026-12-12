@@ -21,6 +21,7 @@ import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoi
 import { HUMAN_FOOT_SOCKETS } from "../foot-support/HUMAN_FOOT_SOCKETS";
 import { HumanFootRotation } from "../foot-support/HumanFootRotation";
 import { IDENTITY } from "../reference-frames/IDENTITY";
+import type { IHumanWalkCarrier } from "./IHumanWalkCarrier";
 
 type GaitResult = IAutoMovieResult<
   IAutoMovieMotionHumanActionPlan,
@@ -49,31 +50,31 @@ type GaitResult = IAutoMovieResult<
  * plans unchanged. An entry already lowered to its floor (a support step's
  * walk) reads height zero here and is not lowered twice.
  * @param context The walk's context in world metres.
- * @param subject The prop the walk is `on`; none for a walk on the ground.
+ * @param carrier The support at entry, absent on the ground.
  * @param plan The floor gait's planner.
  * @returns The gait at the entry's level.
  */
 export function walkLevelSupport(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWalkParams>,
-  subject: string | undefined,
+  carrier: IHumanWalkCarrier | undefined,
   plan: (
     given: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWalkParams>,
   ) => GaitResult,
 ): GaitResult {
   const support: ReturnType<typeof humanSupportFrameEntered> =
     humanSupportFrameEntered(context);
-  if (subject === undefined) {
+  if (carrier === undefined) {
     if (support.kind !== "ground") return plan(context);
   } else {
-    if (support.kind !== "prop" || support.subject !== subject)
+    if (support.kind !== "prop" || support.subject !== carrier.reader.prop.subject)
       return plan(context);
-    const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
+    const read: IAutoMovieMotionHumanPropReader = carrier.reader;
     if (
       read.prop.fixed !== true ||
       read.prop.motion !== undefined ||
       read.prop.hasArticulations === true ||
       AutoMovieEngineQuaternion.rotateVectorY(
-        read.frame(context.offset).rotation,
+        carrier.frame.rotation,
         {
           x: 0,
           y: 1,
@@ -118,7 +119,7 @@ export function walkLevelSupport(
     prepareTranslate(-height);
   const raise: IAutoMovieMotionHumanSupportCarry.ICarry =
     prepareTranslate(height);
-  const ground: boolean = subject === undefined;
+  const ground: boolean = carrier === undefined;
   const params: IAutoMovieMotionHumanWalkParams = context.params;
   const local: GaitResult = plan({
     ...context,

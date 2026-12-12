@@ -7,11 +7,13 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEntryState,
+  IAutoMovieMotionHumanSupportFrame,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 import type { IAtContext } from "./IAtContext";
@@ -51,12 +53,19 @@ function boarding(supports: IAutoMovieMotionHumanEntryState.ISupport[]): IBoardC
 }
 
 describe("board", () => {
+  function boardAt(context: IBoardContext, subject: string): ReturnType<typeof board> {
+    const frame: IAutoMovieMotionHumanSupportFrame.IFrame = requireMotionValue(
+      prepareAt(context, { kind: "prop", subject })(context.offset),
+    );
+    return board(context, subject, GAIT, frame.velocity);
+  }
+
   test("boards a prop no faster than the gait", () => {
-    assert.deepEqual(board(boarding([]), "slow", GAIT), { success: true, value: undefined });
+    assert.deepEqual(boardAt(boarding([]), "slow"), { success: true, value: undefined });
   });
 
   test("refuses stepping onto a prop faster than the gait with its speed", () => {
-    const result: ReturnType<typeof board> = board(boarding([]), "fast", GAIT);
+    const result: ReturnType<typeof board> = boardAt(boarding([]), "fast");
     assert.equal(result.success, false);
     assert.equal(result.value, null);
     const error: typeof result.errors[number] | undefined = result.errors[0];
@@ -69,7 +78,7 @@ describe("board", () => {
   });
 
   test("lets a body already standing on the fast prop stay on it", () => {
-    assert.deepEqual(board(boarding([standingOn("fast")]), "fast", GAIT), { success: true, value: undefined });
+    assert.deepEqual(boardAt(boarding([standingOn("fast")]), "fast"), { success: true, value: undefined });
   });
 });
 
@@ -177,7 +186,9 @@ describe("prepareAt", () => {
   }
 
   test("reads the ground as a still frame at the origin", () => {
-    const frame = prepareAt({ ...cart().context, entry: { supports: [] } })(1);
+    const frame: IAutoMovieMotionHumanSupportFrame.IFrame = requireMotionValue(
+      prepareAt({ ...cart().context, entry: { supports: [] } })(1),
+    );
     assert.deepEqual(
       [frame.support, frame.position, frame.velocity, frame.acceleration],
       [{ kind: "ground" }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }],
@@ -185,7 +196,7 @@ describe("prepareAt", () => {
   });
 
   test("differences a moving prop's origin into its velocity and acceleration", () => {
-    const frame = prepareAt(cart().context)(1.5);
+    const frame: IAutoMovieMotionHumanSupportFrame.IFrame = requireMotionValue(prepareAt(cart().context)(1.5));
     assert.deepEqual(frame.support, { kind: "prop", subject: "cart" });
     assert.equal(frame.position.x, 2.25);
     // Central differences are exact for a quadratic up to rounding.
@@ -199,14 +210,14 @@ describe("prepareAt", () => {
     assert.deepEqual(reads, { prop: 1, frame: 0, site: 0 });
     // Repeated, reversed and interleaved seconds.
     const seconds: number[] = [1, 0.25, 1, 0.5];
-    for (const t of seconds) read(t);
+    for (const t of seconds) requireMotionValue(read(t));
     assert.deepEqual(reads, { prop: 1, frame: 3 * seconds.length, site: 0 });
   });
 
   test("reads a named point's displayed site instead of the prop's frame", () => {
     const { context, reads } = cart();
     const read = prepareAt(context, { kind: "prop", subject: "cart", point: "deck" });
-    assert.equal(read(1).position.x, 1);
+    assert.equal(requireMotionValue(read(1)).position.x, 1);
     assert.deepEqual(reads, { prop: 1, frame: 0, site: 3 });
   });
 
@@ -214,10 +225,10 @@ describe("prepareAt", () => {
     // A prop that jumps 1 m just after 1 s spreads the jump over the two
     // points one step either side of it.
     const h: number = AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep();
-    const frame = prepareAt({
+    const frame: IAutoMovieMotionHumanSupportFrame.IFrame = requireMotionValue(prepareAt({
       ...cart().context,
       prop: () => ({ frame: (t: number) => ({ position: { x: t > 1 ? 1 : 0, y: 0, z: 0 }, rotation: LEVEL }) }),
-    })(1);
+    })(1));
     assert.equal(frame.velocity.x, 1 / (2 * h));
   });
 });

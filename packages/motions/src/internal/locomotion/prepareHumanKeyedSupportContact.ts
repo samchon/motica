@@ -9,6 +9,8 @@ import type {
 } from "@automovie/interface";
 
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { isHumanWorldFrameTree } from "../reference-frames/isHumanWorldFrameTree";
 import type { IHumanKeyedSupportContact } from "./IHumanKeyedSupportContact";
 import type { IPrepareHumanKeyedSupportContactSurface as ISurface } from "./IPrepareHumanKeyedSupportContactSurface";
@@ -63,19 +65,21 @@ export function prepareHumanKeyedSupportContact<Instant extends string>(
     context,
     contact.target,
   );
+  const bound: ReturnType<typeof readHumanPropBinding> | undefined =
+    support.kind === "prop" ? readHumanPropBinding(context, support.subject, start) : undefined;
+  if (bound?.success === false) return withContactWarnings(bound, shape);
   const fixed: boolean = isHumanWorldFrameTree(contact.target) ||
-    (support.kind === "prop" && fixedSite(context.prop(support.subject).prop));
-  const pivot = contact.kind === "pivot";
+    (bound !== undefined && fixedSite(bound.value.prop));
+  const pivot: boolean = contact.kind === "pivot";
   if (pivot && (!fixed || (point !== "ball" && point !== "heel")))
     return parameter(context, `${axis}.kind`, contact.kind, "a pivot needs a fixed heel or ball contact", "address the heel or ball on stationary support", start);
   // A world target never moves: its frame is read once, here.
   const still: ReturnType<typeof read.at> | undefined = fixed
-    ? read.at(0)
+    ? read.at(start)
     : undefined;
-  if (still?.success === false) return still;
-  return {
+  if (still?.success === false) return withContactWarnings(still, shape, bound);
+  return withContactWarnings({
     success: true,
-    ...(still?.warnings === undefined ? {} : { warnings: still.warnings }),
     value: {
       index,
       start,
@@ -103,7 +107,7 @@ export function prepareHumanKeyedSupportContact<Instant extends string>(
         ...(socket === undefined ? {} : { socket }),
       },
     },
-  };
+  }, shape, bound, still);
 
   function fixedSite(prop: IAutoMovieMotionHumanProp): boolean {
     let target: IAutoMovieMotionHumanBase.ISupportContact<Instant>["target"] =

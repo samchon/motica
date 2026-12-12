@@ -5,16 +5,18 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHeld,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { frameBones as humanHandFrameBones } from "../hand-placement/human-hand/frameBones";
 import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-hand/prepareFrame";
 import type { IWalkPoleFrameHand } from "../pole-vault/IWalkPoleFrameHand";
@@ -35,20 +37,21 @@ export function walkPoleFrame(
   context: Pick<IAutoMovieMotionHumanActionContext, "body" | "entry" | "prop">,
   prop: string,
   end: string,
-): IWalkPoleFramePole | undefined {
+): IAutoMovieResult<IWalkPoleFramePole | undefined, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   const hands: IWalkPoleFrameHand[] = [];
   let at: IAutoMovieVector3 | undefined;
   for (const side of ["right", "left"] as const) {
     if (context.entry.holds[side] !== prop) continue;
-    const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
-      context,
-      side,
-      prop,
-    );
+    const grip: ReturnType<typeof readMotionHumanHeld> =
+      readMotionHumanHeld(context, side, prop);
+    warnings.push(...(grip.warnings ?? []));
+    if (!grip.success) return { ...grip, warnings };
+    const held: IAutoMovieMotionHumanHeld.IHeld = grip.value;
     const found: IAutoMovieAffordance | undefined = held.affordances.find(
       (a: IAutoMovieAffordance): boolean => a.id === end,
     );
-    if (found === undefined) return undefined;
+    if (found === undefined) return { success: true, value: undefined, warnings };
     at = found.frame.translation;
     // The grip socket in the hand, holding the prop as it entered.
     const { hand: wrist, lower, hung: straight }: IArm = arm(side);
@@ -94,7 +97,8 @@ export function walkPoleFrame(
       ),
     });
   }
-  if (hands.length === 0 || at === undefined) return undefined;
+  if (hands.length === 0 || at === undefined)
+    return { success: true, value: undefined, warnings };
   const tip: IAutoMovieVector3 = at;
   hands.sort(
     (a: IWalkPoleFrameHand, b: IWalkPoleFrameHand): number =>
@@ -105,7 +109,7 @@ export function walkPoleFrame(
   const axis: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
     AutoMovieEngineVector3.subtract(tip, carrying.grip),
   );
-  return {
+  const value: IWalkPoleFramePole = {
     prop,
     hands,
     end: tip,
@@ -119,4 +123,5 @@ export function walkPoleFrame(
           )
         : 0,
   };
+  return { success: true, value, warnings };
 }

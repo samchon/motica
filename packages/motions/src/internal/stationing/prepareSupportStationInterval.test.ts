@@ -18,6 +18,8 @@ import { AutoMovieMotionHumanObject } from "../../index";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { ISupportInterval } from "../locomotion/ISupportInterval";
 import type { ISupportPlanKey } from "../support-contacts/ISupportPlanKey";
 import { supportPlan } from "../locomotion/supportPlan";
 import type { ISupportContactPlaced } from "../support-contacts/ISupportContactPlaced";
@@ -112,13 +114,13 @@ test("retains both material palm stations through a prepared interval", async ()
   });
   const prepare: ReturnType<typeof prepareSupportStationInterval> =
     prepareSupportStationInterval(body, { offset: 0, fixed: () => true });
-  const read: ReturnType<typeof prepare> = prepare(
+  const read: ISupportInterval["write"] = requireMotionValue(prepare(
     { time: 0, posture: opening },
     { time: end, posture: closing },
     contacts,
     (contact): IAutoMovieVector3 => stations[contact.identity]!,
     nominal,
-  );
+  ));
 
   const times: readonly number[] = Array.from(
     { length: 81 },

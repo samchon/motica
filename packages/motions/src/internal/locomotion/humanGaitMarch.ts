@@ -17,6 +17,7 @@ import { HumanGaitRegulated } from "./HumanGaitRegulated";
 import type { IDOUBLEItem } from "./IDOUBLEItem";
 import { prepareHumanGaitStyled } from "./prepareHumanGaitStyled";
 import { walkStationResolve } from "./walkStationResolve";
+import { finishWalkStation } from "./finishWalkStation";
 import { walkWalking } from "./walkWalking";
 import type { IPreparedWalkStation } from "./IPreparedWalkStation";
 import type { IResolvedWalkStation } from "./IResolvedWalkStation";
@@ -48,8 +49,8 @@ export const humanGaitMarch: IHumanStyledGait<IAutoMovieMotionHumanGait.IMarch> 
       // The whole number of steps nearest the way in drill steps, taken at the cadence: the step and the speed follow from them. A march keeping station takes as many steps as the cadence fits in the station's span, and the step gives.
       const placed: ReturnType<typeof walkStationResolve<IAutoMovieMotionHumanGait.IMarch>> =
         walkStationResolve(context);
-      if (!placed.success) return withContactWarnings(placed, regulated, timed);
-      const resolved: IResolvedWalkStation<IAutoMovieMotionHumanGait.IMarch> = placed.value;
+      if (!placed.success && placed.value === null) return withContactWarnings({ ...placed, value: null }, regulated, timed);
+      const resolved: IResolvedWalkStation<IAutoMovieMotionHumanGait.IMarch> = placed.value!;
       const way: number = HumanGaitDistance(resolved.context);
       const station: IPreparedWalkStation | undefined = resolved.station;
       const count: number =
@@ -75,8 +76,12 @@ export const humanGaitMarch: IHumanStyledGait<IAutoMovieMotionHumanGait.IMarch> 
         called: true,
       };
       return withContactWarnings(
-        planHumanGait(resolved.context, { gait }, undefined, { station, beats, period }),
-        regulated, timed, placed,
+        finishWalkStation(
+          placed,
+          station === undefined ? undefined : station.end - context.offset,
+          planHumanGait(resolved.context, { gait }, undefined, { station, beats, period }),
+        ),
+        regulated, timed,
       );
     },
   );

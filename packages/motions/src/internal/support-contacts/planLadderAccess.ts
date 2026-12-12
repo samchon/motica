@@ -64,6 +64,7 @@ import {
   supportContactPlacements,
 } from "./supportContactPlacements";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 
 /**
  * Connect a fixed rung ladder's floor and upper surface in either direction.
@@ -89,7 +90,9 @@ export function planLadderAccess(
   const body: IAutoMovieMotionHumanBody = context.body;
   const frame: IHumanFramePrepared = prepareHumanFrame(ladder.frame);
   const down: boolean = exit.direction === "down";
-  const landing: IAutoMovieMotionHumanPropReader = context.prop(exit.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, exit.prop);
+  if (!bound.success) return bound;
+  const landing: IAutoMovieMotionHumanPropReader = bound.value;
   const surface: ILadderAccessSurfaceSurface | undefined = ladderAccessSurface(
     landing.prop,
     exit.point,

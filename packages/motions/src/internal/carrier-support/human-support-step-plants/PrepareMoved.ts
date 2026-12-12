@@ -7,5 +7,4 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 export type PrepareMoved = (
   prop: string | undefined,
   begin: number,
-  site?: string,
 ) => (end: number, point: IAutoMovieVector3) => IAutoMovieVector3;

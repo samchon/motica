@@ -16,6 +16,7 @@ import type {
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanSurface,
   IAutoMovieQuaternion,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
@@ -48,6 +49,7 @@ export function prepareSurfaceBoardRide(
 ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { body, entry, params }: typeof context = context;
   const end: number = params.duration;
+  const opening: IAutoMovieRigidTransform = support.frame(context.offset);
   const warnings: IAutoMovieMotionError[] = [];
   const errors: IAutoMovieMotionError[] = [];
   const grips: IRideGrip[] = sides.flatMap(
@@ -72,7 +74,7 @@ export function prepareSurfaceBoardRide(
         affordance === undefined
           ? undefined
           : AutoMovieEngineQuaternion.multiply(
-              support.frame(context.offset).rotation,
+              opening.rotation,
               affordance.frame.rotation,
             );
       return [
@@ -189,7 +191,7 @@ export function prepareSurfaceBoardRide(
     return held;
   }
   const carried: IAutoMovieMotionHumanActionPlan = humanSupportCarryOn(
-    context,
+    context.offset,
     {
       end: end,
       events: [{ name: "ride", time: 0 }],
@@ -197,7 +199,8 @@ export function prepareSurfaceBoardRide(
       physicalWindow: null,
       posture: holding,
     },
-    params.on,
+    support,
+    opening,
   );
   const [first, ...others]: IRideGrip[] = grips;
   if (first === undefined) return { success: true, value: carried };

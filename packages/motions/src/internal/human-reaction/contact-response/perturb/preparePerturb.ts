@@ -1,4 +1,6 @@
 import { prepareMovingFrame } from "../../../carrier-support/human-support-frame/prepareMovingFrame";
+import { readSupportObservation } from "../../../carrier-support/readSupportObservation";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineKinematics,
   AutoMovieEngineVector3,
@@ -99,10 +101,17 @@ export function preparePerturb(
     entered(context);
   // A prop-borne entry is read relative to the bearing frame's motion at
   // the onset; ground and partner supports keep the world entry.
-  const frame: IAutoMovieMotionHumanSupportFrame.IFrame | undefined =
-    material.kind === "prop"
-      ? prepareAt(context, material)(context.entry.time)
-      : undefined;
+  const moving: ReturnType<typeof prepareMovingFrame> | undefined =
+    material.kind === "prop" ? prepareMovingFrame(context, material) : undefined;
+  const measured: ReturnType<ReturnType<typeof prepareAt>> | undefined =
+    moving === undefined ? undefined : prepareAt(context, material, moving)(context.entry.time);
+  if (measured?.success === false) return { ...measured, value: null };
+  const frame: IAutoMovieMotionHumanSupportFrame.IFrame | undefined = measured?.value;
+  const start: ReturnType<NonNullable<typeof moving>> | undefined =
+    context.offset === context.entry.time ? undefined : moving?.(context.offset);
+  if (start?.success === false)
+    return withContactWarnings({ ...start, value: null }, measured);
+  const opening: IAutoMovieRigidTransform | undefined = start?.value ?? frame;
   const entry: IAutoMovieMotionHumanEntryState =
     frame === undefined
       ? context.entry
@@ -189,8 +198,12 @@ export function preparePerturb(
   const projected = decide(
     STAGGER_FIRST_LANDING.seconds,
   );
-  const warnings: IAutoMovieMotionError[] = (projected.warnings ?? [])
-    .map((finding) => balanceFinding(finding, 0));
+  const warnings: IAutoMovieMotionError[] = [
+    ...(measured?.warnings ?? []),
+    ...(start?.warnings ?? []),
+  ];
+  for (const finding of projected.warnings ?? [])
+    warnings.push(balanceFinding(finding, 0));
   if (!projected.success)
     return {
       success: false,
@@ -321,11 +334,12 @@ export function preparePerturb(
   function carry(
     motion: IAutoMovieMotionHumanPrepared,
   ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
-    if (material.kind !== "prop") return finished(motion);
+    if (moving === undefined || opening === undefined) return finished(motion);
     const world: (t: number) => IAutoMovieRigidTransform =
-      prepareMovingFrame(context, material);
+      (t: number): IAutoMovieRigidTransform =>
+        t === context.offset ? opening : readSupportObservation(context, moving(t)) ?? opening;
     const carryAt: ReturnType<typeof prepareOf> =
-      prepareOf(world(context.offset), world);
+      prepareOf(opening, world);
     function placed(
       read: IAutoMovieMotionHumanActionPlan.Read,
     ): IAutoMovieMotionHumanActionPlan.Read {

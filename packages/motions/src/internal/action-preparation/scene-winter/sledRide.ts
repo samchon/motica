@@ -13,7 +13,7 @@ import { AutoMovieMotionHumanEveryday } from "../../../everyday/AutoMovieMotionH
 import { span } from "./span";
 import { readBoardSite } from "./readBoardSite";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -36,8 +36,8 @@ export function sledRide(
         "a sled ride sits on the moving sled, so its seat names the sled as its carrier",
       fix: "build the seat with the sled's subject as its carrier",
     }, context.offset);
-  const source: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(carrier));
+  const source: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, carrier);
   if (!source.success) return source;
   const sled: IAutoMovieMotionHumanPropReader = source.value;
   const surface: IAutoMovieAffordance | undefined =
@@ -50,7 +50,7 @@ export function sledRide(
       context.body.measure.thighRadius);
   const across: number = surface === undefined ? 0 : span(surface);
   if (surface === undefined || across < hips)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "affordance",
       axis: "deck",
       value: deck,
@@ -65,10 +65,10 @@ export function sledRide(
           ? `${carrier} has no surface ${deck} to sit on`
           : `the ${across.toFixed(3)} m deck is narrower than the ${hips.toFixed(3)} m seated hips`,
       fix: "seat the rider on a sled deck at least as wide as the seated hips",
-    }, context.offset);
+    }, context.offset), source);
   const armrests: Partial<Record<AutoMovieHumanSide, IAutoMovieVector3>> =
     {};
-  const warnings: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(source.warnings ?? [])];
   for (const side of grip ?? []) {
     if (context.entry.holds[side] !== undefined)
       return withContactWarnings(refuseHumanMotion({

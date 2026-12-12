@@ -2,6 +2,7 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -13,6 +14,8 @@ import type {
   AutoMovieMotionHumanLocomotion,
 } from "../../locomotion/AutoMovieMotionHumanLocomotion";
 import { TRAVEL_STAND_AT_END } from "./TRAVEL_STAND_AT_END";
+import { retainHumanTravelClock } from "./retainHumanTravelClock";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanTravelClock } from "./prepareHumanTravelClock";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
@@ -37,7 +40,7 @@ export function prepareHumanCrouchedTravel(
     context,
     context.params,
   );
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings(clock, lowered);
   const phases: typeof clock.value = clock.value;
   const travel: ReturnType<typeof AutoMovieMotionHumanBase.travel> = AutoMovieMotionHumanBase.travel(context, {
     ...route,
@@ -47,7 +50,11 @@ export function prepareHumanCrouchedTravel(
     start: "move",
     end: "hold",
   });
-  return prepareHumanSupportedAction(context, phases, travel, (base) =>
+  return prepareHumanSupportedAction(
+    context,
+    phases,
+    withContactWarnings(retainHumanTravelClock(travel, phases.end), lowered, clock),
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: TRAVEL_STAND_AT_END,
       decisive: "arrive",

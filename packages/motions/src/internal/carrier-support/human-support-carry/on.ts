@@ -1,14 +1,14 @@
 import type {
   AutoMovieMotionHumanChannel,
-  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
+  IAutoMovieMotionHumanEvaluation,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanSupportCarry,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import type { OnContext } from "./OnContext";
-import { readSupportObservation } from "../readSupportObservation";
 import { posture as humanSupportCarryPosture } from "./posture";
 import { prepareOf as humanSupportCarryPrepareOf } from "./prepareOf";
 
@@ -16,32 +16,25 @@ import { prepareOf as humanSupportCarryPrepareOf } from "./prepareOf";
  * A plan made on a named prop carried by that prop's motion: a walk along a
  * wagon's bed planned on the bed as it stood at the walk's start, each foot
  * planted on the prop.
- * Parameter context: The action's context.
+ * Parameter offset: The action's opening film second.
  * Parameter plan: The plan made in the world at the start.
- * Parameter prop: The prop the body stands or walks on.
- * Parameter site: Its named bearing frame, or the whole prop frame when omitted.
+ * Parameter reader: The prop the body stands or walks on.
+ * Parameter opening: Its frame at the opening film second.
  * Returns: The carried plan with its plants on the prop. The prop frame does
  * not certify a stationary window in world coordinates.
  */
 export function on(
-  context: Pick<IAutoMovieMotionHumanActionContext, OnContext>,
+  offset: number,
   plan: IAutoMovieMotionHumanActionPlan,
-  prop: string,
-  site?: string,
+  reader: IAutoMovieMotionHumanPropReader,
+  opening: IAutoMovieRigidTransform,
 ): IAutoMovieMotionHumanActionPlan {
   const support: IAutoMovieMotionHumanContactWindow.ISupport = {
     kind: "prop",
-    subject: prop,
-    ...(site === undefined ? {} : { point: site }),
+    subject: reader.prop.subject,
   };
-  const reader: ReturnType<typeof context.prop> = context.prop(prop);
-  const siteAt: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined =
-    site === undefined ? undefined : reader.prepareSite?.(site);
-  function frame(t: number): IAutoMovieRigidTransform {
-    return siteAt === undefined ? reader.frame(t) : readSupportObservation(context, siteAt(t)) ?? reader.frame(t);
-  }
   const carry: (t: number) => IAutoMovieMotionHumanSupportCarry.ICarry =
-    humanSupportCarryPrepareOf(frame(context.offset), frame);
+    humanSupportCarryPrepareOf(opening, (t: number): IAutoMovieRigidTransform => reader.frame(t));
   const { still: _still, legsStill: _legsStill, ...moving } = plan;
   function preparePosture(
     channels?: readonly AutoMovieMotionHumanChannel[],
@@ -49,9 +42,13 @@ export function on(
     const read: IAutoMovieMotionHumanActionPlan.Read = channels === undefined
       ? plan.posture
       : (plan.preparePosture?.(channels) ?? plan.posture);
-    return (t, projection, evaluation) =>
+    return (
+      t: number,
+      projection?: IAutoMovieMotionHumanPosture.Projection,
+      evaluation?: IAutoMovieMotionHumanEvaluation,
+    ): IAutoMovieMotionHumanPosture =>
       humanSupportCarryPosture(
-        carry(context.offset + t),
+        carry(offset + t),
         read(t, projection, evaluation),
       );
   }

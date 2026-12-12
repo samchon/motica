@@ -1,9 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieMotionError, IAutoMovieMotionHumanContactWindow, IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanContactWindow, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IBoardContext as IHumanSupportFrameBoardContext } from "./IBoardContext";
 import { entered as humanSupportFrameEntered } from "./entered";
-import { prepareAt as humanSupportFramePrepareAt } from "./prepareAt";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /**
@@ -14,6 +13,7 @@ import { humanValidationFailure } from "../../human-refusal-diagnostics/humanVal
  * Parameter context: The action's context.
  * Parameter prop: The prop stepped onto.
  * Parameter speed: The gait's speed, m/s.
+ * Parameter velocity: The prop's measured opening velocity, m/s.
  * A `base` refusal on `on` with the speeds and the
  * fix.
  */
@@ -21,15 +21,13 @@ export function board(
   context: IHumanSupportFrameBoardContext,
   prop: string,
   speed: number,
+  velocity: IAutoMovieVector3,
 ): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const current: IAutoMovieMotionHumanContactWindow.ISupport =
     humanSupportFrameEntered(context);
   if (current.kind === "prop" && current.subject === prop)
     return { success: true, value: undefined };
-  const moving: number = AutoMovieEngineVector3.length(
-    humanSupportFramePrepareAt(context, { kind: "prop", subject: prop })(context.offset)
-      .velocity,
-  );
+  const moving: number = AutoMovieEngineVector3.length(velocity);
   if (moving > speed)
     return humanValidationFailure(context, [{
       kind: "base",

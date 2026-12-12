@@ -18,6 +18,7 @@ import type {
   AutoMovieMotionHumanLocomotion,
 } from "../../locomotion/AutoMovieMotionHumanLocomotion";
 import { TRAVEL_STAND_AT_END } from "./TRAVEL_STAND_AT_END";
+import { retainHumanTravelClock } from "./retainHumanTravelClock";
 import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
@@ -59,7 +60,7 @@ export function prepareHumanRouteWithStop(
   return prepareHumanSupportedAction(
     context,
     phases,
-    withContactWarnings(travel, first, second, clock),
+    withContactWarnings(retainHumanTravelClock(travel, phases.end), first, second, clock),
     (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: TRAVEL_STAND_AT_END,

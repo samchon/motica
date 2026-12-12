@@ -58,7 +58,8 @@ export function planHumanTravelPassing<Instant extends string>(
   }
   if (secondLeg === undefined) {
     if (walks.success) throw new Error("An admitted passing route must have both legs.");
-    const placed: ReturnType<typeof placeHumanTravelLeg> = placeHumanTravelLeg(context, first, start, duration, firstLeg.complete, false);
+    const placed: ReturnType<typeof placeHumanTravelLeg> =
+      placeHumanTravelLeg(context, first, start, duration, firstLeg.complete, false, at);
     return failed(placed.value, placed.success ? [] : placed.errors, placed.warnings);
   }
   const second: IHumanPlan = secondLeg.plan;
@@ -72,7 +73,8 @@ export function planHumanTravelPassing<Instant extends string>(
       reason: `the walk on from the passed frame takes ${two.toFixed(3)} s, but "${String(props.end)}" falls ${(end - at).toFixed(3)} s after "${String(pass.time)}"`,
       fix: "arrive later, or size its phase by AutoMovieMotionHumanBase.route with pass (its second leg)",
     }], end);
-    const placed: ReturnType<typeof placeHumanTravelLeg> = placeHumanTravelLeg(context, first, start, duration, true, false);
+    const placed: ReturnType<typeof placeHumanTravelLeg> =
+      placeHumanTravelLeg(context, first, start, duration, true, false, at);
     return failed(placed.value, placed.success ? timing.errors : [...timing.errors, ...placed.errors], placed.warnings);
   }
   const arrival: number = at + two;
@@ -88,6 +90,8 @@ export function planHumanTravelPassing<Instant extends string>(
         })(rest)
       : undefined;
   const settled: IAutoMovieMotionHumanActionPlan | undefined = rested?.value ?? undefined;
+  const admitted: number =
+    secondLeg.complete && rested?.success !== false ? duration : arrival;
   // A leg's ratio as a ratio of the act.
   function leg(opening: number, length: number): (ratio: number) => number {
     return (ratio: number): number => (opening + ratio * length) / duration;
@@ -120,7 +124,7 @@ export function planHumanTravelPassing<Instant extends string>(
     ...(second.defaults ?? []),
   ];
   const value: IHumanPlan = {
-    end: duration,
+    end: admitted,
     events: [
       ...first.events
         .filter(
@@ -165,7 +169,7 @@ export function planHumanTravelPassing<Instant extends string>(
         ): IAutoMovieMotionHumanContactWindow => ({
           ...window,
           start: window.start <= 0 ? at / duration : late(window.start),
-          end: secondLeg.complete && window.end >= 1 ? 1 : late(window.end),
+          end: secondLeg.complete && window.end >= 1 ? admitted / duration : late(window.end),
         }),
       ),
     ],

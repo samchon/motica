@@ -526,8 +526,8 @@ export function planSupport(
   if (incomplete && keys.length === 1)
     return withContactWarnings({ success: false, value: null, errors }, { warnings: sampledWarnings });
   const places: SupportFloorLaid = laid;
-  const prepared: IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan => supportPlan(
+  const validated: IAutoMovieResult<ReturnType<typeof supportPlan>, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): ReturnType<typeof supportPlan> => supportPlan(
       context,
       keys.map(
         ({ located, ...key }: ISupportStepKey): ISupportPlanKey => ({
@@ -539,10 +539,12 @@ export function planSupport(
       opening === undefined ? entry : preferred,
       trajectory,
     ));
+  const prepared: ReturnType<typeof supportPlan> = validated.success ? validated.value : validated;
+  sampledWarnings.push(...(prepared.warnings ?? []));
   const notices: Pick<ReturnType<typeof planSupport>, "warnings"> =
     sampledWarnings.length === 0 ? {} : { warnings: sampledWarnings };
   if (aimErrors.length !== 0)
-    return { success: false, value: null, errors: [...errors, ...aimErrors], ...notices };
+    return { success: false, value: null, errors: [...errors, ...aimErrors, ...(prepared.success ? [] : prepared.errors)], ...notices };
   if (!prepared.success)
     return { ...prepared, errors: [...errors, ...prepared.errors], ...notices };
   const plan: IAutoMovieMotionHumanActionPlan = prepared.value;

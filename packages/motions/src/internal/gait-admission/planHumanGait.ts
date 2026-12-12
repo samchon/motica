@@ -4,15 +4,20 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanWalkGait,
   IAutoMovieMotionHumanWalkParams,
   IAutoMovieResult,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { entry as humanSupportCarryEntry } from "../carrier-support/human-support-carry/entry";
 import { on as humanSupportCarryOn } from "../carrier-support/human-support-carry/on";
 import { board as humanSupportFrameBoard } from "../carrier-support/human-support-frame/board";
+import { prepareAt } from "../carrier-support/human-support-frame/prepareAt";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import type { IHumanWalkCarrier } from "../walking-terrain/IHumanWalkCarrier";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { walkLevelSupport } from "../walking-terrain/walkLevelSupport";
 import { walkLocomote } from "../walking-terrain/walkLocomote";
@@ -37,31 +42,46 @@ export function planHumanGait(
   drill?: IWalkDrill,
 ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const support: string | undefined = props.on?.prop;
+  let carrier: IHumanWalkCarrier | undefined;
+  if (support !== undefined) {
+    const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, support);
+    if (!binding.success) return binding;
+    const reader: IAutoMovieMotionHumanPropReader = binding.value;
+    const opening: ReturnType<ReturnType<typeof prepareAt>> = prepareAt(
+      context,
+      { kind: "prop", subject: support },
+      (t: number): IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError> =>
+        ({ success: true, value: reader.frame(t) }),
+    )(context.offset);
+    if (!opening.success) return { ...opening, value: null };
+    carrier = { reader, frame: opening.value };
+  }
   const read: IAutoMovieResult<ReturnType<typeof walkLevelSupport>, IAutoMovieMotionError, null> =
     readHumanValidation(context, (): ReturnType<typeof walkLevelSupport> => walkLevelSupport(
-      support === undefined ? context : { ...context, entry: humanSupportCarryEntry(context, support) },
-      support,
+      carrier === undefined ? context : { ...context, entry: humanSupportCarryEntry(context, carrier.frame) },
+      carrier,
       (given: typeof context): ReturnType<typeof walkLocomote> => walkLocomote(given, props.gait, lead, drill),
     ));
   if (!read.success) return read;
-  const planned = read.value;
-  if (support === undefined) return planned;
+  const planned: ReturnType<typeof walkLevelSupport> = read.value;
+  if (carrier === undefined) return planned;
   if (!planned.success) {
-    const entered = context.entry.supports.some(({ support: contact }) =>
+    const entered: boolean = context.entry.supports.some(({ support: contact }: typeof context.entry.supports[number]): boolean =>
       contact.kind === "prop" && contact.subject === support);
     return !entered || planned.value === null
       ? planned
-      : { ...planned, value: humanSupportCarryOn(context, planned.value, support) };
+      : { ...planned, value: humanSupportCarryOn(context.offset, planned.value, carrier.reader, carrier.frame) };
   }
   const board: ReturnType<typeof humanSupportFrameBoard> = humanSupportFrameBoard(
     context,
-    support,
+    carrier.reader.prop.subject,
     Math.sqrt(
       props.gait.froude *
         AutoMovieEngineGravity.STANDARD *
         context.body.measure.hipHeight,
     ),
+    carrier.frame.velocity,
   );
   if (!board.success) return withContactWarnings(board, planned);
-  return withContactWarnings({ success: true, value: humanSupportCarryOn(context, planned.value, support) }, planned, board);
+  return withContactWarnings({ success: true, value: humanSupportCarryOn(context.offset, planned.value, carrier.reader, carrier.frame) }, planned, board);
 }

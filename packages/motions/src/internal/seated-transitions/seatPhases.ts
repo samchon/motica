@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/index";
@@ -13,8 +15,8 @@ export function seatPhases<Arrive extends "standing" | "seatContact">(
   arrive: Arrive,
   at: number,
   seconds: number,
-): IAutoMovieMotionHumanPhases<SeatCue<Arrive>> {
-  return AutoMovieMotionHumanPhases.sequence<"prepare" | "seatOff" | Arrive>(
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<SeatCue<Arrive>>, IAutoMovieMotionError, null> {
+  return AutoMovieMotionHumanPhases.sequenceResult<"prepare" | "seatOff" | Arrive>(
     context,
     {
       phases: [

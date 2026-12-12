@@ -20,6 +20,7 @@ export function placeHumanTravelLeg(
   duration: number,
   complete: boolean,
   arrived: boolean = complete,
+  holdUntil: number = start + walked.end,
 ): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError> {
   const arrival: number = start + walked.end;
   const rest: number = duration - arrival;
@@ -33,6 +34,10 @@ export function placeHumanTravelLeg(
         })(rest)
       : undefined;
   const settled: IAutoMovieMotionHumanActionPlan | undefined = rested?.value ?? undefined;
+  // Contacts use the enclosing phase clock even when a leg ends early.
+  const end: number = arrived && rested?.success !== false
+    ? duration
+    : complete && !arrived ? holdUntil : arrival;
   const variations: NonNullable<IHumanPlan["variations"]> = [
     ...(walked.variations ?? []),
     ...(settled?.variations ?? []),
@@ -41,7 +46,7 @@ export function placeHumanTravelLeg(
     return (start + ratio * walked.end) / duration;
   }
   const value: IHumanPlan = {
-    end: duration,
+    end,
     events: walked.events
       .filter((event: IAutoMovieMotionEvent): boolean => arrived || event.name !== "arrive")
       .map((event: IAutoMovieMotionEvent): IAutoMovieMotionEvent => ({
@@ -52,7 +57,7 @@ export function placeHumanTravelLeg(
       (window: IAutoMovieMotionHumanContactWindow): IAutoMovieMotionHumanContactWindow => ({
         ...window,
         start: window.start <= 0 ? 0 : shifted(window.start),
-        end: complete && window.end >= 1 ? 1 : shifted(window.end),
+        end: complete && window.end >= 1 ? end / duration : shifted(window.end),
       }),
     ),
     ...(walked.base === undefined && !complete ? {} : { base: walked.base ?? { kind: "standing" } }),
