@@ -1,6 +1,8 @@
 import type { IAutoMovieHumanOralAnatomy } from "@automovie/interface";
 
 import { HUMAN_MOUTH_LINING_OWNERS } from "./HUMAN_MOUTH_LINING_OWNERS";
+import type { IHumanHarmonicField } from "./IHumanHarmonicField";
+import { prepareHumanHarmonicField } from "./prepareHumanHarmonicField";
 import { prepareHumanMouthLiningBinding } from "./prepareHumanMouthLiningBinding";
 
 /**
@@ -63,152 +65,36 @@ export function fillHumanMouthLining(input: {
       free[node] = 0;
   }
 
-  // Cotangent weights of the edges touching a free node, summed per edge.
-  const edges: Map<number, number> = new Map();
-  const corner = (o: number, a: number, b: number): number => {
-    const ux: number = positions[3 * a]! - positions[3 * o]!;
-    const uy: number = positions[3 * a + 1]! - positions[3 * o + 1]!;
-    const uz: number = positions[3 * a + 2]! - positions[3 * o + 2]!;
-    const vx: number = positions[3 * b]! - positions[3 * o]!;
-    const vy: number = positions[3 * b + 1]! - positions[3 * o + 1]!;
-    const vz: number = positions[3 * b + 2]! - positions[3 * o + 2]!;
-    const cross: number = Math.hypot(
-      uy * vz - uz * vy,
-      uz * vx - ux * vz,
-      ux * vy - uy * vx,
-    );
-    return cross > 0 ? (ux * vx + uy * vy + uz * vz) / cross : 0;
-  };
-  const add = (a: number, b: number, w: number): void => {
-    const key: number = a < b ? a * vertexCount + b : b * vertexCount + a;
-    edges.set(key, (edges.get(key) ?? 0) + w);
-  };
-  for (let t: number = 0; t < indices.length; t += 3) {
-    const a: number = indices[t]!;
-    const b: number = indices[t + 1]!;
-    const c: number = indices[t + 2]!;
-    const na: number = coincident[a]!;
-    const nb: number = coincident[b]!;
-    const nc: number = coincident[c]!;
-    if (na === nb || nb === nc || nc === na) continue;
-    if (free[na] === 0 && free[nb] === 0 && free[nc] === 0) continue;
-    add(nb, nc, 0.5 * corner(a, b, c));
-    add(nc, na, 0.5 * corner(b, c, a));
-    add(na, nb, 0.5 * corner(c, a, b));
-  }
-
-  // The free nodes' unknowns, their degrees and their free neighbours.
-  const unknown: Int32Array = new Int32Array(vertexCount).fill(-1);
-  const nodes: number[] = [];
-  const degree: number[] = [];
-  const count: number[] = [];
-  for (const [key, w] of edges) {
-    if (w <= 0) continue;
-    for (const node of [Math.floor(key / vertexCount), key % vertexCount]) {
-      if (free[node] === 0) continue;
-      if (unknown[node] === -1) {
-        unknown[node] = nodes.length;
-        nodes.push(node);
-        degree.push(0);
-        count.push(0);
-      }
-      const i: number = unknown[node]!;
-      degree[i] = degree[i]! + w;
-      count[i] = count[i]! + 1;
-    }
-  }
+  const field: IHumanHarmonicField | null = prepareHumanHarmonicField(
+    positions, indices, coincident, free,
+  );
+  if (field === null) return;
+  const { unknown, nodes, boundary, solve } = field;
   const n: number = nodes.length;
-  if (n === 0) return;
-  const offsets: Int32Array = new Int32Array(n + 1);
-  for (let i: number = 0; i < n; ++i) offsets[i + 1] = offsets[i]! + count[i]!;
-  // A free neighbour by its unknown; a bound one by its node, as -1 - node.
-  const neighbour: Int32Array = new Int32Array(offsets[n]!);
-  const weight: Float64Array = new Float64Array(offsets[n]!);
-  const cursor: Int32Array = offsets.slice(0, n);
-  const put = (i: number, j: number, w: number): void => {
-    neighbour[cursor[i]!] = free[j] === 1 ? unknown[j]! : -1 - j;
-    weight[cursor[i]!] = w;
-    cursor[i] = cursor[i]! + 1;
-  };
-  for (const [key, w] of edges) {
-    if (w <= 0) continue;
-    const a: number = Math.floor(key / vertexCount);
-    const b: number = key % vertexCount;
-    if (free[a] === 1) put(unknown[a]!, b, w);
-    if (free[b] === 1) put(unknown[b]!, a, w);
-  }
 
   // The joints on the bounds by their mass there, and each one's pull on its
   // free neighbours.
   const mass: Map<number, Float64Array> = new Map();
-  for (let i: number = 0; i < n; ++i)
-    for (let e: number = offsets[i]!; e < offsets[i + 1]!; ++e) {
-      if (neighbour[e]! >= 0) continue;
-      const node: number = -1 - neighbour[e]!;
-      for (let k: number = 0; k < 4; ++k) {
-        const share: number = weights[4 * node + k]!;
-        if (!(share > 0)) continue;
-        const joint: number = boneIndices[4 * node + k]!;
-        let rhs: Float64Array | undefined = mass.get(joint);
-        if (rhs === undefined) mass.set(joint, (rhs = new Float64Array(n)));
-        rhs[i] = rhs[i]! + weight[e]! * share;
-      }
+  boundary((i: number, node: number, w: number): void => {
+    for (let k: number = 0; k < 4; ++k) {
+      const share: number = weights[4 * node + k]!;
+      if (!(share > 0)) continue;
+      const joint: number = boneIndices[4 * node + k]!;
+      let rhs: Float64Array | undefined = mass.get(joint);
+      if (rhs === undefined) mass.set(joint, (rhs = new Float64Array(n)));
+      rhs[i] = rhs[i]! + w * share;
     }
-  const total = (rhs: Float64Array): number => rhs.reduce((a, b) => a + b, 0);
+  });
+  const totals: Map<number, number> = new Map();
+  for (const [joint, rhs] of mass)
+    totals.set(joint, rhs.reduce((a: number, b: number): number => a + b, 0));
   const joints: number[] = [...mass.keys()].sort(
-    (a: number, b: number): number =>
-      total(mass.get(b)!) - total(mass.get(a)!) || a - b,
+    (a: number, b: number): number => totals.get(b)! - totals.get(a)! || a - b,
   );
   if (joints.length === 0) return;
 
   // Solve (D - W_ff) x = W_fb b for every joint but the heaviest, which takes
   // the rest: the field of shares summing to one sums to one.
-  const apply = (p: Float64Array, out: Float64Array): void => {
-    for (let i: number = 0; i < n; ++i) {
-      let s: number = degree[i]! * p[i]!;
-      for (let e: number = offsets[i]!; e < offsets[i + 1]!; ++e) {
-        const j: number = neighbour[e]!;
-        if (j >= 0) s -= weight[e]! * p[j]!;
-      }
-      out[i] = s;
-    }
-  };
-  const solve = (rhs: Float64Array): Float64Array => {
-    const x: Float64Array = new Float64Array(n);
-    const r: Float64Array = rhs.slice();
-    const z: Float64Array = new Float64Array(n);
-    let scale: number = 0;
-    let rz: number = 0;
-    for (let i: number = 0; i < n; ++i) {
-      z[i] = r[i]! / degree[i]!;
-      scale += r[i]! * r[i]!;
-      rz += r[i]! * z[i]!;
-    }
-    const p: Float64Array = z.slice();
-    const q: Float64Array = new Float64Array(n);
-    const tolerance: number = 1e-12 * scale;
-    for (let iteration: number = 0; iteration < n; ++iteration) {
-      apply(p, q);
-      let pq: number = 0;
-      for (let i: number = 0; i < n; ++i) pq += p[i]! * q[i]!;
-      if (!(pq > 0)) break;
-      const alpha: number = rz / pq;
-      let rr: number = 0;
-      let next: number = 0;
-      for (let i: number = 0; i < n; ++i) {
-        x[i] = x[i]! + alpha * p[i]!;
-        r[i] = r[i]! - alpha * q[i]!;
-        z[i] = r[i]! / degree[i]!;
-        rr += r[i]! * r[i]!;
-        next += r[i]! * z[i]!;
-      }
-      if (rr <= tolerance) break;
-      const beta: number = next / rz;
-      rz = next;
-      for (let i: number = 0; i < n; ++i) p[i] = z[i]! + beta * p[i]!;
-    }
-    return x;
-  };
   const fields: Float64Array[] = joints.map(
     (joint: number, k: number): Float64Array =>
       k === 0 ? new Float64Array(n) : solve(mass.get(joint)!),
