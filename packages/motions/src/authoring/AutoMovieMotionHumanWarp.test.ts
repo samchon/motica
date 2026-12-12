@@ -1,4 +1,19 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
+import type {
+  IAutoMovieMotionFrameSample,
+  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanWarp,
+  IAutoMoviePose,
+  IAutoMovieQuaternion,
+  IAutoMovieTransform,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { qclose, vclose } from "@automovie/config";
@@ -8,21 +23,6 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieMotionFrameSample,
-  IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanWarp,
-  IAutoMoviePose,
-  IAutoMovieQuaternion,
-  IAutoMovieTransform,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,

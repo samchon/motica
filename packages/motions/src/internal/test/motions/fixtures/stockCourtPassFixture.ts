@@ -1,15 +1,15 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import { requireMotionValue } from "../requireMotionValue";
 import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,

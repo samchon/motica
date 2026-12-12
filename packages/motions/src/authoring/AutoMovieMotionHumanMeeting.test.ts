@@ -1,19 +1,6 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import type { IAutoMovieResult } from "@automovie/interface";
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, qclose, vclose } from "@automovie/config";
-import {
-  AutoMovieEngineBoneIndex,
-  AutoMovieEngineFilmTolerance,
-  AutoMovieEngineKinematics,
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineRigidTransform,
-  AutoMovieEngineVector3,
-} from "@automovie/engine";
 import type {
-  AutoMovieHumanoidBone,
   AutoMovieHumanSide,
+  AutoMovieHumanoidBone,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionError,
   IAutoMovieMotionFrameSample,
@@ -23,6 +10,7 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanMeeting,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlacedAction,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
@@ -34,8 +22,20 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, qclose, vclose } from "@automovie/config";
+import {
+  AutoMovieEngineBoneIndex,
+  AutoMovieEngineFilmTolerance,
+  AutoMovieEngineKinematics,
+  AutoMovieEngineQuaternion,
+  AutoMovieEngineRigidTransform,
+  AutoMovieEngineVector3,
+} from "@automovie/engine";
 
 import {
   AutoMovieMotionHumanAuthoring,

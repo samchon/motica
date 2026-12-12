@@ -1,14 +1,14 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
-import { nclose } from "@automovie/config";
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
+import { nclose } from "@automovie/config";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
 
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";

@@ -1,8 +1,5 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
-import { requireMotionValue } from "../test/motions/requireMotionValue";
-import assert from "node:assert/strict";
-import { test } from "vitest";
 import type {
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedInput,
   IAutoMovieMotionHumanPreparedPosture,
   IAutoMovieMotionHumanPreparedRoot,
@@ -10,6 +7,9 @@ import type {
   IAutoMovieMotionHumanPreparedWeapon,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import assert from "node:assert/strict";
+import { test } from "vitest";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareAdmitHumanInputs } from "./prepareAdmitHumanInputs";

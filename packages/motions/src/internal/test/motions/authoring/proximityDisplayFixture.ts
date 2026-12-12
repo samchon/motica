@@ -1,17 +1,17 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import { requireMotionValue } from "../requireMotionValue";
-import {
-  AutoMovieEngineBoneIndex,
-  AutoMovieEngineKinematics,
-} from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
+import {
+  AutoMovieEngineBoneIndex,
+  AutoMovieEngineKinematics,
+} from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,

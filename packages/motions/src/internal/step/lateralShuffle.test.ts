@@ -1,13 +1,13 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import { nclose } from "@automovie/config";
-import assert from "node:assert/strict";
-import { test } from "vitest";
 import type {
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStep,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { nclose } from "@automovie/config";
+import assert from "node:assert/strict";
+import { test } from "vitest";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { stepLocomote } from "./stepLocomote";
 import { stepMeasureLocomote } from "./stepMeasureLocomote";

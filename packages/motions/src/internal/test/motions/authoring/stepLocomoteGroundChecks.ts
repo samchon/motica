@@ -22,8 +22,10 @@ import {
 import { requireMotionValue } from "../requireMotionValue";
 import assert from "node:assert/strict";
 
-import { nclose } from "@automovie/config";
-import { vclose } from "@automovie/config";
+import {
+  nclose,
+  vclose,
+} from "@automovie/config";
 
 /** Shared placement and displayed support checks for native inclined walks. */
 export namespace stepLocomoteGroundChecks {

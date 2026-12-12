@@ -1,4 +1,16 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
+import type {
+  AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanDefault,
+  IAutoMovieMotionHumanDuck,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieRigidTransform,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
@@ -6,18 +18,6 @@ import {
   AutoMovieEngineKinematics,
   AutoMovieEnginePhysics,
 } from "@automovie/engine";
-import type {
-  AutoMovieHumanoidBone,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionError,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanDuck,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieRigidTransform,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,

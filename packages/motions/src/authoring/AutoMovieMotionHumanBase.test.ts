@@ -22,14 +22,15 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   AutoMovieHumanoidSocket,
-  AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieJointPose,
   IAutoMovieMotionCycle,
   IAutoMovieMotionEntityReader,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
@@ -54,7 +55,6 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
-  IAutoMovieMotionError,
   IAutoMovieMotionHumanRopeClimb,
   IAutoMovieMotionHumanRopeDescend,
   IAutoMovieMotionHumanRopeSwing,
@@ -68,6 +68,7 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieScheduleCue,
   IAutoMovieSkeletonPoseResolution,
@@ -117,7 +118,6 @@ import { variationBand } from "../internal/test/motions/variationBand";
 import { AutoMovieMotionHumanBase } from "./AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDefaults } from "./AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
-import type { IAutoMovieResult } from "@automovie/interface";
 
 function motionFindingPair(result: IAutoMovieResult<unknown, IAutoMovieMotionError>): readonly [string, string] {
   const found = readMotionFinding(result);

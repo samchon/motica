@@ -33,8 +33,10 @@ import {
   AutoMovieMotionHumanPosture,
 } from "../../../../index";
 
-import { nclose } from "@automovie/config";
-import { vclose } from "@automovie/config";
+import {
+  nclose,
+  vclose,
+} from "@automovie/config";
 import { requireMotionValue } from "../requireMotionValue";
 
 /** Shared keyboard, clock and displayed keystroke checks. */

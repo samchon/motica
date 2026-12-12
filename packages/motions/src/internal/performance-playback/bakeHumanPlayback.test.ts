@@ -1,12 +1,12 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import { requireMotionValue } from "../test/motions/requireMotionValue";
-import assert from "node:assert/strict";
-import { test } from "vitest";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformance,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlaying,
 } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import assert from "node:assert/strict";
+import { test } from "vitest";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,

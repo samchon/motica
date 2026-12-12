@@ -1,17 +1,17 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, vclose } from "@automovie/config";
-import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSustainedForce,
   IAutoMovieMotionHumanSustainedForceConstant,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, vclose } from "@automovie/config";
+import { AutoMovieEngineGravity } from "@automovie/engine";
 
 import {
   AutoMovieMotionHumanAuthoring,

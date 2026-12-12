@@ -1,8 +1,24 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
+import type {
+  AutoMovieHumanoidBone,
+  AutoMovieMotionHumanChannel,
+  AutoMovieMotionHumanChannelClaim,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanComposed,
+  IAutoMovieMotionHumanLayer,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedCurve,
+  IAutoMovieMotionHumanPreparedInput,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanSegment,
+  IAutoMoviePose,
+} from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test, describe } from "vitest";
-import type { IAutoMovieMotionEvent, IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanComposed, IAutoMovieMotionHumanPosture, IAutoMovieMotionHumanPreparedContact, IAutoMovieMotionHumanPreparedInput, IAutoMovieMotionHumanProp, IAutoMovieMotionHumanSegment, AutoMovieHumanoidBone, AutoMovieMotionHumanChannelClaim, IAutoMoviePose, AutoMovieMotionHumanChannel, IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionHumanLayer } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";

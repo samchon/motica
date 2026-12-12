@@ -1,11 +1,3 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
-import { requireMotionValue } from "../requireMotionValue";
-import { AutoMovieArchetypeGuitar } from "@automovie/archetypes";
-import {
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineRigidTransform,
-  AutoMovieEngineVector3,
-} from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
@@ -15,12 +7,20 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanWork,
   IAutoMoviePose,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
+import { AutoMovieArchetypeGuitar } from "@automovie/archetypes";
+import {
+  AutoMovieEngineQuaternion,
+  AutoMovieEngineRigidTransform,
+  AutoMovieEngineVector3,
+} from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,

@@ -1,9 +1,10 @@
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import type { IAutoMovieResult, IAutoMovieMotionError } from "@automovie/interface";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedCuts,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";

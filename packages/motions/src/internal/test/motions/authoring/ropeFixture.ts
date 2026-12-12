@@ -1,21 +1,21 @@
-import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import type {
+  AutoMovieHumanSide,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBaseClimbRope,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieResolvedBones,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieMotionHumanPreparedPart,
-  AutoMovieHumanSide,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBaseClimbRope,
-  IAutoMovieMotionHumanPreparedContact,
-  IAutoMovieMotionHumanProp,
-  IAutoMovieResolvedBones,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -25,8 +25,10 @@ import {
 } from "../../../../index";
 import assert from "node:assert/strict";
 
-import { nclose } from "@automovie/config";
-import { vclose } from "@automovie/config";
+import {
+  nclose,
+  vclose,
+} from "@automovie/config";
 import { humanFixtureBody } from "../humanFixtureBody";
 import { motionActionContext } from "../motionActionContext";
 import { requireMotionValue } from "../requireMotionValue";

@@ -1,8 +1,13 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPlaying,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieQuaternion,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineComposition, AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanPlaying, IAutoMovieMotionHumanPreparedPart, IAutoMovieQuaternion } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -12,8 +17,10 @@ import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain
 import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
-import { HUMAN_PLACEMENT_BASIS } from "./humanPlacementBasis";
-import type { IHumanPlacementBasisContext } from "./humanPlacementBasis";
+import {
+  HUMAN_PLACEMENT_BASIS,
+  type IHumanPlacementBasisContext,
+} from "./humanPlacementBasis";
 
 test("simultaneous fits see the other carrier through their shared window in either declaration order", async () => {
   const body = await humanFixtureBody("m-average");

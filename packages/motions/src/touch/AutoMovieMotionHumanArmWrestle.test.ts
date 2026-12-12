@@ -1,17 +1,17 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import { AutoMovieArchetypeTable } from "@automovie/archetypes";
-import { nclose, vclose } from "@automovie/config";
-import { AutoMovieEngineBoneIndex, AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmWrestle,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSeated,
-  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionMeeting,
   IAutoMovieMotionMeetingKind,
   IAutoMovieMotionMeetingRole,
 } from "@automovie/interface";
+import { AutoMovieArchetypeTable } from "@automovie/archetypes";
+import { nclose, vclose } from "@automovie/config";
+import { AutoMovieEngineBoneIndex, AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 

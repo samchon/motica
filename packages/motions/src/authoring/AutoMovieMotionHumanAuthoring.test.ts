@@ -1,20 +1,20 @@
-import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, vclose } from "@automovie/config";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanForceSustainedInput,
   IAutoMovieMotionHumanLimits,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedWeapon,
-  IAutoMovieMotionError,
   IAutoMovieMotionHumanStrikingRecord,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, vclose } from "@automovie/config";
 
 import {
   AutoMovieMotionHumanAuthoring,
