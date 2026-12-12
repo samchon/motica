@@ -239,6 +239,7 @@ export function prepareHumanLeanInto(
             const admitted: ReturnType<typeof solve> = solve(
               posture,
               props.wristAt(posture, ratio, weight === 0 ? undefined : t),
+              t,
             );
             // The raw writer follows a borrowed target even when it changes
             // after preparation. Preserve its reach finding at this boundary.
