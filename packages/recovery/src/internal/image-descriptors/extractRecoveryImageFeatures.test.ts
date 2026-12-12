@@ -79,10 +79,14 @@ describe("extractRecoveryImageFeatures", (): void => {
   test("bounds selected features and refuses an exhausted candidate budget", (): void => {
     const bounded = extractRecoveryImageFeatures(square(96, 36, 24), policy, { ...budget, maxFeatures: 1 });
     assert.equal(bounded.selectedBeforeDescriptor, 1);
-    assert.throws(
-      () => extractRecoveryImageFeatures(square(96, 36, 24), policy, { ...budget, maxCandidates: 0 }),
-      /valid candidate budget exhausted/u,
+    const limited: ReturnType<typeof extractRecoveryImageFeatures> = extractRecoveryImageFeatures(
+      square(96, 36, 24), policy, { ...budget, maxCandidates: 0 },
     );
+    assert.ok(!limited.success);
+    assert.equal(limited.value, null);
+    assert.equal(limited.errors[0]?.path, "$input.budget.maxCandidates");
+    assert.deepEqual(limited.errors[0]?.value, { required: 1, limit: 0 });
+    assert.match(limited.errors[0]!.reason, /valid candidate budget exhausted/u);
   });
 
   /** A black `size` chart with a white `side` square whose top-left pixel is (`x`, `x + dy - 2`). */

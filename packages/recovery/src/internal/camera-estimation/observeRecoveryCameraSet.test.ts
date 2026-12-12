@@ -56,12 +56,18 @@ describe("observeRecoveryCameraSet", (): void => {
         `${counts.join("/")} features`,
       );
       assert.deepEqual(phases, ["image-features 0/2", "image-features 1/2", "image-features 2/2", "descriptor-matching 0/1", "descriptor-matching 1/1"]);
-      if (expected > 0)
-        assert.throws(
-          () => observeRecoveryCameraSet([first, second], set.seedPolicy, seedBudget, expected - 1, (): undefined => undefined),
-          /aggregate descriptor pair budget exhausted/u,
-          `one fewer comparison than required for ${counts.join("/")}`,
+      if (expected > 0) {
+        const limited: ReturnType<typeof observeRecoveryCameraSet> = observeRecoveryCameraSet(
+          [first, second], set.seedPolicy, seedBudget, expected - 1, (): undefined => undefined,
         );
+        assert.ok(!limited.success, `one fewer comparison than required for ${counts.join("/")}`);
+        assert.match(limited.errors[0]!.reason, /aggregate descriptor pair budget exhausted/u);
+        assert.equal(limited.errors[0]?.path, "$input.maximumComparisons");
+        assert.deepEqual(limited.errors[0]?.value, { required: expected, limit: expected - 1 });
+        assert.deepEqual(limited.value?.features, result.features);
+        assert.deepEqual(limited.value?.pairs, []);
+        assert.equal(limited.value?.descriptorComparisons, 0);
+      }
     }
   });
 });

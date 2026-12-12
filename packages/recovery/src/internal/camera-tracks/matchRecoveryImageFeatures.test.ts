@@ -12,7 +12,7 @@ describe("matchRecoveryImageFeatures", (): void => {
       { firstIndex: 0, secondIndex: 1, first: [5, 0], second: [12, 0], squaredDescriptorDistance: 0, descriptorDistanceRatio: 0 },
       { firstIndex: 1, secondIndex: 0, first: [7, 0], second: [10, 0], squaredDescriptorDistance: 0, descriptorDistanceRatio: 0 },
     ]);
-    assert.throws(() => matchRecoveryImageFeatures(left, right, 0.75, 8), /descriptor pair budget exhausted/u);
+    assertBudget(matchRecoveryImageFeatures(left, right, 0.75, 8), 9);
     assert.deepEqual(matchRecoveryImageFeatures(left, right.slice(0, 1), 0.75, 0), []);
   });
 
@@ -44,20 +44,26 @@ describe("matchRecoveryImageFeatures", (): void => {
       [],
       "repeated descriptors match nothing",
     );
-    assert.throws(() => matchRecoveryImageFeatures(first, second, 0.8, 3), /descriptor pair budget exhausted/u);
+    assertBudget(matchRecoveryImageFeatures(first, second, 0.8, 3), 4);
     assert.deepEqual(matchRecoveryImageFeatures(first, first.slice(0, 1), 0.8, 0), [], "singleton target");
     assert.deepEqual(
       matchRecoveryImageFeatures(first.slice(0, 1), second, 0.8, 2).map((match) => [match.firstIndex, match.secondIndex]),
       [[0, 1]],
       "one source and two targets retain the best ranked pair",
     );
-    assert.throws(
-      () => matchRecoveryImageFeatures(first.slice(0, 1), second, 0.8, 1),
-      /descriptor pair budget exhausted/u,
-      "one source still needs both target distances",
-    );
+    assertBudget(matchRecoveryImageFeatures(first.slice(0, 1), second, 0.8, 1), 2);
   });
 });
+
+/** One comparison short must refuse the search before producing any correspondence. */
+function assertBudget(result: ReturnType<typeof matchRecoveryImageFeatures>, required: number): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.kind, "camera-budget");
+  assert.equal(result.errors[0]?.path, "$input.maxPairs");
+  assert.deepEqual(result.errors[0]?.value, { required, limit: required - 1 });
+  assert.match(result.errors[0]!.reason, /descriptor pair budget exhausted/u);
+}
 
 /** A feature at a pixel whose descriptor is one unit channel. */
 function located(channel: number, x: number, y: number): IAutoMovieRecoveryImageFeaturesExtraction.IResultPoint {

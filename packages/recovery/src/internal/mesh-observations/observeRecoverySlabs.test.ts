@@ -98,6 +98,8 @@ describe("observeRecoverySlabs", (): void => {
   });
 
   test("retains a bound cut when cancelled before observing slabs", (): void => {
+    const completed: ReturnType<typeof observeRecoverySlabs> = observeRecoverySlabs(input);
+    assert.ok(completed.success);
     const controller: AbortController = new AbortController();
     const cancelled: ReturnType<typeof observeRecoverySlabs> = observeRecoverySlabs(input, {
       cancelled: (): boolean => controller.signal.aborted,
@@ -110,5 +112,6 @@ describe("observeRecoverySlabs", (): void => {
     assert.equal(cancelled.errors[0]?.path, "source-slab-cuts");
     assert.deepEqual(cancelled.value?.sections.map(({ coordinateMm }) => coordinateMm), [1]);
     assert.deepEqual(cancelled.value?.slabs, []);
+    assert.deepEqual(cancelled.warnings, completed.warnings);
   });
 });

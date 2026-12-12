@@ -18,6 +18,8 @@ describe("estimateRecoveryCameraMap", (): void => {
   }
 
   test("retains the completed observation when cancelled at the map checkpoint", (): void => {
+    const completed: ReturnType<typeof estimateRecoveryCameraMap> = estimateRecoveryCameraMap(createInput());
+    assert.ok(completed.success);
     const controller: AbortController = new AbortController();
     const result: IAutoMovieRecoveryResult<IAutoMovieRecoveryCameraMapEstimate> = estimateRecoveryCameraMap(createInput(), {
       cancelled: (): boolean => controller.signal.aborted,
@@ -32,6 +34,8 @@ describe("estimateRecoveryCameraMap", (): void => {
     assert.deepEqual(result.value?.poses, [null, null, null]);
     assert.deepEqual(result.value?.refusalReasons, ["seed-refused"]);
     assert.equal(result.value?.sources.length, 3);
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
   });
   function value(result: IAutoMovieRecoveryResult<IAutoMovieRecoveryCameraMapEstimate>): IAutoMovieRecoveryCameraMapEstimate {
     if (!result.success || result.type !== "partial" || result.value === null)

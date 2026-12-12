@@ -121,6 +121,10 @@ test("fails admitted textured work when its candidate budget exhausts", (): void
   assert.equal(outcome.type, "failed");
   assert.equal(outcome.value, null);
   assert.ok(recoveryReasons(outcome).some((message) => message.includes("candidate budget exhausted")));
+  assert.ok(!outcome.success);
+  assert.equal(outcome.errors[0]?.kind, "camera-budget");
+  assert.equal(outcome.errors[0]?.path, "$input.budget.maxCandidates");
+  assert.deepEqual(outcome.errors[0]?.value, { required: 2, limit: 1 });
 });
 
 test("refuses malformed identity, rasters and numerical policy before emitting progress", (): void => {
