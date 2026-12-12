@@ -20,6 +20,7 @@ import type { IHumanRigidMotion } from "../face-units/IHumanRigidMotion";
 import { HUMAN_EYE_TURN } from "./HUMAN_EYE_TURN";
 import { HUMAN_LID_OUTER } from "./HUMAN_LID_OUTER";
 import type { IHumanLidSample } from "./IHumanLidSample";
+import type { IHumanLidShift } from "./IHumanLidShift";
 import type { IHumanLidTargetInput } from "./IHumanLidTargetInput";
 import { blendHumanSkinMotions } from "./blendHumanSkinMotions";
 import { projectHumanLidMargins } from "./projectHumanLidMargins";
@@ -53,8 +54,8 @@ import { projectHumanLidMargins } from "./projectHumanLidMargins";
  * the specimen, and cross the margins, which the closed lid showed bunched.
  * The lids' motion is the helpers' and these keys' instead, and the carried
  * targets keep only the face beyond the lids: a vertex keeps its carried
- * shift by the share `1 - lids` it takes outside the lid band times
- * `1 - conform` outside the lid's thickness of the globe. A lid channel's
+ * shift outside the bound port. The point-cloud fallback fades that shift
+ * by the complement of the lid influence and conformity. A lid channel's
  * target keeps the channel's name; a gaze target's face goes into the eye's
  * keys, scaled by the key's share of the full turn, the model turning the eye
  * by gaze rather than the target.
@@ -112,7 +113,9 @@ export function prepareHumanLidTargets(
       if (pair[0] + pair[1] > 0) shares.set(v, pair);
       peakUpper = Math.max(peakUpper, pair[0]);
       peakLower = Math.max(peakLower, pair[1]);
-      face.set(v, (1 - (rig.influence.get(v) ?? 0)) * (1 - conform));
+      face.set(v, side.surface?.vertices.has(v)
+        ? 0
+        : (1 - (rig.influence.get(v) ?? 0)) * (1 - conform));
     });
     // Keep the carried target sparse. Outside this eye's band every vertex
     // on its half of the face takes the entire displacement.
@@ -145,12 +148,32 @@ export function prepareHumanLidTargets(
     );
     const driven: IAutoMovieMeshMorphTarget[] = [];
     const read: ReturnType<typeof AutoMovieEngineSkinning.prepareMorphTargetWeights>[] = [];
+    const expressions: Map<string, IAutoMovieMeshMorphTarget> = new Map();
+    function accumulate(
+      active: Map<number, IHumanLidShift>,
+      target: IAutoMovieMeshMorphTarget,
+      weight: number,
+    ): void {
+      if (weight === 0) return;
+      target.indices!.forEach((v: number, row: number): void => {
+        const sum: IHumanLidShift = active.get(v) ?? {
+          position: [0, 0, 0], normal: [0, 0, 0],
+        };
+        for (let a: number = 0; a < 3; ++a) {
+          sum.position[a]! += weight * target.positions[3 * row + a]!;
+          sum.normal[a]! += weight * target.normals![3 * row + a]!;
+        }
+        active.set(v, sum);
+      });
+    }
     function store(
       name: string,
       placed: IAutoMoviePose,
       driver: IAutoMovieMorphTargetDriver,
       faceShift: ReadonlyMap<number, AutoMovieVector3Tuple> | null = null,
       faceScale: number = 0,
+      channels: readonly string[] = [],
+      level: number = 1,
     ): void {
       const eyePosed: IAutoMovieResolvedBone = input.resolve(placed).find(
         (b: IAutoMovieResolvedBone): boolean => b.bone === side.eye,
@@ -179,19 +202,18 @@ export function prepareHumanLidTargets(
 
       // For each pose-space example subtract the targets already active at
       // that example, including both lid helpers for gaze and combinations.
-      const prior: Map<number, number[]> = new Map();
+      const prior: Map<number, IHumanLidShift> = new Map();
       driven.forEach((target: IAutoMovieMeshMorphTarget, i: number): void => {
-        const weight: number = read[i]!(placed)[0]!;
-        if (weight === 0) return;
-        target.indices!.forEach((v: number, row: number): void => {
-          const sums: number[] = prior.get(v) ?? [0, 0, 0, 0, 0, 0];
-          for (let a: number = 0; a < 3; ++a) {
-            sums[a]! += weight * target.positions[3 * row + a]!;
-            sums[a + 3]! += weight * target.normals![3 * row + a]!;
-          }
-          prior.set(v, sums);
-        });
+        accumulate(prior, target, read[i]!(placed)[0]!);
       });
+      // Named facial targets are independent of the driven residual. Their
+      // displacement sets the exterior boundary and their normal already
+      // contributes to every fan with a directly displaced corner.
+      const direct: Map<number, IHumanLidShift> = new Map();
+      for (const channel of channels) {
+        const target: IAutoMovieMeshMorphTarget | undefined = expressions.get(channel);
+        if (target !== undefined) accumulate(direct, target, level);
+      }
 
       // The stop uses every point on both paths, including a canthus
       // beyond the radial band and without a surviving helper influence.
@@ -214,7 +236,7 @@ export function prepareHumanLidTargets(
         blendAt(v).apply(rest, posed);
         const point: AutoMovieVector3Tuple = [posed[0]! - cx, posed[1]! - cy, posed[2]! - cz];
         const [gap, c] = near.get(v) ?? [Infinity, 0];
-        if (c > 0) {
+        if (c > 0 && !side.surface?.vertices.has(v)) {
           const r: number = Math.hypot(...point);
           const scale: number = 1 + c * (radius(...point) + gap - r) / r;
           for (let a: number = 0; a < 3; ++a) point[a]! *= scale;
@@ -231,6 +253,7 @@ export function prepareHumanLidTargets(
       projectHumanLidMargins(
         side, upperThreshold, lowerThreshold, samples, radius,
         closed ? 1 : closing / side.contact, (upperAngle + lowerAngle) * Math.PI / 360,
+        direct,
       );
 
       const moved: number[] = [];
@@ -239,7 +262,7 @@ export function prepareHumanLidTargets(
         const [x, y, z] = sample.point;
         const [px, py, pz] = sample.posed;
         blendAt(v).solve([cx + x - px, cy + y - py, cz + z - pz], back);
-        const raised: number[] | undefined = prior.get(v);
+        const raised: AutoMovieVector3Tuple | undefined = prior.get(v)?.position;
         if (raised !== undefined)
           for (let a: number = 0; a < 3; ++a) back[a]! -= raised[a]!;
         // Keep the projected contact of the lining to a nanometre. The
@@ -252,19 +275,21 @@ export function prepareHumanLidTargets(
       moved.sort((a: number, b: number): number => a - b);
       const stored: ReturnType<typeof input.shape> = input.shape(shift, moved, {
         at: (v: number, out: number[]): void => {
-          const raised: number[] | undefined = prior.get(v);
+          const raised: AutoMovieVector3Tuple | undefined = prior.get(v)?.position;
+          const face: AutoMovieVector3Tuple | undefined = direct.get(v)?.position;
           for (let a: number = 0; a < 3; ++a)
-            rest[a] = positions[3 * v + a]! + shift[3 * v + a]! + (raised?.[a] ?? 0);
+            rest[a] = positions[3 * v + a]! + shift[3 * v + a]! +
+              (raised?.[a] ?? 0) + (face?.[a] ?? 0);
           blendAt(v).apply(rest, out);
         },
         back: (v: number, normal: readonly number[], out: number[]): void =>
           blendAt(v).solve(normal, out),
       });
       stored.indices.forEach((v: number, row: number): void => {
-        const raised: number[] | undefined = prior.get(v);
-        if (raised !== undefined)
-          for (let a: number = 0; a < 3; ++a)
-            stored.normals[3 * row + a]! -= raised[a + 3]!;
+        const raised: AutoMovieVector3Tuple | undefined = prior.get(v)?.normal;
+        const face: AutoMovieVector3Tuple | undefined = direct.get(v)?.normal;
+        for (let a: number = 0; a < 3; ++a)
+          stored.normals[3 * row + a]! -= (raised?.[a] ?? 0) + (face?.[a] ?? 0);
       });
       const target: IAutoMovieMeshMorphTarget = { name, ...stored, driver };
       for (const v of moved) shift.fill(0, 3 * v, 3 * v + 3);
@@ -276,16 +301,21 @@ export function prepareHumanLidTargets(
 
     // The lid channels keep the face beyond the lids, at rest.
     for (const channel of ["eyeBlink", "eyeWide", "eyeSquint"]) {
+      const name: string = `${channel}${suffix}`;
+      const field: Map<number, AutoMovieVector3Tuple> = carried(name);
       const moved: number[] = [];
-      for (const [v, [sx, sy, sz]] of carried(`${channel}${suffix}`)) {
+      for (const [v, [sx, sy, sz]] of field) {
         if (Math.hypot(sx, sy, sz) <= SIGNIFICANT_SHIFT) continue;
         shift[3 * v] = sx;
         shift[3 * v + 1] = sy;
         shift[3 * v + 2] = sz;
         moved.push(v);
       }
-      if (moved.length !== 0)
-        targets.push({ name: `${channel}${suffix}`, ...input.shape(shift, moved) });
+      if (moved.length !== 0) {
+        const target: IAutoMovieMeshMorphTarget = { name, ...input.shape(shift, moved) };
+        expressions.set(name, target);
+        targets.push(target);
+      }
       for (const v of moved) shift.fill(0, 3 * v, 3 * v + 3);
     }
 
@@ -326,7 +356,7 @@ export function prepareHumanLidTargets(
           bone,
           axis: "flexion",
           curve: hat(angles, n, start),
-        });
+        }, null, 0, [channel], levels[n]!);
       });
     }
 
@@ -381,6 +411,7 @@ export function prepareHumanLidTargets(
       },
       downField,
       1,
+      [blink],
     );
     const tight: IAutoMoviePose = poseAt([blink, squint], 1);
     store(`${side.upper}_squintBlink`, tight, {
@@ -392,7 +423,7 @@ export function prepareHumanLidTargets(
         axis: "flexion",
         curve: hat([angle(tight, side.lower)], 0, blinkLower),
       }],
-    });
+    }, null, 0, [blink, squint]);
   }
   return targets;
 }

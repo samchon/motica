@@ -1,4 +1,5 @@
 import type { IHumanLidSample } from "./IHumanLidSample";
+import type { IHumanLidShift } from "./IHumanLidShift";
 
 /** Material support of a triangulated eyelid and the constraint it carries. */
 export interface IHumanLidSurface {
@@ -11,5 +12,6 @@ export interface IHumanLidSurface {
     radius: (x: number, y: number, z: number) => number,
     closure: number,
     pitch: number,
+    carried: ReadonlyMap<number, IHumanLidShift>,
   ): void;
 }

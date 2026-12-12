@@ -1,5 +1,6 @@
 import type { IHumanLidRig } from "./IHumanLidRig";
 import type { IHumanLidSample } from "./IHumanLidSample";
+import type { IHumanLidShift } from "./IHumanLidShift";
 import { closeHumanLidMargins } from "./closeHumanLidMargins";
 
 /**
@@ -20,6 +21,7 @@ import { closeHumanLidMargins } from "./closeHumanLidMargins";
  * @param radius The rotated globe's radius along a ray from its centre.
  * @param closure Signed differential turn as a fraction of contact.
  * @param pitch Common downward pitch of the two helpers in radians.
+ * @param carried Active facial displacements at the outer boundary.
  */
 export function projectHumanLidMargins(
   side: IHumanLidRig.ISide,
@@ -29,9 +31,10 @@ export function projectHumanLidMargins(
   radius: (x: number, y: number, z: number) => number,
   closure: number,
   pitch: number,
+  carried: ReadonlyMap<number, IHumanLidShift>,
 ): void {
   if (side.surface !== undefined) {
-    side.surface.project(samples, radius, closure, pitch);
+    side.surface.project(samples, radius, closure, pitch, carried);
     return;
   }
   const closed: boolean = closure === 1;

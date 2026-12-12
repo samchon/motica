@@ -6,11 +6,12 @@ import type {
 import { humanEyelidPortBand } from "../head/eyelid-port/humanEyelidPortBand";
 import type { IHumanHarmonicField } from "../skin-rig/IHumanHarmonicField";
 import { prepareHumanHarmonicField } from "../skin-rig/prepareHumanHarmonicField";
-import { HUMAN_LID_OUTER } from "./HUMAN_LID_OUTER";
 import type { IHumanLidPoint } from "./IHumanLidPoint";
 import type { IHumanLidRig } from "./IHumanLidRig";
 import type { IHumanLidSample } from "./IHumanLidSample";
+import type { IHumanLidShift } from "./IHumanLidShift";
 import { prepareHumanLidChords } from "./prepareHumanLidChords";
+import { prepareHumanLidExterior } from "./prepareHumanLidExterior";
 import { prepareHumanLidSeam } from "./prepareHumanLidSeam";
 import { prepareHumanLidShelf } from "./prepareHumanLidShelf";
 import { prepareHumanLidTurn } from "./prepareHumanLidTurn";
@@ -20,8 +21,8 @@ import { prepareHumanLidTurn } from "./prepareHumanLidTurn";
  *
  * The angular displacement of the posterior edge extends harmonically
  * through the lining. This keeps a moving rim from leaving the next ring
- * behind. On the skin side the corrective relative to the posed face
- * extends from the anterior edge to zero at the end of the lid band.
+ * behind. On the skin side a single displacement extends
+ * from the anterior edge to the carried face at the orbital boundary.
  * Both fields use the clamped cotangents of prepareHumanHarmonicField.
  *
  * @param side Eye to bind.
@@ -44,12 +45,11 @@ export function prepareHumanLidSurface(
   const host: Set<number> = new Set();
   const columns: Map<number, number[]> = new Map();
   const lining: Set<number> = new Set();
-  const face: number[] = [];
+  const face: Map<number, AutoMovieVector3Tuple> = new Map();
   const skin: Uint8Array = new Uint8Array(coincident.length);
   const strip: Set<string> = new Set([
     humanEyelidPortBand("eye.pocket"), humanEyelidPortBand("eye.pocket.mirror"),
   ]);
-  const outer: number = HUMAN_LID_OUTER * side.equator;
   side.vertices.forEach((v: number, i: number): void => {
     const owner: string = owners[coordinates[3 * v]!]!;
     const gap: number = side.gaps[i]!;
@@ -60,19 +60,18 @@ export function prepareHumanLidSurface(
       row.push(v);
       columns.set(phase, row);
     } else if (boundary.has(v)) host.add(v);
-    else {
-      if (owner === "trunk" && gap < outer) {
-        face.push(v);
-        skin[coincident[v]!] = 1;
-      }
-      return;
-    }
+    else if (owner !== "trunk") return;
     const x: number = positions[3 * v]! - side.centre[0];
     const y: number = positions[3 * v + 1]! - side.centre[1];
     const z: number = positions[3 * v + 2]! - side.centre[2];
-    points.set(v, {
-      rest: [x, y, z], gap, latitude: Math.atan2(z, Math.hypot(x, y)),
-      elevation: Math.atan2(y, x), spread: 0, turn: 0, roll: 0, lift: 0,
+    const latitude: number = Math.atan2(z, Math.hypot(x, y));
+    const elevation: number = Math.atan2(y, x);
+    if (owner === "trunk" && !host.has(v)) {
+      face.set(v, [latitude, elevation, gap]);
+      skin[coincident[v]!] = 1;
+    } else points.set(v, {
+      rest: [x, y, z], gap, latitude, elevation,
+      spread: 0, turn: 0, roll: 0, lift: 0,
     });
   });
   const matched: Map<number, number> = new Map();
@@ -125,6 +124,11 @@ export function prepareHumanLidSurface(
   const cheek: IHumanHarmonicField | null = prepareHumanHarmonicField(
     positions, exterior, coincident, skin, fixed,
   );
+  for (const v of face.keys())
+    if (cheek === null || cheek.unknown[coincident[v]!]! < 0) face.delete(v);
+  const extend: ReturnType<typeof prepareHumanLidExterior> | null = cheek === null
+    ? null
+    : prepareHumanLidExterior(side, positions, points, face, coincident, cheek);
   const chords: ReturnType<typeof prepareHumanLidChords> =
     prepareHumanLidChords(points, inner, opening, side.radius);
   const first: IHumanLidPoint = points.get(margins[0][0]!)!;
@@ -135,14 +139,13 @@ export function prepareHumanLidSurface(
     radius: (x: number, y: number, z: number) => number,
     closure: number,
     pitch: number,
+    carried: ReadonlyMap<number, IHumanLidShift>,
   ): void {
     const turn: ReturnType<typeof rotation> = rotation(pitch);
     const close: number = Math.max(0, closure);
-    const deltas: Map<number, AutoMovieVector3Tuple> = new Map();
     for (const [v, point] of points) {
       if (closure === 1 && shared.has(v)) continue;
       const p: AutoMovieVector3Tuple = samples.get(v)!.point;
-      const before: AutoMovieVector3Tuple | undefined = host.has(v) ? [...p] : undefined;
       const latitude: number = point.latitude + close * point.spread;
       const elevation: number = point.elevation + closure * point.turn + close * point.roll;
       const cos: number = Math.cos(latitude);
@@ -152,8 +155,6 @@ export function prepareHumanLidSurface(
       turn(p);
       const distance: number = radius(...p) + point.gap + close * point.lift;
       for (let i: number = 0; i < 3; ++i) p[i]! *= distance;
-      if (before !== undefined)
-        deltas.set(v, [p[0] - before[0], p[1] - before[1], p[2] - before[2]]);
     }
     if (closure === 1) {
       // Both arcs use the very same three-dimensional anchors. Chords
@@ -168,29 +169,7 @@ export function prepareHumanLidSurface(
       }
     }
     chords(samples, radius);
-    if (cheek !== null) {
-      const corrections: Float64Array[] = [];
-      for (let axis: number = 0; axis < 3; ++axis) {
-        const rhs: Float64Array = new Float64Array(cheek.nodes.length);
-        cheek.boundary((i: number, v: number, w: number): void => {
-          rhs[i]! += w * (deltas.get(v)?.[axis] ?? 0);
-        });
-        corrections.push(cheek.solve(rhs));
-      }
-      // Transport the corrected cheek direction over the same globe.
-      // Linear interpolation of a world displacement cuts across the
-      // sphere even when its two endpoints follow the surface.
-      for (const v of face) {
-        const i: number = cheek.unknown[coincident[v]!]!;
-        if (i < 0) continue;
-        const point: AutoMovieVector3Tuple = samples.get(v)!.point;
-        const gap: number = Math.hypot(...point) - radius(...point);
-        for (let axis: number = 0; axis < 3; ++axis)
-          point[axis]! += corrections[axis]![i]!;
-        const scale: number = (radius(...point) + gap) / Math.hypot(...point);
-        for (let axis: number = 0; axis < 3; ++axis) point[axis]! *= scale;
-      }
-    }
+    extend?.(samples, radius, carried);
   }
-  return { vertices: new Set([...points.keys(), ...face]), project };
+  return { vertices: new Set([...points.keys(), ...face.keys()]), project };
 }
