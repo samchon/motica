@@ -77,7 +77,7 @@ export function prepareHumanLidSurface(
   const matched: Map<number, number> = new Map();
   const splits: [number, number, number, number][] = [];
   const opening: Map<number, number> = new Map();
-  const [centre, width]: [number, number] = prepareHumanLidSeam(
+  const width: number = prepareHumanLidSeam(
     margins, points, matched, splits, opening,
   );
   prepareHumanLidShelf(points, columns, coordinates, opening, width, host);
@@ -133,7 +133,7 @@ export function prepareHumanLidSurface(
     prepareHumanLidChords(points, inner, opening, side.radius);
   const first: IHumanLidPoint = points.get(margins[0][0]!)!;
   const last: IHumanLidPoint = points.get(margins[0].at(-1)!)!;
-  const rotation: ReturnType<typeof prepareHumanLidTurn> = prepareHumanLidTurn(first, last, centre);
+  const turn: ReturnType<typeof prepareHumanLidTurn> = prepareHumanLidTurn(first, last);
   function project(
     samples: ReadonlyMap<number, IHumanLidSample>,
     radius: (x: number, y: number, z: number) => number,
@@ -141,18 +141,17 @@ export function prepareHumanLidSurface(
     pitch: number,
     carried: ReadonlyMap<number, IHumanLidShift>,
   ): void {
-    const turn: ReturnType<typeof rotation> = rotation(pitch);
     const close: number = Math.max(0, closure);
     for (const [v, point] of points) {
       if (closure === 1 && shared.has(v)) continue;
       const p: AutoMovieVector3Tuple = samples.get(v)!.point;
       const latitude: number = point.latitude + close * point.spread;
-      const elevation: number = point.elevation + closure * point.turn + close * point.roll;
+      p[2] = Math.sin(latitude);
+      const elevation: number =
+        point.elevation + closure * point.turn + close * point.roll - pitch * turn(p[2]);
       const cos: number = Math.cos(latitude);
       p[0] = cos * Math.cos(elevation);
       p[1] = cos * Math.sin(elevation);
-      p[2] = Math.sin(latitude);
-      turn(p);
       const distance: number = radius(...p) + point.gap + close * point.lift;
       for (let i: number = 0; i < 3; ++i) p[i]! *= distance;
     }

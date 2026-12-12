@@ -19,7 +19,7 @@ import { measureHumanLidArc } from "./measureHumanLidArc";
  * @param matched Receives coincident vertices of the common blink curve.
  * @param splits Receives the extra vertex, two anchors and chord fraction.
  * @param opening Receives the signed angular opening for the shelf.
- * @returns Midpoint elevation and angular opening over the pupil, radians.
+ * @returns Angular opening over the pupil, radians.
  */
 export function prepareHumanLidSeam(
   margins: readonly [readonly number[], readonly number[]],
@@ -27,7 +27,7 @@ export function prepareHumanLidSeam(
   matched: Map<number, number>,
   splits: [number, number, number, number][],
   opening: Map<number, number>,
-): [number, number] {
+): number {
   function rest(v: number): AutoMovieVector3Tuple {
     return points.get(v)!.rest;
   }
@@ -95,5 +95,5 @@ export function prepareHumanLidSeam(
   const x: number = pupil(a);
   const y: number = pupil(b);
   if (x === y) throw new Error("The posterior eyelids already meet at the pupil");
-  return [(x + y) / 2, Math.abs(x - y)];
+  return Math.abs(x - y);
 }

@@ -17,6 +17,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanRigidMotion } from "../face-units/IHumanRigidMotion";
+import { humanEyelidPrepareSmoothstep } from "../head/eyelid/humanEyelidPrepareSmoothstep";
 import { HUMAN_EYE_TURN } from "./HUMAN_EYE_TURN";
 import { HUMAN_LID_OUTER } from "./HUMAN_LID_OUTER";
 import type { IHumanLidSample } from "./IHumanLidSample";
@@ -34,12 +35,10 @@ import { projectHumanLidMargins } from "./projectHumanLidMargins";
  * the globe is no sphere: the cornea bulges past the sclera and the sulcus at
  * the limbus dips below it, so a lid turned over the cornea would enter it
  * and one turned off it would lift. The lids rest on the globe at a
- * clearance, and they keep it as they move: a vertex within the lid's
- * thickness of the globe moves along its ray from the centre to the globe's
- * surface there plus its own rest clearance, fully within `INNER` globe radii
- * and fading to its turned place at `HUMAN_LID_OUTER`, where the brow and the cheek
- * stand off the globe. The gaze turns the globe under the lids, so the
- * surface is read in the turned eye's frame.
+ * clearance. A bound aperture carries the lining, shelf and surrounding
+ * skin in globe coordinates. Outside this surface, a vertex follows its
+ * radial clearance fully within `INNER` globe radii and fades to its turned
+ * place at `HUMAN_LID_OUTER`. Read the surface in the turned eye's frame.
  *
  * Pose space deformation keys that move (Lewis, Cordner and Fong 2000):
  * sample blink, wide and squint at their own weights, with both lids
@@ -95,15 +94,18 @@ export function prepareHumanLidTargets(
 
     // Read the final four skin influences once on the lid rig's support.
     // Only a vertex in the deforming band needs its clearance at every key.
-    const near: Map<number, [number, number]> = new Map();
+    const fade: (gap: number) => number =
+      humanEyelidPrepareSmoothstep(INNER * equator, HUMAN_LID_OUTER * equator);
+    const near: Map<number, [gap: number, conform: number, radial: boolean]> = new Map();
     const face: Map<number, number> = new Map();
     const shares: Map<number, [number, number]> = new Map();
     let peakUpper: number = 0;
     let peakLower: number = 0;
     side.vertices.forEach((v: number, i: number): void => {
       const gap: number = side.gaps[i]!;
-      const conform: number = 1 - smoothstep(INNER * equator, HUMAN_LID_OUTER * equator, gap);
-      if (conform > 0 || side.surface?.vertices.has(v)) near.set(v, [gap, conform]);
+      const conform: number = 1 - fade(gap);
+      const bound: boolean = side.surface?.vertices.has(v) ?? false;
+      if (conform > 0 || bound) near.set(v, [gap, conform, !bound]);
       const pair: [number, number] = [0, 0];
       for (let s: number = 4 * v; s < 4 * v + 4; ++s) {
         const b: number = input.boneIndices[s]!;
@@ -113,7 +115,7 @@ export function prepareHumanLidTargets(
       if (pair[0] + pair[1] > 0) shares.set(v, pair);
       peakUpper = Math.max(peakUpper, pair[0]);
       peakLower = Math.max(peakLower, pair[1]);
-      face.set(v, side.surface?.vertices.has(v)
+      face.set(v, bound
         ? 0
         : (1 - (rig.influence.get(v) ?? 0)) * (1 - conform));
     });
@@ -235,8 +237,8 @@ export function prepareHumanLidTargets(
         for (let a: number = 0; a < 3; ++a) rest[a] = positions[3 * v + a]!;
         blendAt(v).apply(rest, posed);
         const point: AutoMovieVector3Tuple = [posed[0]! - cx, posed[1]! - cy, posed[2]! - cz];
-        const [gap, c] = near.get(v) ?? [Infinity, 0];
-        if (c > 0 && !side.surface?.vertices.has(v)) {
+        const [gap, c, radial]: [number, number, boolean] = near.get(v) ?? [Infinity, 0, false];
+        if (radial) {
           const r: number = Math.hypot(...point);
           const scale: number = 1 + c * (radius(...point) + gap - r) / r;
           for (let a: number = 0; a < 3; ++a) point[a]! *= scale;
@@ -506,12 +508,6 @@ function multiply(a: IAutoMovieQuaternion, b: IAutoMovieQuaternion): IAutoMovieQ
 
 function conjugate(q: IAutoMovieQuaternion): IAutoMovieQuaternion {
   return { x: -q.x, y: -q.y, z: -q.z, w: q.w };
-}
-
-/** Hermite smoothstep from `a` to `b`. */
-function smoothstep(a: number, b: number, x: number): number {
-  const t: number = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /** Own: equal steps of the blink control from the open eye to full contact. */

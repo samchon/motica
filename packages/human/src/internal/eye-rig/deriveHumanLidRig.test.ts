@@ -290,6 +290,70 @@ describe("deriveHumanLidRig", (): void => {
   });
 
   /**
+   * Common pitch must preserve the lateral order of a spherical aperture.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation
+   * The canthi sit at different fractions of the globe's radius. A twist
+   * fixes both corners without bending one side across the adjacent skin.
+   * @evidence contracts/development/testing.md#behavioral-verification
+   * Project a triangulated aperture and read the posed directions.
+   * @evidence contracts/development/testing.md#independent-expectations
+   * Rotation about the lateral axis leaves z unchanged. Zero slopes and
+   * reflection symmetry of cubic Hermite interpolation give half the
+   * angle halfway between the centre and either endpoint.
+   */
+  test("common pitch preserves lateral coordinates up to both canthi", (): void => {
+    const { lids }: ReturnType<typeof syntheticLids> = syntheticLids();
+    const gap: number = 0.0002;
+    const r: number = RADIUS + gap;
+    const points: AutoMovieVector3Tuple[] = [
+      [0.8 * r, 0, -0.6 * r],
+      [0.8 * r, 0.6 * r, 0],
+      [0.6 * r, 0, 0.8 * r],
+      [0.8 * r, -0.6 * r, 0],
+      [Math.sqrt(0.91) * r, 0, -0.3 * r],
+      [Math.sqrt(0.84) * r, 0, 0.4 * r],
+    ];
+    const vertices: number[] = points.map((_: AutoMovieVector3Tuple, v: number): number => v);
+    const side: IHumanLidRig.ISide = {
+      ...lids.sides[0]!,
+      centre: [0, 0, 0],
+      radius: (): number => RADIUS,
+      equator: RADIUS,
+      margins: [[0, 1, 2], [0, 3, 2]],
+      vertices,
+      gaps: new Float64Array(points.length).fill(gap),
+    };
+    const surface: IHumanLidRig.ISide["surface"] = prepareHumanLidSurface(
+      side,
+      {
+        positions: points.flat(), indices: [0, 1, 2, 0, 2, 3],
+        coordinates: new Array<number>(3 * points.length).fill(0),
+        owners: ["eye.pocket"],
+      },
+      new Map(),
+      Int32Array.from(vertices),
+    );
+    assert.ok(surface);
+    const samples: Map<number, IHumanLidSample> = new Map();
+    points.forEach((p: AutoMovieVector3Tuple, v: number): void => {
+      samples.set(v, {
+        point: [...p], posed: [...p], gap, upper: 0, lower: 0, conform: 1,
+      });
+    });
+    const pitch: number = Math.PI / 6;
+    surface.project(samples, side.radius, 0, pitch, new Map());
+    const fractions: number[] = [0, 1, 0, 1, 0.5, 0.5];
+    for (const v of vertices) {
+      const [x, y, z]: AutoMovieVector3Tuple = points[v]!;
+      const [px, py, pz]: AutoMovieVector3Tuple = samples.get(v)!.point;
+      // Closed-form rotations on a sphere incur only rounding error.
+      assert.ok(nclose(pz, z, 1e-12), `lateral drift at ${v} by ${pz - z} m`);
+      assert.ok(nclose(Math.atan2(py, px), Math.atan2(y, x) - pitch * fractions[v]!, 1e-12));
+    }
+  });
+
+  /**
    * Continue the anterior motion over the entire orbital support.
    *
    * @evidence contracts/development/common.md#meaningful-documentation The
