@@ -5,15 +5,6 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/** Require one of the authored bases at entry. */
-export function requireHumanEntryBase(
-  context: IAutoMovieMotionHumanActionContext,
-  kinds: readonly IAutoMovieMotionHumanBase.Kind[],
-): IAutoMovieMotionHumanBase {
-  return requireHumanValidation(admitHumanEntryBase(context, kinds));
-}
 
 /** Admit the displayed entry against the authored base alternatives. */
 export function admitHumanEntryBase(

@@ -23,7 +23,6 @@ import {
 } from "../../authoring";
 import type { AutoMovieMotionHumanTextile } from "../../everyday/AutoMovieMotionHumanTextile";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 
@@ -71,9 +70,7 @@ export function prepareHumanTextileCourse(
   const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
   for (const side of sides) {
     const free: IAutoMovieResult<AutoMovieHumanSide, IAutoMovieMotionError, null> =
-      readHumanValidation(context, (): AutoMovieHumanSide =>
-        AutoMovieMotionHumanEntry.free(context, { side, axis: `grasp.${side}` }),
-      );
+      AutoMovieMotionHumanEntry.free(context, { side, axis: `grasp.${side}` });
     if (!free.success) return free;
     const { particle } = grasp[side];
     if (!Number.isInteger(particle) || particle < 0 || particle >= domain.rest.length / 3 ||

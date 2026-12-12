@@ -4,11 +4,13 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { requireHumanEntryFreeHand } from "./requireHumanEntryFreeHand";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { admitHumanEntryFreeHand } from "./requireHumanEntryFreeHand";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
-describe("requireHumanEntryFreeHand", () => {
+describe("admitHumanEntryFreeHand", (): void => {
   test("returns the side when the hand neither holds a prop nor bears on a support", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(
@@ -26,7 +28,7 @@ describe("requireHumanEntryFreeHand", () => {
       },
     );
     assert.equal(
-      requireHumanEntryFreeHand(context, { side: "left", axis: "hand" }),
+      requireMotionValue(admitHumanEntryFreeHand(context, { side: "left", axis: "hand" })),
       "left",
     );
   });
@@ -34,15 +36,13 @@ describe("requireHumanEntryFreeHand", () => {
   test("refuses a hand holding a prop, naming the prop as the refused value", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {}, { holds: { left: "lamp" } });
-    assert.throws(
-      () => requireHumanEntryFreeHand(context, { side: "left", axis: "hand" }),
-      {
-        name: "HumanRefusal",
+    const declined1: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side: "left", axis: "hand" });
+    assert.equal(declined1.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(declined1), {
         kind: "affordance",
         axis: "hand",
         value: "lamp",
-      },
-    );
+      });
   });
 
   test("refuses a hand bearing on a support, naming the hand part", async () => {
@@ -60,14 +60,12 @@ describe("requireHumanEntryFreeHand", () => {
         ],
       },
     );
-    assert.throws(
-      () => requireHumanEntryFreeHand(context, { side: "right", axis: "reach" }),
-      {
-        name: "HumanRefusal",
+    const declined2: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side: "right", axis: "reach" });
+    assert.equal(declined2.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(declined2), {
         kind: "affordance",
         axis: "reach",
         value: "rightHand",
-      },
-    );
+      });
   });
 });

@@ -9,15 +9,6 @@ import type {
   AutoMovieMotionHumanEntry,
 } from "../../authoring/AutoMovieMotionHumanEntry";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/** Resolve the requested holding hand or select the right from two holders. */
-export function requireHumanEntryHeld(
-  context: IAutoMovieMotionHumanActionContext,
-  props: AutoMovieMotionHumanEntry.IHeld,
-): AutoMovieHumanSide {
-  return requireHumanValidation(admitHumanEntryHeld(context, props));
-}
 
 /** Read the hand that owns the requested prop at entry. */
 export function admitHumanEntryHeld(

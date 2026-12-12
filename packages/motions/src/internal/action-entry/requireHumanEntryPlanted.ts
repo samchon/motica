@@ -5,15 +5,6 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/** Require every selected foot to bear at entry. */
-export function requireHumanEntryPlanted(
-  context: IAutoMovieMotionHumanActionContext,
-  sides: readonly AutoMovieHumanSide[] = ["left", "right"],
-): void {
-  requireHumanValidation(admitHumanEntryPlanted(context, sides));
-}
 
 /** Admit and retain the feet needed to bear at the displayed entry. */
 export function admitHumanEntryPlanted(

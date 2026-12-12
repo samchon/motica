@@ -12,8 +12,10 @@ import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMo
 export function admitStepGround(
   context: IAutoMovieMotionHumanActionContext,
 ): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
-  AutoMovieMotionHumanEntry.base(context, ["standing"]);
-  AutoMovieMotionHumanEntry.planted(context);
+  const base: ReturnType<typeof AutoMovieMotionHumanEntry.base> = AutoMovieMotionHumanEntry.base(context, ["standing"]);
+  if (!base.success) return base;
+  const feet: ReturnType<typeof AutoMovieMotionHumanEntry.planted> = AutoMovieMotionHumanEntry.planted(context);
+  if (!feet.success) return feet;
   for (const side of PREPARE_STEP_FOOTWORK_SIDES) {
     const support = AutoMovieMotionHumanEntry.support(context, `${side}Foot`);
     if (support?.support.kind === "ground") continue;

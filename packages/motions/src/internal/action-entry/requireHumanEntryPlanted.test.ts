@@ -7,18 +7,20 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { requireHumanEntryPlanted } from "./requireHumanEntryPlanted";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { admitHumanEntryPlanted } from "./requireHumanEntryPlanted";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
-describe("requireHumanEntryPlanted", () => {
+describe("admitHumanEntryPlanted", (): void => {
   test("admits when every selected foot is planted and ignores unselected unplanted feet", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const standing: IAutoMovieMotionHumanActionContext = motionActionContext(
       body,
       {},
     );
-    assert.doesNotThrow(() => requireHumanEntryPlanted(standing));
+    assert.deepEqual(requireMotionValue(admitHumanEntryPlanted(standing)), ["left", "right"]);
     const leftOnly: IAutoMovieMotionHumanActionContext = {
       ...standing,
       entry: {
@@ -29,7 +31,7 @@ describe("requireHumanEntryPlanted", () => {
         },
       },
     };
-    assert.doesNotThrow(() => requireHumanEntryPlanted(leftOnly, ["left"]));
+    assert.deepEqual(requireMotionValue(admitHumanEntryPlanted(leftOnly, ["left"])), ["left"]);
   });
 
   test("refuses unplanted selected feet in order with the required base alternative", async () => {
@@ -48,8 +50,9 @@ describe("requireHumanEntryPlanted", () => {
         },
       },
     };
-    assert.throws(() => requireHumanEntryPlanted(airborne), {
-      name: "HumanRefusal",
+    const declined1: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(airborne);
+    assert.equal(declined1.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(declined1), {
       kind: "base",
       axis: "base",
       value: ["left", "right"],
@@ -65,8 +68,9 @@ describe("requireHumanEntryPlanted", () => {
         },
       },
     };
-    assert.throws(() => requireHumanEntryPlanted(rightUp), {
-      name: "HumanRefusal",
+    const declined2: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(rightUp);
+    assert.equal(declined2.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(declined2), {
       kind: "base",
       axis: "base",
       value: ["right"],

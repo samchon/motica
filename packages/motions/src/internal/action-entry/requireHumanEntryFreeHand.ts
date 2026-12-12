@@ -11,15 +11,6 @@ import type {
 } from "../../authoring/AutoMovieMotionHumanEntry";
 import { readHumanEntrySupport } from "./readHumanEntrySupport";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/** Require the hand to hold nothing and bear no weight at entry. */
-export function requireHumanEntryFreeHand(
-  context: IAutoMovieMotionHumanActionContext,
-  props: AutoMovieMotionHumanEntry.IFree,
-): AutoMovieHumanSide {
-  return requireHumanValidation(admitHumanEntryFreeHand(context, props));
-}
 
 /** Read whether the displayed hand is available at entry. */
 export function admitHumanEntryFreeHand(
