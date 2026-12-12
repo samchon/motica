@@ -316,9 +316,20 @@ test("plays the motion a failed template actually prepared", async () => {
     composition: AutoMovieMotionHumanChain.subject(performer.subject).play({
       name: "supported-attempt",
       anchor: "attempt",
-      params: { hold: 0.5, sway: 0 },
-      template: (context) => {
-        const stand: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(context));
+      params: {},
+      template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieResult.IFailure<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> => {
+        // Hold the entered pose exactly. Even with zero sway a stand settles
+        // over the feet during this entire half-second attempt.
+        const phases: IAutoMovieMotionHumanPhases<"start" | "held" | "end"> =
+          requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
+            phases: [{ name: "held", length: 0.5, fixed: true }],
+          }));
+        const stand: IAutoMovieMotionHumanPrepared =
+          requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+            phases,
+            base: AutoMovieMotionHumanBase.entered(context, { phases }),
+            parts: [],
+          }));
         return {
           success: false,
           value: { ...stand, tracks: [...stand.tracks, track] },
