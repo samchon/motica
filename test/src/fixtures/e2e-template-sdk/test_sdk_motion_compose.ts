@@ -14,6 +14,7 @@ import {
   AutoMovieMotionHumanSecondary,
 } from "@automovie/motions";
 import { TestValidator } from "@nestia/e2e";
+import assert from "node:assert/strict";
 
 import { sdkAssertTake } from "./internal/sdkAssertTake";
 import { sdkBody } from "./internal/sdkBody";
@@ -124,8 +125,12 @@ export function test_sdk_motion_compose(): void {
   const body: IAutoMovieMotionHumanBody = sdkBody("a");
 
   const started: number = performance.now();
-  const beats = AutoMovieMotionHumanCue.beats({ bpm: 90, count: 16 });
-  if (!beats.success) throw new Error(beats.errors.map(({ reason }) => reason).join("\n"));
+  const beats: ReturnType<typeof AutoMovieMotionHumanCue.beats> =
+    AutoMovieMotionHumanCue.beats({ bpm: 90, count: 16 });
+  const breathing: ReturnType<typeof AutoMovieMotionHumanSecondary.breath> =
+    AutoMovieMotionHumanSecondary.breath();
+  if (!beats.success) assert.fail(JSON.stringify(beats));
+  if (!breathing.success) assert.fail(JSON.stringify(breathing));
   const take: AutoMovieMotionHumanPerformance =
     new AutoMovieMotionHumanPerformance({
       seed: "sdk-compose",
@@ -149,7 +154,7 @@ export function test_sdk_motion_compose(): void {
       cues: { score: beats.value },
       layers: {
         a: [
-          { type: "wholeFilm", layer: AutoMovieMotionHumanSecondary.breath() },
+          { type: "wholeFilm", layer: breathing.value },
         ],
       },
     });
@@ -176,11 +181,17 @@ export function test_sdk_motion_compose(): void {
       Math.abs(offer.entryTime - Math.max(ready.end, listen.end, gesture.end)) <
         tolerance,
   );
-  const offeredCue = take.time({ of: "offer", event: "ready" });
-  if (!offeredCue.success) throw new Error(offeredCue.errors[0]?.reason);
+  const offeredCue: ReturnType<typeof take.time> = take.time({
+    of: "offer",
+    event: "ready",
+  });
+  if (!offeredCue.success) assert.fail(JSON.stringify(offeredCue));
   const offered: number = offeredCue.value;
-  const declinedCue = take.time({ of: "refuse", event: "ready" });
-  if (!declinedCue.success) throw new Error(declinedCue.errors[0]?.reason);
+  const declinedCue: ReturnType<typeof take.time> = take.time({
+    of: "refuse",
+    event: "ready",
+  });
+  if (!declinedCue.success) assert.fail(JSON.stringify(declinedCue));
   const declined: number = declinedCue.value;
   TestValidator.predicate(
     "the handshake roles share their ready cue",
@@ -191,8 +202,12 @@ export function test_sdk_motion_compose(): void {
     wait?.id === "wait" &&
       Math.abs(wait.end - wait.entryTime - 0.5) < tolerance,
   );
-  const beatCue = take.time({ of: "score", event: "beat", index: 2 });
-  if (!beatCue.success) throw new Error(beatCue.errors[0]?.reason);
+  const beatCue: ReturnType<typeof take.time> = take.time({
+    of: "score",
+    event: "beat",
+    index: 2,
+  });
+  if (!beatCue.success) assert.fail(JSON.stringify(beatCue));
   const beat: number = beatCue.value;
   TestValidator.predicate(
     `b's synced stand starts on the third beat at ${beat} s: ${listen?.entryTime} s`,
