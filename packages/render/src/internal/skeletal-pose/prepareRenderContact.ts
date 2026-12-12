@@ -97,6 +97,10 @@ export function prepareRenderContact(
         slots.push([mesh.morphTargetInfluences, local, full]);
     }
     let previous: Int32Array = new Int32Array(0);
+    const normals: Float64Array | undefined =
+      source.skin?.strain !== undefined && source.normals !== null
+        ? new Float64Array(source.positions.length)
+        : undefined;
     const dirty: Set<THREE.BufferAttribute> = new Set();
     (meshes[0]! as IContactMesh)[CONTACT_BINDING] = instantiate;
 
@@ -119,6 +123,7 @@ export function prepareRenderContact(
           resolved,
           driven,
           pose.helpers,
+          normals,
         );
         if (previous.length !== 0 || vertices.length !== 0) {
           write(previous);
@@ -138,7 +143,7 @@ export function prepareRenderContact(
           const region: number = piece[at]!;
           const mesh: PosedSkinnedMesh = meshes[region]!;
           if (owned !== undefined && mesh.geometry === geometries[region]) {
-            mesh.geometry = createContactGeometry(mesh.geometry);
+            mesh.geometry = createContactGeometry(mesh.geometry, normals !== undefined);
             owned.push(mesh.geometry);
           }
           const position: THREE.BufferAttribute = mesh.geometry.getAttribute(
@@ -151,21 +156,33 @@ export function prepareRenderContact(
             source.positions[3 * v + 1]! + (delta?.[3 * i + 1] ?? 0),
             source.positions[3 * v + 2]! + (delta?.[3 * i + 2] ?? 0),
           );
-          dirty.add(position);
-          // Keep changes pending across poses when the piece has been culled.
-          const range:
-            | THREE.BufferAttribute["updateRanges"][number]
-            | undefined = position.updateRanges[0];
-          if (range === undefined) position.addUpdateRange(3 * local, 3);
-          else {
-            const end: number = Math.max(
-              range.start + range.count,
-              3 * local + 3,
-            );
-            range.start = Math.min(range.start, 3 * local);
-            range.count = end - range.start;
+          mark(position, local);
+          if (normals !== undefined) {
+            const normal: THREE.BufferAttribute = mesh.geometry.getAttribute(
+              "normal",
+            ) as THREE.BufferAttribute;
+            const values: ArrayLike<number> = delta === undefined ? source.normals! : normals;
+            normal.setXYZ(local, values[3 * v]!, values[3 * v + 1]!, values[3 * v + 2]!);
+            mark(normal, local);
           }
         }
+      }
+    }
+
+    function mark(attribute: THREE.BufferAttribute, local: number): void {
+      dirty.add(attribute);
+      // Keep changes pending across poses when the piece has been culled.
+      const range:
+        | THREE.BufferAttribute["updateRanges"][number]
+        | undefined = attribute.updateRanges[0];
+      if (range === undefined) attribute.addUpdateRange(3 * local, 3);
+      else {
+        const end: number = Math.max(
+          range.start + range.count,
+          3 * local + 3,
+        );
+        range.start = Math.min(range.start, 3 * local);
+        range.count = end - range.start;
       }
     }
   }

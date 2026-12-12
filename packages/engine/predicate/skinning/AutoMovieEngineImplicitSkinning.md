@@ -114,7 +114,7 @@ The Human instance uses the prepared default. Render can supply an instance’s 
 
 ## @evidence contracts/development/common.md#meaningful-documentation
 
-The reader consumes posed bones, optional driven weights in target order and optional helper poses. Its output uses the source mesh’s vertex numbers.
+The reader consumes posed bones, optional driven weights in target order and optional helper poses. Its output uses the source mesh’s vertex numbers. For a strain mesh with authored normals, Render supplies a source-sized buffer. Only triples at returned indices are valid. The engine accumulates oriented incident areas on the reconstructed surface, then undoes the shader’s direction transform and any driven normal deltas. Position-only readers skip this work.
 
 ## @evidence contracts/development/design.md#principled-representation
 

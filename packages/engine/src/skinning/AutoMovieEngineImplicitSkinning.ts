@@ -132,12 +132,18 @@ export namespace AutoMovieEngineImplicitSkinning {
     ): IProjectMeshContact;
   }
 
-  /** Reconstruct the driven skin and project contacts before expressions. */
+  /**
+   * Reconstruct the driven skin and project contacts before expressions.
+   * On a strain mesh with authored normals, pass a source-sized normal
+   * buffer to receive the corrected base direction at each moved vertex.
+   * Only those entries are valid, at three times the source vertex index.
+   */
   export interface IProjectMeshContact {
     (
       posed: readonly IAutoMovieResolvedBone[],
       driven?: readonly (number | undefined)[],
       helperPoses?: readonly IAutoMovieHelperPose[],
+      normals?: Float64Array,
     ): IDisplacement;
   }
 

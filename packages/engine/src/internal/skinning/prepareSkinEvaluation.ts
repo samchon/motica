@@ -33,6 +33,7 @@ export function prepareSkinEvaluation(
   matrices?: Float64Array,
   out?: Float64Array,
   morphWeights?: readonly (number | undefined)[],
+  rotations?: Float64Array,
 ) => void {
   const skin: IAutoMovieMeshSkin = mesh.skin!;
   const transforms: ReturnType<typeof prepareJointTransforms> =
@@ -81,6 +82,7 @@ export function prepareSkinEvaluation(
     matrices?: Float64Array,
     out?: Float64Array,
     morphWeights?: readonly (number | undefined)[],
+    rotations?: Float64Array,
   ): void {
     const positions: Float64Array | undefined = out === undefined
       ? undefined
@@ -90,6 +92,8 @@ export function prepareSkinEvaluation(
       const vertex: number = subset?.[at] ?? at;
       if (dual) blendDual(vertex, out !== undefined);
       else blendLinear(vertex, out !== undefined);
+      if (rotations !== undefined && 9 * at < rotations.length)
+        rotations.set(rotation, 9 * at);
       if (matrices !== undefined && 9 * at < matrices.length)
         for (let k: number = 0; k < 9; ++k)
           matrices[9 * at + k] = map[k]!;

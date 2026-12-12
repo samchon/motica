@@ -13,6 +13,7 @@ import type {
 import type { AutoMovieEngineImplicitSkinning } from "../../skinning/AutoMovieEngineImplicitSkinning";
 import { prepareSkinMeshInto } from "../skinning/prepareSkinMeshInto";
 import { prepareSkinEvaluation } from "../skinning/prepareSkinEvaluation";
+import type { IPreparedSkinStrain } from "../skinning/IPreparedSkinStrain";
 import { prepareSkinStrain } from "../skinning/prepareSkinStrain";
 import type { IImplicitProjector } from "./IImplicitProjector";
 import type { IPreparedImplicitContact } from "./IPreparedImplicitContact";
@@ -87,8 +88,8 @@ export function prepareMeshContact(
       | undefined = jointAxes,
   ): AutoMovieEngineImplicitSkinning.IProjectMeshContact {
     const projector: IImplicitProjector | undefined = prepared?.instantiate();
-    const reconstruct: ReturnType<NonNullable<typeof strain>> | undefined =
-      strain?.();
+    const reconstruct: ReturnType<IPreparedSkinStrain["instantiate"]> | undefined =
+      strain?.instantiate();
     const place: ReturnType<typeof prepareSkinEvaluation> =
       prepareSkinEvaluation(mesh, rest, helpers, axes);
     const skins: (ReturnType<typeof prepareSkinMeshInto> | null)[] = pieces.map(
@@ -108,14 +109,17 @@ export function prepareMeshContact(
     let matrices: Float64Array = new Float64Array(0);
     let derivatives: Float64Array | undefined;
     let slots: Int32Array | undefined;
+    let rotationBuffer: Float64Array | undefined;
     return (
       posed: readonly IAutoMovieResolvedBone[],
       driven?: readonly (number | undefined)[],
       helperPoses?: readonly IAutoMovieHelperPose[],
+      normals?: Float64Array,
     ): AutoMovieEngineImplicitSkinning.IDisplacement => {
       const touching: boolean = projector?.place(posed) ?? false;
       const regions: number = touching ? projector!.needed.length : 0;
       let evaluate: ReturnType<typeof place> | undefined;
+      let rotations: Float64Array | undefined;
       if (reconstruct !== undefined) {
         evaluate = place(posed, helperPoses);
         reconstruct(
@@ -135,7 +139,9 @@ export function prepareMeshContact(
               selected = union.subarray(0, count);
             }
             local.fill(0);
-            evaluate!(selected, out, local, driven);
+            if (normals && mesh.skin!.method === "dual-quaternion" && helpers?.length)
+              rotations = rotationBuffer ??= new Float64Array(out.length);
+            evaluate!(selected, out, local, driven, rotations);
             positions.set(local);
             derivatives = out;
             slots = offsets;
@@ -199,13 +205,39 @@ export function prepareMeshContact(
           matrices = new Float64Array(9 * missing.length);
         if (missing.length) (evaluate ?? place(posed, helperPoses))(missing, matrices);
         const displacements: Float64Array = new Float64Array(shifts.length);
-        let next: number = 0;
-        for (let at: number = 0; at < vertices.length; ++at) {
-          const slot: number = slots?.[vertices[at]!] ?? -1;
-          if (slot === -1)
-            solve(matrices, 9 * next++, shifts, 3 * at, displacements);
-          else solve(derivatives!, slot, shifts, 3 * at, displacements);
+        const output: Float64Array | undefined =
+          strain === undefined || mesh.normals === null ? undefined : normals;
+        if (output) strain!.accumulateNormals(positions, output);
+        // Source indices increase. Read the canonical normal of every
+        // attribute copy before overwriting its first occurrence.
+        let next: number = missing.length;
+        for (let at: number = vertices.length - 1; at >= 0; --at) {
+          const v: number = vertices[at]!;
+          const slot: number = slots?.[v] ?? -1;
+          const source: number = output ? strain!.vertex[v]! : v;
+          solve(
+            slot === -1 ? matrices : derivatives!,
+            slot === -1 ? 9 * --next : slot,
+            shifts,
+            3 * at,
+            displacements,
+            v,
+            source,
+            output,
+            rotations,
+            rotations === undefined ? -1 : slots![source]!,
+          );
         }
+        if (output && driven)
+          mesh.targets?.forEach((target: IAutoMovieMeshMorphTarget, i: number): void => {
+            const gain: number = driven[i] ?? 0;
+            if (!gain || target.normals === null) return;
+            for (let k: number = 0; k < target.normals.length; k += 3) {
+              const p: number = 3 * (target.indices?.[k / 3] ?? k / 3);
+              for (let d: number = 0; d < 3; ++d)
+                output[p + d] = output[p + d]! - gain * target.normals[k + d]!;
+            }
+          });
         return { regions, vertices, positions: displacements, shifts };
       }
     };
@@ -281,6 +313,11 @@ export function prepareMeshContact(
     b: Float64Array,
     at: number,
     out: Float64Array,
+    vertex: number,
+    source: number,
+    normals: Float64Array | undefined,
+    rotations: Float64Array | undefined,
+    slot: number,
   ): void {
     const a00: number = m[base]!;
     const a01: number = m[base + 1]!;
@@ -300,14 +337,43 @@ export function prepareMeshContact(
     const x: number = b[at]!;
     const y: number = b[at + 1]!;
     const z: number = b[at + 2]!;
-    out[at] =
-      (c00 * x + (a02 * a21 - a01 * a22) * y + (a01 * a12 - a02 * a11) * z) /
-      determinant;
-    out[at + 1] =
-      (c01 * x + (a00 * a22 - a02 * a20) * y + (a02 * a10 - a00 * a12) * z) /
-      determinant;
-    out[at + 2] =
-      (c02 * x + (a01 * a20 - a00 * a21) * y + (a00 * a11 - a01 * a10) * z) /
-      determinant;
+    const c10: number = a02 * a21 - a01 * a22;
+    const c11: number = a00 * a22 - a02 * a20;
+    const c12: number = a01 * a20 - a00 * a21;
+    const c20: number = a01 * a12 - a02 * a11;
+    const c21: number = a02 * a10 - a00 * a12;
+    const c22: number = a00 * a11 - a01 * a10;
+    out[at] = (c00 * x + c10 * y + c20 * z) / determinant;
+    out[at + 1] = (c01 * x + c11 * y + c21 * z) / determinant;
+    out[at + 2] = (c02 * x + c12 * y + c22 * z) / determinant;
+    if (!normals) return;
+    const i: number = 3 * source;
+    const j: number = 3 * vertex;
+    const nx: number = normals[i]!;
+    const ny: number = normals[i + 1]!;
+    const nz: number = normals[i + 2]!;
+    if (!nx && !ny && !nz) {
+      for (let d: number = 0; d < 3; ++d)
+        normals[j + d] = mesh.normals![j + d]!;
+      return;
+    }
+    // Undo the direction transform used by the shader. Linear skinning
+    // uses the blended matrix. Dual quaternions use only its rotation.
+    let u: number;
+    let v: number;
+    let w: number;
+    if (rotations && slot !== -1) {
+      u = rotations[slot]! * nx + rotations[slot + 3]! * ny + rotations[slot + 6]! * nz;
+      v = rotations[slot + 1]! * nx + rotations[slot + 4]! * ny + rotations[slot + 7]! * nz;
+      w = rotations[slot + 2]! * nx + rotations[slot + 5]! * ny + rotations[slot + 8]! * nz;
+    } else {
+      u = (c00 * nx + c10 * ny + c20 * nz) / determinant;
+      v = (c01 * nx + c11 * ny + c21 * nz) / determinant;
+      w = (c02 * nx + c12 * ny + c22 * nz) / determinant;
+    }
+    const unit: number = 1 / Math.hypot(u, v, w);
+    normals[j] = unit * u;
+    normals[j + 1] = unit * v;
+    normals[j + 2] = unit * w;
   }
 }
