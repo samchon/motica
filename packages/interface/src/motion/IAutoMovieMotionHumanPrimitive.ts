@@ -129,12 +129,13 @@ export interface IAutoMovieMotionHumanPrimitive {
    * @param before The posture so far at any second of the action, as `write` is
    *   given it.
    * @param base The placed base, including any prepared source goals it exposes.
-   * @returns The primitive prepared on the placed prefix.
+   * @returns The primitive prepared on the placed prefix, or `null` with the
+   *   trajectory findings when no writer can be placed.
    */
   ready?(
     before: IAutoMovieMotionHumanPrimitive.Reader,
     base: IAutoMovieMotionHumanActionPlan,
-  ): IAutoMovieMotionHumanPrimitive;
+  ): IAutoMovieResult<IAutoMovieMotionHumanPrimitive, IAutoMovieMotionError, null>;
 }
 
 /**
