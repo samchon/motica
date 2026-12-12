@@ -115,6 +115,261 @@ const posed: IAutoMovieResolvedBone[] = [
 ];
 
 describe("prepareMeshContact", () => {
+  for (const method of ["linear", "dual-quaternion"] as const)
+    /**
+     * @evidence contracts/development/common.md#meaningful-documentation A separately weighted expression can open a gap between carriers that remain pressed.
+     * @evidence contracts/development/testing.md#behavioral-verification Move a complete tube by sparse and dense targets without joint drivers. Alternate pressed and separated inputs through the same projector with each blend.
+     * @evidence contracts/development/testing.md#independent-expectations Two 30 mm radii overlap by 8 mm at 52 mm centre spacing. Moving the lower tube down 18 mm restores the original 10 mm gap, so no contact shift is needed.
+     */
+    test(`uses resolved morph weights for ${method} contact`, (): void => {
+      const source: IAutoMovieMesh = mesh(method);
+      const spacing: number = 2 * TEST_CAPSULE_RADIUS - 0.008;
+      const press: IAutoMovieResolvedBone[] = [
+        rest[0]!,
+        bone("spine", [0, 0, spacing], rest[1]!.worldRotation),
+        bone("chest", [0.05, 0, spacing], rest[2]!.worldRotation),
+      ];
+      const offsets: number[] = Array.from(
+        { length: 3 * count },
+        (_: unknown, i: number): number => i % 3 === 2 ? spacing - LIFT : 0,
+      );
+      source.targets = [
+        {
+          name: "sparse",
+          indices: Array.from({ length: count }, (_: unknown, i: number): number => i),
+          positions: offsets,
+          normals: null,
+        },
+        {
+          name: "dense",
+          indices: null,
+          positions: offsets.concat(new Array<number>(offsets.length).fill(0)),
+          normals: null,
+        },
+      ];
+      const project: AutoMovieEngineImplicitSkinning.IProjectMeshContact =
+        prepareMeshContact(source, rest).instantiate();
+      const pressed: number = project(press).vertices.length;
+      assert.ok(pressed > 0);
+      assert.deepEqual(
+        [[1, 0], [0, 0], [0, 1], [0.5, 0.5]].map(
+          (weights: number[]): number =>
+            project(press, undefined, undefined, undefined, (): number[] => weights)
+              .vertices.length,
+        ),
+        [0, pressed, 0, 0],
+      );
+    });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A post-strain expression must affect the normals on the corrected faces without entering the strain energy.
+   * @evidence contracts/development/testing.md#behavioral-verification Leave one right triangle's base fixed. Lift the mixed apex through a driven target and give it an independent depth delta. Read the sparse strain displacement and all three base normals.
+   * @evidence contracts/development/testing.md#independent-expectations On a 100 mm right triangle, stiffness 1/2 and screen 1/6 reduce the driven 10 mm height change to 2.5 mm. The entire 20 mm expression remains in depth. The normal is parallel to (0, −20, 102.5) in millimetres. A tolerance of 1e−12 covers roundoff in the one-row solve.
+   */
+  test("reconstructs driven positions before expression normals", (): void => {
+    const source: IAutoMovieMesh = {
+      positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0],
+      indices: null,
+      normals: [0, 0, 1, 0, 0, 1, 0, 0, 1],
+      uvs: null,
+      skin: {
+        joints: ["hips", "spine"],
+        boneIndices: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+        weights: [1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0],
+        strain: { maximum: 2, radii: [0.1, 0.1] },
+      },
+      targets: [
+        {
+          name: "rise",
+          indices: [2],
+          positions: [0, 0.01, 0],
+          normals: null,
+          driver: {
+            bone: "spine",
+            axis: "flexion",
+            curve: { points: [{ source: 0, output: 1 }, { source: 10, output: 0 }] },
+          },
+        },
+        {
+          name: "expression",
+          indices: [2],
+          positions: [0, 0, 0.02],
+          normals: [0, -0.1, 0],
+        },
+      ],
+    };
+    const project: AutoMovieEngineImplicitSkinning.IProjectMeshContact =
+      prepareMeshContact(source, rest).instantiate();
+    const normals: Float64Array = new Float64Array(9);
+    let reads: number = 0;
+    function resolved(): number[] {
+      ++reads;
+      return [1, 1];
+    };
+    const plain: AutoMovieEngineImplicitSkinning.IDisplacement =
+      project(rest, [1], undefined, undefined, resolved);
+    assert.equal(reads, 0);
+    const result: AutoMovieEngineImplicitSkinning.IDisplacement =
+      project(rest, [1], undefined, normals, resolved);
+    assert.equal(reads, 1);
+    assert.deepEqual(result.vertices, Int32Array.of(2));
+    assert.deepEqual(result.normalVertices, Int32Array.of(0, 1, 2));
+    assert.deepEqual(result.shifts, plain.shifts);
+    assert.ok(Math.abs(result.shifts[1]! + 0.0075) < 1e-12);
+    assert.equal(result.shifts[2], 0);
+    const length: number = Math.hypot(20, 102.5);
+    for (let i: number = 0; i < 9; i += 3) {
+      const y: number = normals[i + 1]! - (i === 6 ? 0.1 : 0);
+      assert.ok(Math.abs(y + 20 / length) < 1e-12);
+      assert.ok(Math.abs(normals[i + 2]! - 102.5 / length) < 1e-12);
+    }
+  });
+
+  for (const side of [1, -1])
+    /**
+     * @evidence contracts/development/common.md#meaningful-documentation A translation of one carrier can turn a triangle over without making either principal stretch large.
+     * @evidence contracts/development/testing.md#behavioral-verification Project a reflected mixed patch whose two joints have equal rotations. The front must stay on the original side even when the unsigned length test passes.
+     * @evidence contracts/development/testing.md#independent-expectations The two rigid translations differ by 250 mm, and the weight difference is 0.8. This takes a 100 mm edge to minus 100 mm. The signed area must return to positive in the common frame, also after a half turn around Y.
+     */
+    test(`repairs unit-stretch reflection with the front facing ${side} Z`, (): void => {
+      const source: IAutoMovieMesh = {
+        positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0],
+        indices: null,
+        normals: null,
+        uvs: null,
+        skin: {
+          joints: ["hips", "spine"],
+          boneIndices: [0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0],
+          weights: [0.9, 0.1, 0, 0, 0.1, 0.9, 0, 0, 0.9, 0.1, 0, 0],
+          strain: { maximum: 2, radii: [0.001, 0.001] },
+        },
+      };
+      const rotation: IAutoMovieQuaternion = turn(
+        [0, 1, 0],
+        side > 0 ? 0 : Math.PI,
+      );
+      const reflected: IAutoMovieResolvedBone[] = [
+        bone("hips", [0, 0, 0], rotation),
+        bone("spine", [-0.25 * side, 0, LIFT * side], rotation),
+        rest[2]!,
+      ];
+      const p: Float64Array = prepareSkinMeshInto(source, rest)(
+        reflected,
+        new Float64Array(9),
+      );
+      const result: AutoMovieEngineImplicitSkinning.IDisplacement =
+        prepareMeshContact(source, rest).instantiate()(reflected);
+      assert.ok(area() < 0);
+      result.vertices.forEach((v: number, i: number): void => {
+        for (let d: number = 0; d < 3; ++d)
+          p[3 * v + d] = p[3 * v + d]! + result.shifts[3 * i + d]!;
+      });
+      const projected: number = area();
+      assert.ok(projected > 0, `oriented double area ${projected} m²`);
+
+      function area(): number {
+        const x: number = p[3]! - p[0]!;
+        const y: number = p[4]! - p[1]!;
+        return side * (x * (p[7]! - p[1]!) - y * (p[6]! - p[0]!));
+      }
+    });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Two triangles can face away from each other while retaining their winding and a stretch below two in every direction.
+   * @evidence contracts/development/testing.md#behavioral-verification Lift both edges of a flat strip with a shared translating carrier. Test the angle between the adjacent normals after projection.
+   * @evidence contracts/development/testing.md#independent-expectations The free points rise by half of 260 mm at a distance of 100 mm from the crease. Before projection the two unit normals have dot product (1 − 1.3²) / (1 + 1.3²). The interval from 1/2 to 2 has center 1.25 and radius 0.75. A ball of that radius centered 1.25 from the origin subtends a half-angle arcsin(0.75 / 1.25). Twice this angle bounds the angle between normals, hence their dot product is at least 1 − 2 × 0.6².
+   */
+  test("bounds the bend across two positively oriented triangles", (): void => {
+    const source: IAutoMovieMesh = {
+      positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0, 0, -0.1, 0],
+      indices: [0, 1, 2, 1, 0, 3],
+      normals: null,
+      uvs: null,
+      skin: {
+        joints: ["hips", "spine"],
+        boneIndices: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0],
+        weights: [1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0, 0.5, 0.5, 0, 0],
+        strain: { maximum: 2, radii: [0.001, 0.001] },
+      },
+    };
+    const result: AutoMovieEngineImplicitSkinning.IDisplacement =
+      prepareMeshContact(source, rest).instantiate()([
+        rest[0]!,
+        bone("spine", [0, 0, LIFT + 0.26], turn([1, 0, 0], 0)),
+        rest[2]!,
+      ]);
+    const points: Float64Array = Float64Array.from(source.positions);
+    points[8] = 0.13;
+    points[11] = 0.13;
+    assert.ok(dot() < 0);
+    result.vertices.forEach((v: number, i: number): void => {
+      for (let d: number = 0; d < 3; ++d)
+        points[3 * v + d] = points[3 * v + d]! + result.shifts[3 * i + d]!;
+    });
+    const cosine: number = dot();
+    assert.ok(cosine >= 0.28 - 1e-10, `normal dot product ${cosine}`);
+
+    function dot(): number {
+      const y: number = points[7]!;
+      const z: number = points[8]!;
+      const v: number = points[10]!;
+      const w: number = points[11]!;
+      return -(y * v + z * w) / (Math.hypot(y, z) * Math.hypot(v, w));
+    }
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A pair of fixed edges can require incompatible tangent directions even when every principal stretch can stay at or below the limit.
+   * @evidence contracts/development/testing.md#behavioral-verification Stretch the bottom edge of a 100 mm square to 200 mm and shorten its top edge to 70 mm. The shared free point must resolve the stretch conflict.
+   * @evidence contracts/development/testing.md#independent-expectations The fixed bottom edge already attains the limit. Any horizontal shear makes its triangle exceed two, so the free point must end at x = 100 mm. With y = 50 mm this gives the other triangle a gradient with columns (0.7, 0) and (−1.3, 1). Its squared Frobenius norm is 3.18, strictly below four. Its shear alone exceeds the tangent ball's 0.75 radius.
+   */
+  test("keeps the length bound when an anchor prevents the preferred bend", (): void => {
+    const source: IAutoMovieMesh = {
+      positions: [
+        0, 0, 0, 0.1, 0, 0, 0.1, 0.1, 0, 0, 0.1, 0, 0.05, 0.05, 0,
+      ],
+      // Cyclically permute the two faces. The free corner occupies
+      // a different slot in each input triangle.
+      indices: [1, 4, 0, 4, 2, 3],
+      normals: null,
+      uvs: null,
+      skin: {
+        joints: ["hips", "spine", "chest"],
+        boneIndices: [
+          0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+        ],
+        weights: [
+          1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0,
+        ],
+        strain: { maximum: 2, radii: [0.05, 0.05, 0.05] },
+      },
+    };
+    const result: AutoMovieEngineImplicitSkinning.IDisplacement =
+      prepareMeshContact(source, rest).instantiate()([
+        rest[0]!,
+        bone("spine", [0.1, 0, LIFT], turn([1, 0, 0], 0)),
+        bone("chest", [0.02, 0, LIFT], turn([1, 0, 0], 0)),
+      ]);
+    assert.ok(result.vertices.every((i: number): boolean => i === 4));
+    const x: number = 0.1 + (result.shifts[0] ?? 0);
+    assert.ok(Math.abs(x - 0.1) < 1e-6, `shared point x = ${x} m`);
+    const y: number = 0.05 + (result.shifts[1] ?? 0);
+    const z: number = result.shifts[2] ?? 0;
+    // The unit horizontal tangent maps along X. The vertical tangent
+    // maps from the midpoint of the fixed edge to the recovered apex.
+    // The two principal minors and determinant of 4I − FᵀF must be nonnegative.
+    for (const [width, base] of [[0.2, 0], [0.07, 0.1]] as const) {
+      const horizontal: number = width / 0.1;
+      const shear: number = (x - width / 2) / 0.05;
+      const height: number = (y - base) / 0.05;
+      const depth: number = z / 0.05;
+      const first: number = 4 - horizontal * horizontal;
+      const second: number = 4 - shear * shear - height * height - depth * depth;
+      assert.ok(first >= 0 && second >= -1e-10);
+      assert.ok(first * second - (horizontal * shear) ** 2 >= -1e-10);
+    }
+  });
+
   for (const [height, share] of [[0.01, 0.49], [0.1, 0.500001]] as const)
     /**
      * @evidence contracts/development/common.md#meaningful-documentation Two rigid endpoints move 500 mm apart on a 100 mm base. This makes the requested stretch of two infeasible.

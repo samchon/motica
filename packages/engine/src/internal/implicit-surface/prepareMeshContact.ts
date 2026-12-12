@@ -11,9 +11,10 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieEngineImplicitSkinning } from "../../skinning/AutoMovieEngineImplicitSkinning";
-import { prepareSkinMeshInto } from "../skinning/prepareSkinMeshInto";
-import { prepareSkinEvaluation } from "../skinning/prepareSkinEvaluation";
+import type { IPostStrainMorph } from "../skinning/IPostStrainMorph";
 import type { IPreparedSkinStrain } from "../skinning/IPreparedSkinStrain";
+import { prepareSkinEvaluation } from "../skinning/prepareSkinEvaluation";
+import { prepareSkinMeshInto } from "../skinning/prepareSkinMeshInto";
 import { prepareSkinNormalSupport } from "../skinning/prepareSkinNormalSupport";
 import { prepareSkinStrain } from "../skinning/prepareSkinStrain";
 import type { IImplicitProjector } from "./IImplicitProjector";
@@ -31,7 +32,8 @@ import { prepareImplicitRegions } from "./prepareImplicitRegions";
  * projection.
  *
  * @returns Shared model data. Contact alone skins overlapping regions.
- *   Strain correction uses the driven surface before contact.
+ *   Strain uses driven targets. Contact and normals use the resulting
+ *   surface plus the remaining expression displacement.
  */
 export function prepareMeshContact(
   mesh: IAutoMovieMesh,
@@ -113,11 +115,13 @@ export function prepareMeshContact(
     let rotationBuffer: Float64Array | undefined;
     let extraRotations: Float64Array | undefined;
     let support: ReturnType<typeof prepareSkinNormalSupport> | undefined;
+    let vectors: Float64Array | undefined;
     return (
       posed: readonly IAutoMovieResolvedBone[],
       driven?: readonly (number | undefined)[],
       helperPoses?: readonly IAutoMovieHelperPose[],
       normals?: Float64Array,
+      readResolved?: () => readonly (number | undefined)[],
     ): AutoMovieEngineImplicitSkinning.IDisplacement => {
       const touching: boolean = projector?.place(posed) ?? false;
       const regions: number = touching ? projector!.needed.length : 0;
@@ -127,8 +131,25 @@ export function prepareMeshContact(
       let extraCount: number = 0;
       const output: Float64Array | undefined =
         strain === undefined || mesh.normals === null ? undefined : normals;
+      const resolved: readonly (number | undefined)[] | undefined =
+        (touching || output) && readResolved ? readResolved() : driven;
+      let residual: IPostStrainMorph | undefined;
       if (reconstruct !== undefined) {
-        evaluate = place(posed, helperPoses);
+        if (resolved && resolved !== driven) {
+          const weights: number[] = [];
+          let active: boolean = false;
+          for (let i: number = 0; i < (mesh.targets?.length ?? 0); ++i) {
+            const delta: number = (resolved[i] ?? 0) - (driven?.[i] ?? 0);
+            weights.push(delta);
+            if (delta !== 0) active = true;
+          }
+          if (active)
+            residual = {
+              weights,
+              vectors: vectors ??= new Float64Array(positions.length),
+            };
+        }
+        evaluate = place(posed, helperPoses, residual);
         reconstruct(
           positions,
           (
@@ -154,6 +175,16 @@ export function prepareMeshContact(
             slots = offsets;
           },
         );
+        // Add the same posed expression to both surfaces. Only the strain
+        // and contact correction belongs in the returned sparse target.
+        if (residual)
+          for (const v of selected!)
+            for (let d: number = 0; d < 3; ++d) {
+              const k: number = 3 * v + d;
+              const delta: number = residual.vectors[k]!;
+              positions[k] = positions[k]! + delta;
+              local[k] = local[k]! + delta;
+            }
         if (touching) {
           const contactShift: AutoMovieEngineImplicitSkinning.IProjection =
             projector!.project(positions);
@@ -196,7 +227,7 @@ export function prepareMeshContact(
         const skin: ReturnType<typeof prepareSkinMeshInto> | null =
           skins[r] ?? null;
         if (skin === null) continue;
-        skin(posed, local, driven, helperPoses);
+        skin(posed, local, resolved, helperPoses);
         const members: Int32Array = membersByRegion[r]!;
         for (let i: number = 0; i < members.length; ++i) {
           const at: number = 3 * members[i]!;
@@ -227,6 +258,14 @@ export function prepareMeshContact(
           rotations ? extraRotations!.subarray(0, 9 * count) : undefined,
           needed,
         );
+        if (residual)
+          for (const vertex of vertices) {
+            if (!needed[vertex]) continue;
+            for (let d: number = 0; d < 3; ++d) {
+              const index: number = 3 * vertex + d;
+              positions[index] = positions[index]! + residual.vectors[index]!;
+            }
+          }
       }
 
       function invert(
@@ -267,9 +306,9 @@ export function prepareMeshContact(
             slot === -1 && rotations ? extraRotations : rotations,
           );
         }
-        if (output && driven)
+        if (output && resolved)
           mesh.targets?.forEach((target: IAutoMovieMeshMorphTarget, i: number): void => {
-            const gain: number = driven[i] ?? 0;
+            const gain: number = resolved[i] ?? 0;
             if (!gain || target.normals === null) return;
             for (let k: number = 0; k < target.normals.length; k += 3) {
               const p: number = 3 * (target.indices?.[k / 3] ?? k / 3);
@@ -282,7 +321,7 @@ export function prepareMeshContact(
     };
   }
 
-  /** Scatter each driven delta once, preserving the original weight indices. */
+  /** Scatter every target once, preserving its resolved weight index. */
   function restrictRegions(
     mesh: IAutoMovieMesh,
     contact: IAutoMovieMeshContact,
@@ -327,7 +366,6 @@ export function prepareMeshContact(
             positions: [],
             normals: null,
           });
-      if (target.driver === null || target.driver === undefined) continue;
       for (let k: number = 0; k < target.positions.length; k += 3) {
         const v: number = target.indices?.[k / 3] ?? k / 3;
         if (local[v] === -1) continue;

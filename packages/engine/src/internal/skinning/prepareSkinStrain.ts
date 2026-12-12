@@ -4,6 +4,7 @@ import type { IPreparedSkinStrain } from "./IPreparedSkinStrain";
 import { prepareSkinPoisson } from "./prepareSkinPoisson";
 import { prepareStretchLimit } from "./prepareStretchLimit";
 import { resolveSkinRepresentatives } from "./resolveSkinRepresentatives";
+import { transportSkinFrame } from "./transportSkinFrame";
 
 /**
  * Fit the posed surface to the local skin derivatives, then limit principal
@@ -50,6 +51,8 @@ export function prepareSkinStrain(
   const degree: Int32Array = new Int32Array(count);
   const diagonal: Float64Array = new Float64Array(count);
   const inverse: Float64Array = new Float64Array(faces.length);
+  const tangent: Float64Array | undefined =
+    1 / strain.maximum > 0 ? new Float64Array(2 * faces.length) : undefined;
   const areas: Float64Array = new Float64Array(faces.length / 3);
   for (let t: number = 0; t < faces.length; t += 3) {
     const a: number = faces[t]!;
@@ -80,6 +83,17 @@ export function prepareSkinStrain(
     inverse[t] = 1 / length;
     inverse[t + 1] = -dot * inverse[t]! * inverseArea;
     inverse[t + 2] = length * inverseArea;
+    if (tangent) {
+      const h: number = inverse[t]!;
+      const q: number = inverse[t + 1]!;
+      const r: number = inverse[t + 2]!;
+      tangent[2 * t] = h * x;
+      tangent[2 * t + 1] = h * y;
+      tangent[2 * t + 2] = h * z;
+      tangent[2 * t + 3] = q * x + r * u;
+      tangent[2 * t + 4] = q * y + r * v;
+      tangent[2 * t + 5] = q * z + r * w;
+    }
     corner(a, b, c, dot);
     corner(b, c, a, ab - dot);
     corner(c, a, b, ac - dot);
@@ -130,16 +144,18 @@ export function prepareSkinStrain(
       mate[j] = i;
     },
   );
-  const prepareLimit: ReturnType<typeof prepareStretchLimit> = prepareStretchLimit(
-    faces,
-    inverse,
-    areas,
-    active,
-    step,
-    mate,
-    cross,
-    strain.maximum,
-  );
+  const prepareLimit: ReturnType<typeof prepareStretchLimit> | undefined =
+    tangent && prepareStretchLimit(
+      faces,
+      inverse,
+      areas,
+      active,
+      step,
+      mate,
+      cross,
+      strain.maximum,
+    );
+  type Limit = ReturnType<ReturnType<typeof prepareStretchLimit>>;
   const pairs: Int32Array = new Int32Array(2 * edges);
   const geometry: Float64Array = new Float64Array(4 * edges);
   let at: number = 0;
@@ -183,7 +199,9 @@ export function prepareSkinStrain(
     const rhs: Float64Array = new Float64Array(rest.length);
     const shift: Float64Array = new Float64Array(rest.length);
     const solve: ReturnType<typeof prepare> = prepare();
-    const limit: ReturnType<typeof prepareLimit> = prepareLimit();
+    const limit: Limit | undefined = prepareLimit?.();
+    const frames: Float64Array | undefined =
+      tangent && new Float64Array(3 * faces.length);
     return (
       positions: Float64Array,
       read: (
@@ -230,7 +248,23 @@ export function prepareSkinStrain(
         }
       }
       solve(rhs, shift);
-      limit(positions, shift, rhs);
+      if (limit && frames && tangent) {
+        for (let f: number = 0; f < areas.length; ++f) {
+          if (!areas[f]) continue;
+          const t: number = 3 * f;
+          transportSkinFrame(
+            frames,
+            f,
+            tangent,
+            jacobian,
+            slots[faces[t]!]!,
+            slots[faces[t + 1]!]!,
+            slots[faces[t + 2]!]!,
+          );
+        }
+        limit(positions, shift, rhs, frames);
+        limit(positions, shift, rhs);
+      }
       for (let i: number = 0; i < count; ++i)
         for (let d: number = 0; d < 3; ++d)
           positions[3 * i + d] =

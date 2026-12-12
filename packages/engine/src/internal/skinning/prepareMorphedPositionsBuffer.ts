@@ -12,11 +12,15 @@ import type {
  * triple each) lists its components directly. Compact corrective targets move
  * only a small joint neighbourhood, so neither form scans millions of zero
  * entries per evaluation.
+ *
+ * With a displacement buffer, accumulate from zero instead of the rest
+ * point. The same sparse tables serve the driven mesh and its residual.
  */
 export function prepareMorphedPositionsBuffer(
   mesh: IAutoMovieMesh,
 ): (
   morphWeights: readonly (number | undefined)[] | undefined,
+  displacement?: Float64Array,
 ) => Float64Array {
   const rest: Float64Array = Float64Array.from(mesh.positions);
   const targets: readonly ISparseMorphTarget[] = (mesh.targets ?? []).map(
@@ -44,27 +48,25 @@ export function prepareMorphedPositionsBuffer(
   const scratch: Float64Array = new Float64Array(rest.length);
   return (
     morphWeights: readonly (number | undefined)[] | undefined,
+    displacement?: Float64Array,
   ): Float64Array => {
-    if (morphWeights === undefined || targets.length === 0) return rest;
-    let active: boolean = false;
-    for (let t: number = 0; t < targets.length; ++t) {
-      if ((morphWeights[t] ?? 0) !== 0 && targets[t]!.indices.length > 0) {
-        active = true;
-        break;
-      }
-    }
-    if (!active) return rest;
-    scratch.set(rest);
+    let result: Float64Array = displacement?.fill(0) ?? rest;
+    if (morphWeights === undefined) return result;
     for (let t: number = 0; t < targets.length; ++t) {
       const weight: number = morphWeights[t] ?? 0;
       if (weight === 0) continue;
-      const { indices, deltas } = targets[t]!;
+      const { indices, deltas }: ISparseMorphTarget = targets[t]!;
+      if (!indices.length) continue;
+      if (result === rest) {
+        scratch.set(rest);
+        result = scratch;
+      }
       for (let k: number = 0; k < indices.length; ++k) {
         const idx: number = indices[k]!;
-        scratch[idx] = scratch[idx]! + weight * deltas[k]!;
+        result[idx] = result[idx]! + weight * deltas[k]!;
       }
     }
-    return scratch;
+    return result;
   };
 }
 

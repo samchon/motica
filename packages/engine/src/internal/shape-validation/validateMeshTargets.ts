@@ -18,9 +18,9 @@ import { validateTupleBuffer } from "./validateTupleBuffer";
  * accessor), and, when driven, a skeleton bone, a nonempty strictly increasing
  * curve and a name no expression writes.
  *
- * Expressions write preset and ARKit names after the pose, matching ignoring
- * case, so a driven target under such a name would lose its weight every
- * frame.
+ * Expressions write preset and ARKit names without regard to case. A
+ * collision would replace a driven weight. The strain solve needs that
+ * weight alone before contact uses the fully expressed surface.
  *
  * T targets over V vertices cost O(T V) with one name set and one folded
  * expression-name set per call.

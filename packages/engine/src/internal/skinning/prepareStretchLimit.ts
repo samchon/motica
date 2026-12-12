@@ -1,6 +1,11 @@
+import type { ISkinFreeCorner } from "./ISkinFreeCorner";
+import { prepareSkinFixedEdge } from "./prepareSkinFixedEdge";
+import { projectSkinInclination } from "./projectSkinInclination";
+
 /**
  * Minimize the area-weighted squared distance of every triangle's
- * differential to the spectral norm ball. A vertex can affect only its
+ * differential to the orientation cone or the spectral norm ball.
+ * A vertex can affect only its
  * incident triangles. Keep that support through extrapolation within the
  * pose. See Human's docs/sources/posed-surface-strain.md.
  */
@@ -13,19 +18,46 @@ export function prepareStretchLimit(
   mate: Int32Array,
   coupling: Float64Array,
   maximum: number,
-): () => (positions: Float64Array, shift: Float64Array, rhs: Float64Array) => void {
+): () => (
+  positions: Float64Array,
+  shift: Float64Array,
+  rhs: Float64Array,
+  frames?: Float64Array,
+) => void {
+  const anchors: Map<number, ISkinFreeCorner> = new Map();
   const first: Int32Array = new Int32Array(step.length).fill(-1);
   const next: Int32Array = new Int32Array(faces.length);
   for (let t: number = 0; t < faces.length; t += 3) {
     if (!area[t / 3]) continue;
+    let free: number = -1;
     for (let k: number = t; k < t + 3; ++k) {
       const i: number = faces[k]!;
       if (!step[i]) continue;
+      free = free === -1 ? k : -2;
       next[k] = first[i]!;
       first[i] = k;
     }
+    if (free >= 0) {
+      // In material coordinates the barycentric gradient is normal to
+      // the opposite edge. Rotating the columns leaves their norm intact.
+      const h: number = inverse[t]!;
+      const q: number = inverse[t + 1]!;
+      const r: number = inverse[t + 2]!;
+      const x: number = free === t ? -h : free === t + 1 ? h : 0;
+      const y: number = free === t ? -q - r : free === t + 1 ? q : r;
+      const length: number = Math.hypot(x, y);
+      anchors.set(t / 3, {
+        vertex: faces[free]!,
+        x: x / length,
+        y: y / length,
+        length,
+      });
+    }
   }
   const threshold: number = maximum * maximum * (1 + 64 * Number.EPSILON);
+  const minimum: number = 1 / maximum;
+  const slope: number = (maximum - minimum) / 2;
+  const roundoff: number = 64 * Number.EPSILON * maximum;
   // Nesterov's objective bound falls as 4/(k+1)^2. Bound the work on
   // inconsistent anchors at the squared relative tolerance of the fit.
   const budget: number = Math.ceil(2 / Math.sqrt(1e-6));
@@ -37,11 +69,15 @@ export function prepareStretchLimit(
     const vertices: Int32Array = new Int32Array(active.length);
     const queued: Uint8Array = new Uint8Array(area.length);
     const triangles: Int32Array = new Int32Array(area.length);
+    const residual: Float64Array = new Float64Array(6);
+    const fixed: Map<number, ReturnType<typeof prepareSkinFixedEdge>> = new Map();
     return (
       positions: Float64Array,
       shift: Float64Array,
       rhs: Float64Array,
+      frames?: Float64Array,
     ): void => {
+      if (!frames) fixed.clear();
       let rows: number = 0;
       let count: number = 0;
       let violated: boolean = false;
@@ -193,6 +229,26 @@ export function prepareStretchLimit(
         const hx: number = h * x;
         const hy: number = h * y;
         const hz: number = h * z;
+        if (frames) {
+          const distance: number = projectSkinInclination(
+            residual,
+            frames,
+            9 * f,
+            minimum,
+            slope,
+            roundoff,
+            hx, hy, hz,
+            l, m, n,
+          );
+          if (!distance) return;
+          violated = true;
+          if (probe) return;
+          energy += area[f]! * distance;
+          apply(a, -h, -q - r);
+          apply(b, h, q);
+          apply(c, 0, r);
+          return;
+        }
         const xx: number = hx * hx + hy * hy + hz * hz;
         const yy: number = l * l + m * m + n * n;
         const trace: number = xx + yy;
@@ -201,6 +257,38 @@ export function prepareStretchLimit(
         const gap: number = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy);
         const largest: number = 0.5 * (trace + gap);
         if (largest <= threshold) return;
+        const anchor: ISkinFreeCorner | undefined = anchors.get(f);
+        if (anchor) {
+          const s: number = anchor.x;
+          const yAxis: number = anchor.y;
+          let read: ReturnType<typeof prepareSkinFixedEdge> | undefined = fixed.get(f);
+          if (!read) {
+            read = prepareSkinFixedEdge(
+              maximum,
+              yAxis * hx - s * l,
+              yAxis * hy - s * m,
+              yAxis * hz - s * n,
+            );
+            fixed.set(f, read);
+          }
+          const distance: number = read(
+            residual,
+            s * hx + yAxis * l,
+            s * hy + yAxis * m,
+            s * hz + yAxis * n,
+          );
+          if (distance <= roundoff * roundoff) return;
+          violated = true;
+          if (probe) return;
+          energy += area[f]! * distance;
+          const force: number = area[f]! * anchor.length;
+          activate(anchor.vertex);
+          for (let d: number = 0; d < 3; ++d) {
+            const index: number = 3 * anchor.vertex + d;
+            rhs[index] = rhs[index]! + force * residual[d]!;
+          }
+          return;
+        }
         violated = true;
         if (probe) return;
         let i: number = xx > yy ? largest - yy : xy;
@@ -213,6 +301,16 @@ export function prepareStretchLimit(
         accumulate(i, j, largest);
         const smallest: number = 0.5 * (trace - gap);
         if (smallest > threshold) accumulate(-j, i, smallest);
+
+        function apply(index: number, first: number, second: number): void {
+          if (!step[index]) return;
+          activate(index);
+          for (let d: number = 0; d < 3; ++d) {
+            const i: number = 3 * index + d;
+            rhs[i] = rhs[i]! + area[f]! *
+              (first * residual[d]! + second * residual[3 + d]!);
+          }
+        }
 
         function accumulate(s: number, t: number, square: number): void {
           const ob: number = h * s + q * t;

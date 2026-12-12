@@ -62,4 +62,81 @@ Momentum can carry the skin beyond the nearest feasible point on its path. If th
 
 Exit when the target holds or the correction is stationary. Fixed anchors can make the target infeasible. The accelerated objective bound decays as the inverse square of the step count. Set the stage length to 2 / √(10⁻⁶) iterations using the squared tolerance of the global reconstruction. Stop if a stage misses its decrease target. This budget gives no guarantee on the worst individual triangle. Remeasure the assembled surface.
 
-The Human target of two follows the existing [ramp law](../generalization.md) and its [failure-strain source](ni-annaidh-2012-skin-failure.md). Pose projection precedes contact and expression deltas. It has no integration step or state carried from another frame.
+The Human target of two follows the existing [ramp law](../generalization.md) and its [failure-strain source](ni-annaidh-2012-skin-failure.md). Pose projection has no integration step or state carried from another frame.
+
+## Expressions and contact
+
+Reconstruct the joint-driven surface first. Speech residuals already account for this reconstruction. With fixed joint weights the skin map S(x) = A x + b is affine. For driven point x, reconstructed point X and residual e, contact acts on X + A e. Compute the returned correction against S(x) + A e, so the same expression enters the final surface only once. Use the expressed neighbours when reconstructing affected normals, even if no pair touches.
+
+[glTF 2.0](https://github.com/KhronosGroup/glTF/blob/f6925ecaa292418b810369de31949e898e81a467/specification/2.0/Specification.adoc#L2005) applies the weighted morph deltas before skinning. The [Three.js shader](https://github.com/mrdoob/three.js/blob/7817146e973c0c02deb8f854665f920e9d36a277/src/renderers/shaders/ShaderLib/meshphysical.glsl.js) follows that order for both positions and normals. Subtract the weighted normal deltas from the corrected base direction before the shader adds them back.
+
+## Directional controls
+
+An upper bound on singular values permits reflection. On the 100 mm test triangle a carrier translates 250 mm in the direction opposed to a rest edge. Its influence grows from 0.1 to 0.9 along that edge. The edge reverses with its original length, and the distance to the spectral norm ball is zero. On the F1 overhead twist the upper bound alone reduced excess stretch while introducing new crossings in the upper arms. A separate lower bound of 1/M on the symmetric part of the transported differential prevented local reversal but left the normal component free to change abruptly. Two adjacent flat triangles with opposite slopes of ±1.3 perpendicular to their shared edge pass both bounds. Their normals make an obtuse angle. In the v28 paired survey the upper arms had no same-region crossings in the twisted pose but deep radial folds remained visible.
+
+Kovalsky et al., [Controlling Singular Values with Semidefinite Programming](https://noamaig.github.io/html/projects/cont/cont_sing_lowres.pdf#page=3), section 3, use a positive lower bound on a matrix's symmetric part as a convex sufficient condition for the same lower bound on its smallest singular value. Compare [Lipman's implementation notes](https://www.wisdom.weizmann.ac.il/~ylipman/BoundedDistortion/comment_confdist_aug_2012.pdf), equation 1.1, on choosing the oriented frame of an affine triangle. [libigl's symmetric Dirichlet energy](https://github.com/libigl/libigl/blob/fef4d6da6a192c91eed6b269c3e9c420c495907a/include/igl/slim.cpp#L371-L375) penalizes stretch and inverse stretch symmetrically. [CVXPY 1.7.3](https://github.com/cvxpy/cvxpy/blob/v1.7.3/cvxpy/expressions/leaf.py) projects a symmetric matrix onto the positive semidefinite cone by clipping negative eigenvalues.
+
+For a rest triangle, transport its orthonormal tangent basis through the average of the three skin maps. Let R be the two orthonormal columns of the polar factor of this transported basis. The frame is fixed for the pose. A rank-deficient transport has no unique orientation. Where it loses rank we can test only the stretch.
+
+Compare the rectangular polar factor in [SciPy 1.15.3](https://github.com/scipy/scipy/blob/v1.15.3/scipy/linalg/_decomp_polar.py#L93-L101). It multiplies the two singular vector factors of A = [a b]. For two independent columns the [Cayley–Hamilton formula](https://amslaurea.unibo.it/id/eprint/37644/1/Tesi_ChiaraBiguzzi.pdf#page=40) gives the square root of G = Aᵀ A as (G + s I) / √(tr G + 2s), with s = √det G = ‖a × b‖. Writing u = (a × b) / s, this gives the following equivalent polar factor after applying the vector triple product.
+
+    R = A G^(−1/2) = [a + b × u, b + u × a] / √(tr G + 2s).
+
+[Behrmann et al., Invertible Residual Networks](https://proceedings.mlr.press/v97/behrmann19a/behrmann19a.pdf#page=2), Lemma 2, bound the distortion of an identity map plus a contraction. For a rectangular isometry R the same triangle inequalities apply on its source plane. In the two-column material frame let M be the extension limit, m = 1/M, c = (M + m)/2 and b = (M − m)/2. Treat the reciprocal compression limit as a modelling choice. Require the full three-dimensional residual F − c R to have operator norm at most b. On every unit tangent v this gives
+
+    m = c − b ≤ ‖F v‖ ≤ c + b = M.
+
+When M = 2 the reciprocal is 1/2, c = 1.25 and b = 0.75. The largest half-angle in this case has sine b/c = 0.6. Two normals differing by twice this angle have cosine 1 − 2(0.6)² = 0.28.
+
+The image stays in the radius-b ball around c R v, so it rotates away from R v by at most arcsin(b / c). The transported normal has positive dot product with the new normal. This convex condition is sufficient and can exclude some valid configurations. It applies to each local frame and cannot prevent distant triangles from intersecting.
+
+The full residual trial used the same squared distance and projection as above, translated by c R with radius b. The derivative of F − c R with respect to the free coordinates is unchanged because R is fixed for the pose. This preserves the block Jacobi bound and restart rule. At a rank-deficient transport only the original spectral norm bound was applied. This trial also penalizes a rigid 45° turn within a flat patch. For M = 2 the residual of that turn is √(1 + 1.25² − 2.5 cos 45°) ≈ 0.892, greater than the radius 0.75.
+
+## Incompatible anchors
+
+For the two triangles in the anchor test the bottom edge doubles. Its midpoint and the common apex must then have the same X coordinate, otherwise the horizontal direction couples to a shear and the largest stretch exceeds two. The top edge shortens to 70 percent of its rest length. At the required X coordinate the shear in the top triangle is 1.3. This exceeds the material ball's radius of 0.75 for every allowed apex height. The two triangles admit the stretch limit but no position in both material balls.
+
+Treat the material frame as a preference and the principal stretch as the acceptance test. Follow the strain limiting step after deformation in [Bridson, section 1.3](https://www.cs.ubc.ca/~rbridson/docs/rbridson_phd.pdf#page=19), using the isotropic triangle differential above. Apply the same convex projection solver to the preferred fields first, then to the extension limit. A feasible material result certifies the extension bound directly by the triangle inequality, so it needs no second pass. If fixed anchors also preclude the extension limit, the stationary residual remains explicit in the posed measurements. The final projection can change the angles. Check the resulting normals and intersections on the same mesh.
+
+For a triangle with a single free corner, use the fixed edge as the first tangent. Write the two columns of the residual as u and v, and call the radius L. As in the [MOSEK Modeling Cookbook](https://docs.mosek.com/modeling-cookbook/sdo.html#semidefinite-modeling), require the following matrix to be positive semidefinite.
+
+    [ L² − uᵀu    −uᵀv   ]
+    [   −uᵀv    L² − vᵀv ]
+
+For ‖u‖ < L decompose v = p + q into components parallel and perpendicular to u. For u = 0 take p = 0. The determinant condition becomes an ellipsoid with squared semiaxes a = L² − ‖u‖² and b = L².
+
+    ‖p‖²/a + ‖q‖²/b ≤ 1
+
+Follow [Eberly, section 4](https://www.geometrictools.com/Documentation/DistancePointEllipseEllipsoid.pdf#page=21) for an exterior point. The closest feasible column is a p/(a + λ) + b q/(b + λ). Find λ by bisection on the decreasing left side of
+
+    a ‖p‖²/(a + λ)² + b ‖q‖²/(b + λ)² = 1.
+
+The interval from zero to √(a ‖p‖² + b ‖q‖²) brackets the root. The barycentric gradient of the movable vertex points perpendicular to the fixed edge in the rest plane. Its length converts a change of free vertex position into the change of the free column along the same spatial direction.
+
+When u attains the limit, the determinant is −(uᵀv)². The feasible v therefore lie in the disk of radius L perpendicular to u. Remove the axial component and project the remainder onto the disk. Compare [ProximalOperators.jl's Euclidean ball projection](https://github.com/JuliaFirstOrder/ProximalOperators.jl/blob/master/src/functions/indBallL2.jl). With u fixed this is the projection onto the feasible set in the free column. Its squared distance has the same gradient bound. The unconstrained two-column projection can spend almost all of its correction on the immovable column as the edge approaches saturation.
+
+If ‖u‖ > L, the fixed edge already violates the limit. Orthogonality and ‖v‖ ≤ L minimize the squared excess of both singular values because the largest singular value cannot fall below ‖u‖. Use the same disk projection. Keep the uncorrectable stretch in the reported measurement and omit its constant contribution from the optimization.
+
+## Rejected multilevel material correction
+
+Broad directional errors can reach across a limb. The first block Jacobi pass leaves a slow mode across many neighbouring triangles. A 2,000-step period on the v20 twisted overhead pose left 144,147 triangles outside the material ball. Over two periods its integrated squared excess fell from 0.04958 to 0.000489. A second length solve restored the extension ceiling but introduced 27 pairs of adjacent faces with opposing normals.
+
+Follow the [preconditioned iteration in CIL](https://github.com/TomographicImaging/CIL/blob/master/Wrappers/Python/cil/optimisation/algorithms/FISTA.py) and [PyAMG's use of one V-cycle as a preconditioner](https://github.com/pyamg/pyamg/blob/d2afa8f210edbff4aa50e8c05929a89d65fe03ad/pyamg/multilevel.py#L330). Use the existing screened stiffness A, since adding the nonnegative screen to the integrated squared differential bounds the curvature of the material energy from above. Call the zero-start symmetric cycle B. A forward sweep is a product of orthogonal coordinate error projections in the A metric. The backward sweep applies its adjoint. The intervening coarse error is a positive contraction by induction over the Galerkin hierarchy, with identity on the complement of the coarse space. This makes I − B A a positive contraction and B at most A⁻¹. A material step can therefore subtract B times the gradient with unit step size.
+
+Use the [PETSc TAO reduction test](https://petsc.org/release/manualpages/Tao/TaoSetTolerances/) for the material stage, applied to the dual norm √(gᵀ B g). Use the relative tolerance 0.001 of the screened fit. This only measures stationarity of the preference. Test the extension limit independently and retain the sparse block correction for local excess.
+
+On the v33 linear overhead twist, the correction removed the same-region crossings but increased crossings between regions to 17,103. The arm still intersected the head and the shoulder still had a ledge. The deep squat retained 3,170 crossings and an opposed pair of hip faces. These results disqualified the full residual constraint even though all principal stretches were below two.
+
+## Orientation and inclination
+
+Consider separately a bound on the angle between the actual normal and the predicted normal. Let N be the oriented unit normal of the columns of R. Write S = sym(Rᵀ F), n = Nᵀ F, m = 1/M and b = (M − m)/2. A sufficient convex constraint uses a common scalar t,
+
+    S ≥ t I,   ‖n‖ ≤ b t,   t ≥ m.
+
+The symmetric part guarantees ‖Rᵀ F v‖ ≥ t for every unit vector v, so the tangential map preserves orientation and its inverse has norm at most 1/t. The slope of the graph over the predicted tangent plane is n (Rᵀ F)⁻¹. Its norm is therefore at most b. Since c² − b² = 1, this gives the previous inclination limit atan b = asin(b/c). In-plane skew remains free. The rigid 45° turn is admissible because S = I cos 45° and n vanishes. As with the full residual, incompatible transported frames can still make adjacent normals disagree.
+
+For a fixed t, the closest feasible differential raises the two eigenvalues λ₁ ≤ λ₂ of S below t to t and clips the length ρ of n to b t. Compare Parikh and Boyd's [semidefinite cone projection](https://github.com/cvxgrp/proximal/blob/736f2c48bdb1d8ac4fc325d529ea85be2a3d7f8b/matlab/project_sdc.m) and [second-order cone projection](https://github.com/cvxgrp/proximal/blob/736f2c48bdb1d8ac4fc325d529ea85be2a3d7f8b/matlab/project_soc.m). The squared distance is
+
+    max(0, t − λ₁)² + max(0, t − λ₂)² + max(0, ρ − b t)².
+
+When b is zero, t = m is optimal. If ρ ≤ b λ₁, choose max(m, λ₁). Otherwise the unconstrained minimizer is where the derivative first vanishes, with one or both eigenvalues active. The smaller of (λ₁ + b ρ)/(1 + b²) and (λ₁ + λ₂ + b ρ)/(2 + b²) satisfies the active-set condition. Raise it to m if needed. This tests inclination and lower stretch only. The upper stretch check is still necessary.

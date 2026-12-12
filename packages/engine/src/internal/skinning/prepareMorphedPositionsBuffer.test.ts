@@ -25,6 +25,24 @@ const SPARSE: IAutoMovieMesh = {
 };
 
 describe("prepareMorphedPositionsBuffer", () => {
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A post-strain morph is a vector in the original target order. It cannot include the rest point or change the driven base used by the solver.
+   * @evidence contracts/development/testing.md#behavioral-verification Sample both dense and sparse data through one prepared reader per layout. Alternate a driven point, an independent signed residual and an inactive residual.
+   * @evidence contracts/development/testing.md#independent-expectations With a lift weight of minus one half, the middle Y and last Z change by minus 1.5 and plus 0.5. A quarter push adds 0.5 on the first X. All unaffected components remain zero.
+   */
+  test("keeps a displacement separate from the driven positions", (): void => {
+    for (const mesh of [DENSE, SPARSE]) {
+      const read: ReturnType<typeof prepareMorphedPositionsBuffer> =
+        prepareMorphedPositionsBuffer(mesh);
+      const points: Float64Array = read([1]);
+      const vectors: Float64Array = new Float64Array(9).fill(1);
+      assert.equal(read([-0.5, 0.25], vectors), vectors);
+      assert.deepEqual([...vectors], [0.5, 0, 0, 0, -1.5, 0, 0, 0, 0.5]);
+      assert.deepEqual(read(undefined, vectors), new Float64Array(9));
+      assert.deepEqual([...points], [0, 0, 0, 1, 4, 1, 2, 2, 1]);
+    }
+  });
+
   test("a sparse target adds its deltas at its listed vertices, as its dense form does", () => {
     const sparse = prepareMorphedPositionsBuffer(SPARSE);
     const dense = prepareMorphedPositionsBuffer(DENSE);

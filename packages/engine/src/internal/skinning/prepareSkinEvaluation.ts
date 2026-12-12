@@ -11,6 +11,7 @@ import type {
 
 import { prepareHelperLocals } from "../helper-joints/prepareHelperLocals";
 import type { IJointTransform } from "./IJointTransform";
+import type { IPostStrainMorph } from "./IPostStrainMorph";
 import { prepareJointTransforms } from "./prepareJointTransforms";
 import { prepareMorphedPositionsBuffer } from "./prepareMorphedPositionsBuffer";
 
@@ -30,6 +31,7 @@ export function prepareSkinEvaluation(
 ): (
   posed: readonly IAutoMovieResolvedBone[],
   helperPoses?: readonly IAutoMovieHelperPose[],
+  residual?: IPostStrainMorph,
 ) => (
   subset: ArrayLike<number> | undefined,
   matrices?: Float64Array,
@@ -70,14 +72,22 @@ export function prepareSkinEvaluation(
   const map: Float64Array = new Float64Array(12);
   let joints: readonly IJointTransform[];
   let surface: Float64Array | undefined;
+  let vectors: Float64Array | undefined;
   let morph: ReturnType<typeof prepareMorphedPositionsBuffer> | undefined;
   return (
     posed: readonly IAutoMovieResolvedBone[],
     helperPoses?: readonly IAutoMovieHelperPose[],
+    residual?: IPostStrainMorph,
   ): typeof evaluate => {
     helperPose.helpers = helperPoses as IAutoMovieHelperPose[] | undefined;
     joints = transforms(posed, locals(helperPose, posed));
     surface = undefined;
+    vectors = residual === undefined
+      ? undefined
+      : (morph ??= prepareMorphedPositionsBuffer(mesh))(
+          residual.weights,
+          residual.vectors,
+        );
     ready.fill(0);
     return evaluate;
   };
@@ -106,6 +116,20 @@ export function prepareSkinEvaluation(
           matrices[9 * at + k] = map[k]!;
       if (!point || out === undefined || positions === undefined) continue;
       const offset: number = 3 * vertex;
+      // The first pass and its requested boundary read disjoint points.
+      // For the same affine blend S(x + e) − S(x) = A e. A residual
+      // carries no translation. See posed-surface-strain.md.
+      if (vectors) {
+        const a: number = vectors[offset]!;
+        const b: number = vectors[offset + 1]!;
+        const c: number = vectors[offset + 2]!;
+        if (a || b || c)
+          for (let row: number = 0; row < 3; ++row) {
+            const k: number = 3 * row;
+            vectors[offset + row] =
+              map[k]! * a + map[k + 1]! * b + map[k + 2]! * c;
+          }
+      }
       const x: number = positions[offset]!;
       const y: number = positions[offset + 1]!;
       const z: number = positions[offset + 2]!;

@@ -133,7 +133,13 @@ export namespace AutoMovieEngineImplicitSkinning {
   }
 
   /**
-   * Reconstruct the driven skin and project contacts before expressions.
+   * Reconstruct the driven skin, add expression deltas and project contact.
+   *
+   * Pass joint-driven target weights in `driven`. When contact or corrected
+   * normals need the expressed surface, `readResolved` supplies the full
+   * target weights including the driven ones, before contact. Omit it when
+   * the driven targets describe the whole pose.
+   *
    * On a strain mesh with authored normals, pass a source-sized normal
    * buffer for corrected base directions. Only the entries listed in
    * normalVertices are valid, at three times the source vertex index.
@@ -144,6 +150,7 @@ export namespace AutoMovieEngineImplicitSkinning {
       driven?: readonly (number | undefined)[],
       helperPoses?: readonly IAutoMovieHelperPose[],
       normals?: Float64Array,
+      readResolved?: () => readonly (number | undefined)[],
     ): IDisplacement;
   }
 
