@@ -6,7 +6,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import { admitStandingEntry } from "../entry-support/requireStandingEntry";
+import { admitStandingEntry } from "../entry-support/admitStandingEntry";
 import { prepareStandPart } from "../foot-support/prepareStandPart";
 
 /**

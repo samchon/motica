@@ -14,7 +14,8 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { humanMotionDrives } from "../held-stroke/humanMotionDrives";
 import { prepareEnteredBase } from "./prepareEnteredBase";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareEnteredBase", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -66,7 +67,13 @@ describe("prepareEnteredBase", async () => {
 
   test("requires a standing entry when asked", () => {
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { base: { kind: "kneeling" } });
-    assert.throws(() => prepareEnteredBase(context, { phases, standing: true }), isHumanMotionAbort);
+    const refused: ReturnType<typeof AutoMovieMotionHumanBase.enteredStanding> =
+      AutoMovieMotionHumanBase.enteredStanding(context, { phases });
+    assert.equal(refused.success, false);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.axis, "base");
+    assert.equal(refused.errors[0]?.value, "kneeling");
+    assert.equal(refused.errors[0]?.location?.filmTime, context.offset);
     assert.equal(prepareEnteredBase(context, { phases }).tracks.length > 0, true);
   });
 
@@ -75,7 +82,9 @@ describe("prepareEnteredBase", async () => {
       ...motionActionContext(body, {}, { pose, supports, base: { kind: "kneeling" } }),
       carrier: {} as NonNullable<IAutoMovieMotionHumanActionContext["carrier"]>,
     };
-    const part: IAutoMovieMotionHumanPreparedPart = prepareEnteredBase(context, { phases, standing: true });
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(
+      AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
+    );
     assert.deepEqual(part.tracks, []);
     assert.deepEqual(part.contacts, []);
   });

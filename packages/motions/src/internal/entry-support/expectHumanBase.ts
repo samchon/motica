@@ -7,17 +7,6 @@ import type {
 
 import { ENTERED_BY } from "./expectHumanBase-operations/ENTERED_BY";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
-
-/** Require the entry base declared at the start of the occurrence. */
-export function expectHumanBase(
-  context: IAutoMovieMotionHumanActionContext,
-  kind: "standing" | "seated" | "kneeling" | "lying",
-): void {
-  const admitted: IAutoMovieResult<undefined, IAutoMovieMotionError, null> =
-    admitExpectedHumanBase(context, kind);
-  if (!admitted.success) requireHumanValidation(admitted);
-}
 
 /** Admit the commanded entry against the displayed base. */
 export function admitExpectedHumanBase(

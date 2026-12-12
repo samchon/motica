@@ -155,7 +155,7 @@ export function prepareHumanNavigatedTravel(
     const held: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: TRAVEL_STAND_AT_END,
       phases: { ...phases, events: () => [] },
-      base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
+      base: AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
       parts: [],
     });
     warnings.push(...(held.warnings ?? []));

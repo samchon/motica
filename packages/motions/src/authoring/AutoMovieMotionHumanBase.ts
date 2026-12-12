@@ -56,7 +56,7 @@ import { baseTravel } from "../internal/base/baseTravel";
 import { prepareBaseFreeCoast } from "../internal/body-kinematics/prepareBaseFreeCoast";
 import { measureBaseClimb } from "../internal/climbing/measureBaseClimb";
 import { prepareEnteredBase } from "../internal/entry-support/prepareEnteredBase";
-import { admitStandingEntry } from "../internal/entry-support/requireStandingEntry";
+import { admitStandingEntry } from "../internal/entry-support/admitStandingEntry";
 import { prepareBaseCrawlDescent } from "../internal/floor-support/crawl/prepareBaseCrawlDescent";
 import { prepareHumanCrawl } from "../internal/floor-support/crawl/prepareHumanCrawl";
 import { measureBaseKneel } from "../internal/floor-support/kneeling/measureBaseKneel";
@@ -227,8 +227,8 @@ export namespace AutoMovieMotionHumanBase {
    * quiet standing and sway, use `stand`; to refuse an act entered on the wrong
    * base, use `stand`, `seat`, `kneel` or `lie`.
    *
-   * The base lasts the action's phases. It can require a standing entry or
-   * release an arm's non-grip bearings. A hand that holds a prop at the entry
+   * The base lasts the action's phases. It can release an arm's non-grip
+   * bearings. A hand that holds a prop at the entry
    * is always left to the prop's custody, with its arm, digits and bearing:
    * custody carries it while no part of the act drives it.
    *
@@ -248,16 +248,34 @@ export namespace AutoMovieMotionHumanBase {
    * one key holds its value).
    *
    * @param context The occurrence's context.
-   * @param props The act's phases and optional entry requirements and releases.
+   * @param props The act's phases and optional arm release.
    * @returns The base, as data.
-   * @throws {Error} If `standing` is required and the
-   *   entry has no carrier and is not standing.
    */
   export function entered(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IEntered,
   ): IAutoMovieMotionHumanPreparedPart {
     return prepareEnteredBase(context, props);
+  }
+
+  /**
+   * Keep the displayed entry as in {@link entered} when the body can stand.
+   * An airborne entry may land. A carrier already owns the base and keeps
+   * its own pose and supports.
+   *
+   * @param context The occurrence's opening pose and base.
+   * @param props The act's phases and optional arm release.
+   * @returns The held part or a base finding for an incompatible entry.
+   */
+  export function enteredStanding(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanBase.IEntered,
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+    const admitted: ReturnType<typeof admitStandingEntry> = context.carrier === undefined
+      ? admitStandingEntry(context)
+      : { success: true, value: undefined };
+    if (!admitted.success) return admitted;
+    return { ...admitted, value: prepareEnteredBase(context, props) };
   }
 
   /**

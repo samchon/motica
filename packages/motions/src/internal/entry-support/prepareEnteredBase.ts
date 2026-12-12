@@ -12,7 +12,6 @@ import { motionHumanChannel } from "../action-channels/motionHumanChannel";
 import { findHumanContactLimb } from "../action-preparation/findHumanContactLimb";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareEnteredPose } from "./prepareEnteredPose";
-import { requireStandingEntry } from "./requireStandingEntry";
 
 /**
  * Hold the entry and remove joint or contact ownership for released limbs. A
@@ -25,7 +24,6 @@ export function prepareEnteredBase(
   props: IAutoMovieMotionHumanBase.IEntered,
 ): IAutoMovieMotionHumanPreparedPart {
   if (context.carrier !== undefined) return prepareHumanPart({});
-  if (props.standing === true) requireStandingEntry(context);
   const holds: IAutoMovieMotionHumanEntryState["holds"] = context.entry.holds;
   const left: boolean = holds.left !== undefined;
   const right: boolean = holds.right !== undefined;

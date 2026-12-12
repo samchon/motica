@@ -116,9 +116,6 @@ export namespace IAutoMovieMotionHumanBase {
    * always left to the prop's custody.
    */
   export interface IEntered extends IProps<string> {
-    /** Require a standing entry when a carrier does not already own the base. */
-    standing?: true;
-
     /** Release this arm's entry bearings while retaining grips and strikes. */
     releaseArm?: AutoMovieHumanSide;
   }
