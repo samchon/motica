@@ -35,8 +35,9 @@ export const humanSwordGuardGuard: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwordGuard.IParams>,
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
     ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       const set: number = 0.5 * readStrikingRecoveryFactor(context.skill);
       const duration: number = Math.max(set, context.params.duration ?? 1);
       HumanMotionBound.least("duration", context.params.duration ?? 1, 0, "s");
@@ -139,5 +140,5 @@ export const humanSwordGuardGuard: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
         ),
       );
       return { ...phrase, value };
-    },
+    }),
   };

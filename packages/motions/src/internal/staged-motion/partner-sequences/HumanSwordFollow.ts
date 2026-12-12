@@ -16,6 +16,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../../human-performance-reading/readHumanPerformerBinding";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 import type { IHumanSwordFollowFollower } from "./IHumanSwordFollowFollower";
@@ -72,11 +73,12 @@ export function HumanSwordFollow(
   const observed: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
     target.kind === "person" ? undefined : context.prepareAim(target)(context.offset + contact);
   if (observed?.success === false) return observed;
+  const person: ReturnType<typeof readHumanPerformerBinding> | undefined =
+    target.kind === "person" ? readHumanPerformerBinding(context, target.subject, contact) : undefined;
+  if (person?.success === false) return person;
   const point: IAutoMovieVector3 = ((): IAutoMovieVector3 => {
     if (target.kind !== "person") return observed!.value.point;
-    const other: IAutoMovieMotionHumanPerformerReader = context.performer(
-      target.subject,
-    );
+    const other: IAutoMovieMotionHumanPerformerReader = person!.value;
     const region: IAutoMovieHumanoidSurfaces.IFrame =
       other.body.surfaces.regions[target.region];
     return AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePlace(
@@ -101,5 +103,5 @@ export function HumanSwordFollow(
     at: (t: number): IAutoMovieVector3 =>
       t < unit.start ? { x: 0, y: 0, z: 0 } : course({ x: 0, y: 0, z: 0 }, t),
   };
-  return withContactWarnings({ success: true, value }, observed);
+  return withContactWarnings({ success: true, value }, observed, person);
 }

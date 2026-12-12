@@ -64,8 +64,9 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
     ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       // A thrust lands the working point itself.
       const measured: ReturnType<typeof humanSwordAim> = humanSwordAim(context, s, 0);
       if (!measured.success) return measured;
@@ -330,7 +331,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
       // choose (the stroke's `family`); where no turn's trajectory is admitted,
       // the least-strained roll's refusal stands.
       return withContactWarnings(lay(checked?.value ?? least), measured, checked);
-    },
+    }),
   };
 
 /**
@@ -343,7 +344,7 @@ export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.
  * along a line that passes before the trunk, the hand folds in against the
  * shoulder and the forearm lies inside the chest. The draw is therefore cut
  * where the line first meets the sphere of the chamber's reach about the
- * shoulder, the nearer root of |from − line·d| = r (a quadratic in d); a line
+ * shoulder, the nearer root of |from ??line쨌d| = r (a quadratic in d); a line
  * that never comes that near keeps the whole draw, and a landing already inside
  * the sphere is not drawn nearer.
  * Parameter shoulder: The thrusting shoulder, world metres.

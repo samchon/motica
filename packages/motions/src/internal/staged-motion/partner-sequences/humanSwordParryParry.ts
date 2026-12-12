@@ -43,6 +43,7 @@ import { HUMAN_SWORD_SPEED } from "./HUMAN_SWORD_SPEED";
 import { HUMAN_SWORD_THIRDS } from "./HUMAN_SWORD_THIRDS";
 import { HUMAN_SWORD_TIMING_UNIT } from "./HUMAN_SWORD_TIMING_UNIT";
 import { humanSwordHeld } from "./humanSwordHeld";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { humanSwordSetup } from "./humanSwordSetup";
 import { humanSwordTimingTravel } from "./humanSwordTimingTravel";
 import { isTakenSwordAttack } from "./isTakenSwordAttack";
@@ -65,8 +66,9 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwordParry.IParry>,
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
     ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       const held: IAutoMovieMotionHumanStrikingHeld.IHandFrame =
         humanSwordHeld(context, s.tool.side);
 
@@ -242,7 +244,7 @@ export const humanSwordParryParry: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         stop: 1,
       });
       return withContactWarnings({ ...phrase, value }, meetingReader);
-    },
+    }),
   };
 
 /**
@@ -321,7 +323,9 @@ function prepareHumanSwordParryMeet(
   )?.time;
   const stays: number =
     relax === undefined ? 0 : Math.max(0, relax - decisive);
-  const held: IAutoMovieMotionHumanPropReader = context.prop(theirs);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, theirs);
+  if (!binding.success) return binding;
+  const held: IAutoMovieMotionHumanPropReader = binding.value;
   const tip: IAutoMovieMotionHumanProp["points"][string] | undefined =
     held.prop.points.point;
   if (tip === undefined)

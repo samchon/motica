@@ -15,6 +15,7 @@ import type {
 import { planStrikingBlade } from "../../striking-blade/planStrikingBlade";
 import { readStrikingHeldInterrupts } from "../../striking-held/readStrikingHeldInterrupts";
 import { humanSwordHeld } from "./humanSwordHeld";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { humanSwordSetup } from "./humanSwordSetup";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { motionClockPhrase } from "./motionClockPhrase";
@@ -47,8 +48,9 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwordParry.ITaken>,
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
     ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       const p: IAutoMovieMotionHumanSwordParry.ITaken = context.params;
 
       // The parry and its blade, and the action whose end this holds to.
@@ -85,7 +87,9 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
           (e: IAutoMovieMotionEvent): boolean => e.name === "relax",
         )?.time ?? parry.motion.end;
       const releaseTime: number = parry.offset + relax;
-      const reader: IAutoMovieMotionHumanPropReader = context.prop(theirs);
+      const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, theirs);
+      if (!binding.success) return binding;
+      const reader: IAutoMovieMotionHumanPropReader = binding.value;
       const startTime: number = context.offset;
       function follow(t: number): IAutoMovieVector3 {
         const origin: IAutoMovieVector3 = reader.frame(startTime).position;
@@ -143,5 +147,5 @@ export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordPar
         prepareFollow,
       );
       return withContactWarnings({ ...phrase, value }, placed, ending);
-    },
+    }),
   };

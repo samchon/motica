@@ -64,8 +64,9 @@ export function HumanSwordCutAt(
     interrupts: readStrikingHeldInterrupts("strokeEnd"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.ICut>,
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
     ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
       // What lands is the held thing's own striking part: `LANDS.cut` along
       // its edge from the hand's end, or its working point when it declares
       // no edge.
@@ -299,7 +300,7 @@ export function HumanSwordCutAt(
         );
         return withContactWarnings({ success: true, value: planned }, timed, followed);
       }
-    },
+    }),
   };
 }
 
@@ -307,11 +308,11 @@ export function HumanSwordCutAt(
  * How far a blade may lean either way about a cut's travel and keep its axis
  * within a cone of the asked direction, degrees: the nearer end of the leans
  * that keep it, 180 where every lean keeps it, 0 where the blade's own lean is
- * outside. Turned by λ about the unit travel `k` (Rodrigues), the blade's axis
- * `d` meets the asked direction `a` at a cosine `P cos λ + Q sin λ + C`, with
- * `P = a·d − (k·d)(a·k)`, `Q = a·(k × d)` and `C = (k·d)(a·k)`. So the leans
- * within the cone are one interval about the phase `φ = atan2(Q, P)`, half
- * `acos((cos cone − C) / √(P² + Q²))` wide.
+ * outside. Turned by 貫 about the unit travel `k` (Rodrigues), the blade's axis
+ * `d` meets the asked direction `a` at a cosine `P cos 貫 + Q sin 貫 + C`, with
+ * `P = a쨌d ??(k쨌d)(a쨌k)`, `Q = a쨌(k 횞 d)` and `C = (k쨌d)(a쨌k)`. So the leans
+ * within the cone are one interval about the phase `? = atan2(Q, P)`, half
+ * `acos((cos cone ??C) / ??P짼 + Q짼))` wide.
  * Parameter axis: The blade's unit axis at the landing, world.
  * Parameter travel: The cut's unit travel, world.
  * Parameter asked: The unit direction the cone is about, world.
