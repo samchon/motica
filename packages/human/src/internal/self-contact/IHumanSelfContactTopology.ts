@@ -12,6 +12,9 @@ export interface IHumanSelfContactTopology {
   /** First vertex sharing the same physical point, including across seams. */
   readonly representatives: Int32Array;
 
+  /** First copy in each region other than a physical point's first region. */
+  readonly regionalCopies: ReadonlyMap<number, ReadonlyMap<number, number>>;
+
   /** Half-open runs of incident corners, indexed by representative. */
   readonly offsets: Int32Array;
 

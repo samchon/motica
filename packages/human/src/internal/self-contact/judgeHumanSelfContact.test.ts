@@ -17,6 +17,7 @@ describe("judgeHumanSelfContact", (): void => {
     crossings,
     crossingArea: crossings * 1e-6,
     depth,
+    pockets: a === b ? null : [depth > 0 ? { vertex: 0, depth } : null, null],
     contactArea: 1e-5,
     triangles: [],
   });

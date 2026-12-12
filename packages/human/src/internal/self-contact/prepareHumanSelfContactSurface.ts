@@ -61,6 +61,7 @@ export function prepareHumanSelfContactSurface(
   // Vertices sharing a physical source are one point: the first stands for
   // the rest, and the pockets flood across seams through it.
   const representatives: Int32Array = new Int32Array(vertexCount);
+  const regionalCopies: Map<number, Map<number, number>> = new Map();
   const firstOfSource: Map<string, number> = new Map();
   for (let v: number = 0; v < vertexCount; ++v) {
     const id: number | null | undefined =
@@ -74,6 +75,15 @@ export function prepareHumanSelfContactSurface(
     const first: number | undefined = firstOfSource.get(key);
     if (first === undefined) firstOfSource.set(key, v);
     representatives[v] = first ?? v;
+    if (first === undefined) continue;
+    const region: number = surface.vertexRegions[v]!;
+    if (surface.vertexRegions[first] === region) continue;
+    let copies: Map<number, number> | undefined = regionalCopies.get(first);
+    if (copies === undefined) {
+      copies = new Map();
+      regionalCopies.set(first, copies);
+    }
+    if (!copies.has(region)) copies.set(region, v);
   }
   const degrees: Int32Array = new Int32Array(vertexCount + 1);
   for (let t: number = 0; t < triangleCount; ++t)
@@ -117,6 +127,7 @@ export function prepareHumanSelfContactSurface(
       triangleRegions,
       vertexRegions: surface.vertexRegions,
       representatives,
+      regionalCopies,
       offsets,
       corners,
       regionTriangles,
@@ -198,7 +209,7 @@ export function prepareHumanSelfContactSurface(
             regions: [surface.regions[pair.low]!, surface.regions[pair.high]!],
             crossings: pair.crossings.length / 2,
             crossingArea: sum(pair.crossing),
-            depth: depthOf(pair.low, pair.high, pair.crossings),
+            ...depthOf(pair.low, pair.high, pair.crossings),
             contactArea: sum(pair.touching) / 2,
             triangles: [...pair.crossing].sort(
               (x: number, y: number): number => x - y,

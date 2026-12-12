@@ -4,6 +4,9 @@ import type { IAutoMovieMeshQueryHierarchy } from "@automovie/interface";
 import { buildHumanContactBuckets } from "./buildHumanContactBuckets";
 import { closestHumanTrianglePoint } from "./closestHumanTrianglePoint";
 import type { IHumanContactBucket } from "./IHumanContactBucket";
+import type { IHumanSelfContactDepth } from "./IHumanSelfContactDepth";
+import type { IHumanSelfContactDepthQuery } from "./IHumanSelfContactDepthQuery";
+import type { IHumanSelfContactPocket } from "./IHumanSelfContactPocket";
 import type { IHumanSelfContactTopology } from "./IHumanSelfContactTopology";
 
 /**
@@ -14,7 +17,9 @@ import type { IHumanSelfContactTopology } from "./IHumanSelfContactTopology";
  * triangles enclose. The pocket is flooded from the corners of the region's
  * crossing triangles that lie behind the triangle they cross, along the
  * region's edges, while a vertex's closest point on the other region faces
- * it from behind. A closest point on the other region's open rim cannot
+ * it from behind. A crossing triangle can have a corner owned by another
+ * region. Both seeds and neighbours must belong to the region being
+ * measured. A closest point on the other region's open rim cannot
  * establish an interior. Its lateral gap is not a depth. Within one region the
  * pocket cannot be told from the sheet that encloses it, so a region's
  * crossing of itself reads, for each crossing, the corners of either triangle
@@ -34,29 +39,30 @@ import type { IHumanSelfContactTopology } from "./IHumanSelfContactTopology";
  */
 export function prepareHumanSelfContactDepth(
   input: IHumanSelfContactTopology,
-): (positions: ArrayLike<number>) => (
-  low: number,
-  high: number,
-  crossings: readonly number[],
-) => number {
+): (positions: ArrayLike<number>) => IHumanSelfContactDepthQuery {
   const {
     indices,
     triangleRegions,
     vertexRegions,
     representatives,
+    regionalCopies,
     offsets,
     corners,
     regionTriangles,
-  } = input;
+  }: IHumanSelfContactTopology = input;
   const vertexCount: number = representatives.length;
   const seen: Int32Array = new Int32Array(vertexCount);
   let stamp: number = 0;
   const normal: Float64Array = new Float64Array(3);
   const closest: Float64Array = new Float64Array(6);
 
-  function neighbour(corner: number, step: number): number {
+  function adjacentVertex(corner: number, step: number): number {
     const slot: number = corner % 3;
-    return representatives[indices[corner - slot + (slot + step) % 3]!]!;
+    return indices[corner - slot + (slot + step) % 3]!;
+  }
+
+  function neighbour(corner: number, step: number): number {
+    return representatives[adjacentVertex(corner, step)]!;
   }
 
   // At a vertex, every incident face ties. The first triangle can have
@@ -189,8 +195,8 @@ export function prepareHumanSelfContactDepth(
     inner: number,
     outer: number,
     seeds: readonly number[],
-  ): number {
-    if (seeds.length === 0) return 0;
+  ): IHumanSelfContactPocket | null {
+    if (seeds.length === 0) return null;
     let hierarchy: IAutoMovieMeshQueryHierarchy<IHumanContactBucket> | undefined =
       regions.get(outer);
     if (hierarchy === undefined) {
@@ -276,38 +282,47 @@ export function prepareHumanSelfContactDepth(
 
     ++stamp;
     let depth: number = 0;
+    let vertex: number = -1;
     const pending: number[] = [];
-    for (const seed of seeds) {
-      const r: number = representatives[seed]!;
-      if (seen[r] === stamp) continue;
+    // A seam can have copies in distinct regions. Walk a physical point's
+    // whole fan, but use the inner region's first copy in every traversal.
+    function enqueue(v: number): void {
+      const r: number = representatives[v]!;
+      if (seen[r] === stamp) return;
       seen[r] = stamp;
-      pending.push(r);
+      pending.push(
+        vertexRegions[r] === inner ? r : regionalCopies.get(r)!.get(inner)!,
+      );
     }
+    for (const seed of seeds) enqueue(seed);
     while (pending.length > 0) {
       const v: number = pending.pop()!;
       const signed: number = reach(v);
       if (!(signed < 0)) continue;
-      depth = Math.max(depth, -signed);
-      for (let at: number = offsets[v]!; at < offsets[v + 1]!; ++at)
+      if (-signed > depth || (-signed === depth && v < vertex)) {
+        vertex = v;
+        depth = -signed;
+      }
+      const r: number = representatives[v]!;
+      for (let at: number = offsets[r]!; at < offsets[r + 1]!; ++at)
         for (let step: number = 1; step <= 2; ++step) {
-          const next: number = neighbour(corners[at]!, step);
-          if (seen[next] === stamp || vertexRegions[next] !== inner) continue;
-          seen[next] = stamp;
-          pending.push(next);
+          const next: number = adjacentVertex(corners[at]!, step);
+          if (vertexRegions[next] === inner) enqueue(next);
         }
     }
-    return depth;
+    return vertex === -1 ? null : { vertex, depth };
   }
 
-  return (positions: ArrayLike<number>) => {
+  return (positions: ArrayLike<number>): IHumanSelfContactDepthQuery => {
     const regions: Map<number, IAutoMovieMeshQueryHierarchy<IHumanContactBucket>> = new Map();
     return (
       low: number,
       high: number,
       crossings: readonly number[],
-    ): number => {
-      if (crossings.length === 0) return 0;
-      if (low === high) return cornerDepth(positions, crossings);
+    ): IHumanSelfContactDepth => {
+      if (low === high)
+        return { depth: cornerDepth(positions, crossings), pockets: null };
+      if (crossings.length === 0) return { depth: 0, pockets: [null, null] };
       const lowSeeds: number[] = [];
       const highSeeds: number[] = [];
       for (let at: number = 0; at < crossings.length; at += 2) {
@@ -315,15 +330,21 @@ export function prepareHumanSelfContactDepth(
         const o: number = crossings[at + 1]!;
         for (let corner: number = 0; corner < 3; ++corner) {
           const tv: number = indices[3 * t + corner]!;
-          if (behind(positions, tv, o) < 0) lowSeeds.push(tv);
+          if (vertexRegions[tv] === low && behind(positions, tv, o) < 0)
+            lowSeeds.push(tv);
           const ov: number = indices[3 * o + corner]!;
-          if (behind(positions, ov, t) < 0) highSeeds.push(ov);
+          if (vertexRegions[ov] === high && behind(positions, ov, t) < 0)
+            highSeeds.push(ov);
         }
       }
-      return Math.max(
-        pocketDepth(positions, regions, low, high, lowSeeds),
-        pocketDepth(positions, regions, high, low, highSeeds),
-      );
+      const first: IHumanSelfContactPocket | null =
+        pocketDepth(positions, regions, low, high, lowSeeds);
+      const second: IHumanSelfContactPocket | null =
+        pocketDepth(positions, regions, high, low, highSeeds);
+      return {
+        depth: Math.max(first?.depth ?? 0, second?.depth ?? 0),
+        pockets: [first, second],
+      };
     };
   };
 }

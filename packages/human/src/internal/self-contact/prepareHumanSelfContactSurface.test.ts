@@ -4,6 +4,7 @@ import { describe, it } from "vitest";
 import { throwsError } from "@automovie/config";
 
 import type { IHumanSelfContactMeasurement } from "./IHumanSelfContactMeasurement";
+import type { IHumanSelfContactPocket } from "./IHumanSelfContactPocket";
 import type { IHumanSelfContactSurface } from "./IHumanSelfContactSurface";
 import type { IHumanSelfContactSurfaceQuery } from "./IHumanSelfContactSurfaceQuery";
 import { prepareHumanSelfContactSurface } from "./prepareHumanSelfContactSurface";
@@ -153,6 +154,87 @@ describe("prepareHumanSelfContactSurface", (): void => {
     ).measure(surface.positions);
     assert.equal(measured.pairs.length, 1);
     assert.ok(Math.abs(measured.pairs[0]!.depth - 0.009) < 1e-12);
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A single pair can have pockets in both directions, each with its own deepest point.
+   * @evidence contracts/development/testing.md#behavioral-verification Measure two separated cone and sheet crossings with exchanged owners. Reuse the query with just one tip raised.
+   * @evidence contracts/development/testing.md#independent-expectations The first plate has 25 points, the cone has 13 and the next plate has 25. The tips at combined vertices 25 and 63 are respectively six and three millimetres below the plates. Raising the second alone removes only its pocket.
+   */
+  it("keeps both deepest vertices in region order through a refit", (): void => {
+    const plane: Omit<IPiece, "region"> = sheet(4, 0.01, 0, false);
+    const shifted: number[] = plane.positions.map(
+      (x: number, i: number): number => i % 3 === 0 ? x + 0.1 : x,
+    );
+    const surface: IHumanSelfContactSurface = join([
+      { region: 0, ...plane },
+      { region: 1, ...cone(0.004, 0.006, -0.006, [0.004, 0.006]) },
+      { region: 1, positions: shifted, indices: plane.indices },
+      { region: 0, ...cone(0.004, 0.006, -0.003, [0.104, 0.006]) },
+    ]);
+    const query: IHumanSelfContactSurfaceQuery = prepareHumanSelfContactSurface(surface);
+    const first: IHumanSelfContactMeasurement = query.measure(surface.positions);
+    const raised: Float64Array = Float64Array.from(surface.positions);
+    raised[3 * 63 + 2] = 0.002;
+    const second: IHumanSelfContactMeasurement = query.measure(raised);
+    assert.equal(first.pairs[0]!.pockets?.[0]?.vertex, 63);
+    assert.equal(first.pairs[0]!.pockets?.[1]?.vertex, 25);
+    assert.ok(Math.abs(first.pairs[0]!.pockets![0]!.depth - 0.003) < 1e-12);
+    assert.ok(Math.abs(first.pairs[0]!.pockets![1]!.depth - 0.006) < 1e-12);
+    assert.equal(second.pairs[0]!.pockets?.[0], null);
+    assert.equal(second.pairs[0]!.pockets?.[1]?.vertex, 25);
+    assert.equal(first.pairs[0]!.depth, second.pairs[0]!.depth);
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A welded tip can have two seam copies in the penetrating region even when the physical point's first copy belongs to the other region.
+   * @evidence contracts/development/testing.md#behavioral-verification Swap the two tip copies across alternating faces of a cone. Keep their coordinates, labels and physical identity fixed.
+   * @evidence contracts/development/testing.md#independent-expectations The 25 sheet vertices and the first physical copy precede the first cone-owned tip at index 26. Both copies reach six millimetres into the plane. Triangle order cannot change their canonical witness.
+   */
+  it("uses the first regional copy of a shared tip in either face order", (): void => {
+    const tips: number[] = [];
+    for (const reverse of [false, true]) {
+      const piece: Omit<IPiece, "region"> = cone(0.004, 0.006, -0.006, [0.004, 0.006]);
+      const tip: number[] = piece.positions.slice(0, 3);
+      const copy: number = piece.positions.length / 3;
+      piece.positions.push(...tip);
+      for (let at: number = 0; at < piece.indices.length; at += 3)
+        if ((at % 6 === 0) === reverse) piece.indices[at] = copy;
+      const surface: IHumanSelfContactSurface = join([
+        { region: 0, ...sheet(4, 0.01, 0, false) },
+        { region: 0, positions: tip, indices: [] },
+        { region: 1, ...piece },
+      ]);
+      const vertices: (number | null)[] = new Array<number | null>(
+        surface.vertexRegions.length,
+      ).fill(null);
+      for (const v of [25, 26, 26 + copy]) vertices[v] = 0;
+      surface.physicalVertices = { sources: [{ domain: "tip", id: 1 }], vertices };
+      const result: IHumanSelfContactMeasurement =
+        prepareHumanSelfContactSurface(surface).measure(surface.positions);
+      const pocket: IHumanSelfContactPocket = result.pairs[0]!.pockets![1]!;
+      assert.ok(Math.abs(pocket.depth - 0.006) < 1e-12);
+      tips.push(pocket.vertex);
+    }
+    assert.deepEqual(tips, [26, 26]);
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A boundary triangle's minority corner belongs to a different skin region.
+   * @evidence contracts/development/testing.md#behavioral-verification Give the piercing cone's tip to the sheet. Its ring and every cone triangle still belong to the other region.
+   * @evidence contracts/development/testing.md#independent-expectations The triangles still cross. Every cone-owned vertex lies above the sheet and every sheet grid point lies outside the cone. Neither direction has a penetrating vertex.
+   */
+  it("does not give a region another region's deepest corner", (): void => {
+    const surface: IHumanSelfContactSurface = join([
+      { region: 0, ...sheet(4, 0.01, 0, false) },
+      { region: 1, ...cone(0.004, 0.006, -0.006, [0.004, 0.006]) },
+    ]);
+    surface.vertexRegions[25] = 0;
+    const measured: IHumanSelfContactMeasurement =
+      prepareHumanSelfContactSurface(surface).measure(surface.positions);
+    assert.ok(measured.pairs[0]!.crossings > 0);
+    assert.equal(measured.pairs[0]!.depth, 0);
+    assert.deepEqual(measured.pairs[0]!.pockets, [null, null]);
   });
 
   /**

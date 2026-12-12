@@ -1,5 +1,7 @@
+import type { IHumanSelfContactDepth } from "./IHumanSelfContactDepth";
+
 /** Where two regions of one posed Human meet, or one region meets itself. */
-export interface IHumanSelfContactPair {
+export interface IHumanSelfContactPair extends IHumanSelfContactDepth {
   /** The two region names, in the regions' order; equal for one region. */
   regions: readonly [string, string];
 
@@ -8,13 +10,6 @@ export interface IHumanSelfContactPair {
 
   /** Area of the distinct crossing triangles of both regions, square metres. */
   crossingArea: number;
-
-  /**
-   * Depth of the deepest vertex of either region inside the other, by the
-   * other's signed distance near the crossings, metres; zero without a
-   * crossing.
-   */
-  depth: number;
 
   /**
    * Area in contact, square metres: half the area of both regions' triangles

@@ -220,7 +220,7 @@ test("the cheek reach points the palm up toward the temple", async (): Promise<v
 /**
  * @evidence contracts/development/common.md#meaningful-documentation The two reaching poses bring the right hand to the face and across the chest.
  * @evidence contracts/development/testing.md#behavioral-verification Seek each view and inspect the posed triangle pairs with correction disabled.
- * @evidence contracts/development/testing.md#independent-expectations A hand laid on the body has positive contact area in the named region under the film refinement rule. A crossing in this uncorrected run remains a defect.
+ * @evidence contracts/development/testing.md#independent-expectations A hand laid on the body has positive contact area in the named region under the film refinement rule. The reported depth is the larger of the two directed depths. Only positive depths identify a vertex.
  */
 test("the contact survey reaches the cheek and opposite chest", async (): Promise<void> => {
   const { matrix, camera }: IContactView = createContactView();
@@ -244,14 +244,38 @@ test("the contact survey reaches the cheek and opposite chest", async (): Promis
         height: matrix.height,
         mode: "capture",
       });
-      const reached: boolean = audit.findings.some(
+      const reached: IAutoMovieInspectionDiagnostics.IFinding | undefined = audit.findings.find(
         (finding: IAutoMovieInspectionDiagnostics.IFinding): boolean =>
           regions.some((region: string): boolean =>
             finding.key === `${pose}:rightHand|${region}` ||
             finding.key === `${pose}:${region}|rightHand`,
           ) && finding.code !== "apart",
       );
-      if (!reached) missed.push(pose);
+      if (reached === undefined) {
+        missed.push(pose);
+        continue;
+      }
+      const measures: readonly IAutoMovieInspectionDiagnostics.IMeasurement[] =
+        reached.witness?.measurements ?? [];
+      const depths: number[] = [];
+      for (const side of ["first", "second"]) {
+        const directional: IAutoMovieInspectionDiagnostics.IMeasurement | undefined =
+          measures.find(
+            (item: IAutoMovieInspectionDiagnostics.IMeasurement): boolean =>
+              item.name === side + " region depth",
+          );
+        assert.equal(directional?.unit, "m");
+        assert.ok(typeof directional?.value === "number");
+        depths.push(directional.value);
+        const vertex: IAutoMovieInspectionDiagnostics.IMeasurement | undefined =
+          measures.find(
+            (item: IAutoMovieInspectionDiagnostics.IMeasurement): boolean =>
+              item.name === side + " region vertex",
+          );
+        assert.equal(vertex !== undefined, directional.value > 0);
+        if (vertex) assert.ok(Number.isInteger(vertex.value));
+      }
+      assert.equal(Math.max(...depths), reached.witness?.rank);
     }
     assert.deepEqual(missed, []);
   } finally {

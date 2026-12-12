@@ -29,7 +29,9 @@ import * as THREE from "three";
 
 import type { HumanContactPieceVisitor } from "../internal/self-contact/HumanContactPieceVisitor";
 import type { IHumanSelfContact } from "../internal/self-contact/IHumanSelfContact";
+import type { IHumanSelfContactDepth } from "../internal/self-contact/IHumanSelfContactDepth";
 import type { IHumanSelfContactMeasurement } from "../internal/self-contact/IHumanSelfContactMeasurement";
+import type { IHumanSelfContactPocket } from "../internal/self-contact/IHumanSelfContactPocket";
 import type { IHumanSelfContactVerdict } from "../internal/self-contact/IHumanSelfContactVerdict";
 import { judgeHumanSelfContact } from "../internal/self-contact/judgeHumanSelfContact";
 import { prepareHumanContactParity } from "../internal/self-contact/prepareHumanContactParity";
@@ -52,10 +54,13 @@ import { HUMAN_CAPTURE_VISEMES } from "./viseme/HUMAN_CAPTURE_VISEMES";
  * posed and expressed as the drawn model is. Each region pair's crossing
  * triangles are marked as `contact/defect` or `contact/declared`, anchored to
  * the person's group, and `inspectPlaced` reports every region pair of the
- * shown pose with its verdict and measurements under `human.self-contact`,
- * the placement cost of each frame under `human.self-contact.cost` and the
- * skin’s GPU error under `human.self-contact.gpu` during capture, both
- * before and after contact correction.
+ * shown pose with its verdict and measurements under `human.self-contact`.
+ * For distinct regions the first and second depths follow the finding key's
+ * order. A positive depth includes its vertex in the combined skin buffer.
+ * The subject records the placement cost of each frame under
+ * `human.self-contact.cost` and the skin’s GPU error under
+ * `human.self-contact.gpu` during capture, both before and after contact
+ * correction.
  *
  * @returns The subject's seek, marks and inspection over the given scene.
  */
@@ -201,6 +206,29 @@ export function buildHumanCaptureContactMatrix(input: {
     );
   }
 
+  function pocketMeasurements(
+    pockets: IHumanSelfContactDepth["pockets"],
+  ): IAutoMovieInspectionDiagnostics.IMeasurement[] {
+    const readings: IAutoMovieInspectionDiagnostics.IMeasurement[] = [];
+    if (pockets === null) return readings;
+    for (const side of [0, 1] as const) {
+      const pocket: IHumanSelfContactPocket | null = pockets[side];
+      const prefix: string = side === 0 ? "first" : "second";
+      readings.push({
+        name: prefix + " region depth",
+        value: pocket?.depth ?? 0,
+        unit: "m",
+      });
+      if (pocket !== null)
+        readings.push({
+          name: prefix + " region vertex",
+          value: pocket.vertex,
+          unit: "index",
+        });
+    }
+    return readings;
+  }
+
   const focus: THREE.Vector3 = new THREE.Vector3();
   return {
     scene,
@@ -299,6 +327,7 @@ export function buildHumanCaptureContactMatrix(input: {
                       value: verdict.pair.contactArea,
                       unit: "m2",
                     },
+                    ...pocketMeasurements(verdict.pair.pockets),
                   ],
           },
         }),
