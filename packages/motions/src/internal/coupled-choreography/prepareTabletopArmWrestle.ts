@@ -33,6 +33,8 @@ import { TABLETOP_COSINE } from "../material-contact/geometry/TABLETOP_COSINE";
 import { prepareHumanMaterialContactBody } from "../material-contact/geometry/prepareHumanMaterialContactBody";
 import { prepareHumanMaterialContactPoint } from "../material-contact/geometry/prepareHumanMaterialContactPoint";
 import { prepareHumanMaterialContactWorld } from "../material-contact/geometry/prepareHumanMaterialContactWorld";
+import type { IHumanMaterialContactSnapshot } from "../material-contact/site/IHumanMaterialContactSnapshot";
+import { readHumanMaterialContactSnapshot } from "../material-contact/site/readHumanMaterialContactSnapshot";
 import { prepareHumanMaterialContact } from "../material-contact/site/prepareHumanMaterialContact";
 import type { IHumanPreparedMaterialContactSite } from "../material-contact/site/IHumanPreparedMaterialContactSite";
 import { UP } from "../reference-frames/UP";
@@ -41,9 +43,6 @@ import type { IArmWrestleElbowPlacement, IArmWrestleElbowTrial } from "./IArmWre
 import type { IArmWrestleSurface } from "./IArmWrestleSurface";
 import type { IArmWrestleTabletop } from "./IArmWrestleTabletop";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
-
-type Role = IAutoMovieMotionHumanArmWrestle.Role;
-type Pad = IAutoMovieMotionHumanArmWrestle.IParamsPad;
 
 /**
  * Fit a joined palm frame and two seated elbow bearings on their finite faces.
@@ -59,42 +58,56 @@ type Pad = IAutoMovieMotionHumanArmWrestle.IParamsPad;
 export function prepareTabletopArmWrestle(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanArmWrestle.IParams,
-  pads: Readonly<Record<Role, Pad>>,
+  pads: Readonly<Record<IAutoMovieMotionHumanArmWrestle.Role, IAutoMovieMotionHumanArmWrestle.IParamsPad>>,
 ): NonNullable<IAutoMovieMotionMeetingKind["tabletop"]> {
+  type Pad = IAutoMovieMotionHumanArmWrestle.IParamsPad;
+  type Opening = (point: string) => IHumanPreparedMaterialContactSite | undefined;
   return (
     roles: readonly IAutoMovieMotionMeetingRole[],
     instants: IAutoMovieMotionMeetingTiming,
   ): IAutoMovieResult<IArmWrestleTabletop, IAutoMovieMotionError, null> => {
-    const loser = roles.find(({ name }) => name === "loser");
-    const winner = roles.find(({ name }) => name === "winner");
+    const loser: IAutoMovieMotionMeetingRole | undefined = roles.find(({ name }: IAutoMovieMotionMeetingRole): boolean => name === "loser");
+    const winner: IAutoMovieMotionMeetingRole | undefined = roles.find(({ name }: IAutoMovieMotionMeetingRole): boolean => name === "winner");
     if (loser === undefined || winner === undefined ||
         loser.seated !== true || winner.seated !== true ||
         loser.entry === undefined || winner.entry === undefined)
       return { success: false, value: null, errors: [toHumanMotionError({
-        kind: "participant", axis: "roles", value: roles.map(({ subject }) => subject),
+        kind: "participant", axis: "roles", value: roles.map(({ subject }: IAutoMovieMotionMeetingRole): string => subject),
         performer: context.subject,
         reason: "arm wrestling needs a seated winner and loser",
         fix: "seat both performers at the table before their contest",
       }, instants.stroke)] };
-    const table: ReturnType<typeof surface> = surface(props.surface, instants, context.subject);
-    const a: ReturnType<typeof surface> = surface(pads.loser, instants, loser.subject);
-    const b: ReturnType<typeof surface> = surface(pads.winner, instants, winner.subject);
+    // Roles can name the same prop and even the same face. Read each prop
+    // at the shared stroke and report each refused face only once.
+    const deck: ReturnType<typeof opening> = opening(props.surface, instants, context.subject);
+    const loserPad: ReturnType<typeof opening> = pads.loser.prop === props.surface.prop
+      ? deck : opening(pads.loser, instants, loser.subject);
+    const winnerPad: ReturnType<typeof opening> = pads.winner.prop === props.surface.prop
+      ? deck : pads.winner.prop === pads.loser.prop
+        ? loserPad : opening(pads.winner, instants, winner.subject);
+    const table: ReturnType<typeof surface> = surface(deck, props.surface, instants, context.subject);
+    const a: ReturnType<typeof surface> = loserPad === deck && pads.loser.point === props.surface.point
+      ? table : surface(loserPad, pads.loser, instants, loser.subject);
+    const b: ReturnType<typeof surface> = winnerPad === deck && pads.winner.point === props.surface.point
+      ? table : winnerPad === loserPad && pads.winner.point === pads.loser.point
+        ? a : surface(winnerPad, pads.winner, instants, winner.subject);
+    const openings: ReturnType<typeof surface>[] = [...new Set([table, a, b])];
     if (!table.success || !a.success || !b.success)
       return withContactWarnings({
         success: false,
         value: null,
-        errors: [table, a, b].flatMap((outcome: ReturnType<typeof surface>): IAutoMovieMotionError[] =>
+        errors: openings.flatMap((outcome: ReturnType<typeof surface>): IAutoMovieMotionError[] =>
           outcome.success ? [] : [...outcome.errors]),
-      }, table, a, b);
+      }, ...openings);
     const centre: IAutoMovieVector3 = { ...props.table, y: table.value.face.frame.position.y };
     if (prepareHumanMaterialContactPoint(table.value.face)(centre) === undefined)
-      return withContactWarnings(refuse("table", props.table, "the clasp centre projects outside the table face", instants.stroke), table, a, b);
+      return withContactWarnings(refuse("table", props.table, "the clasp centre projects outside the table face", instants.stroke), ...openings);
 
     const across = AutoMovieEngineVector3.horizontal(
       AutoMovieEngineVector3.subtract(winner.posture.root, loser.posture.root),
     );
     if (AutoMovieEngineVector3.length(across) <= AutoMovieEngineFilmTolerance.SITE)
-      return withContactWarnings(refuse("table", props.table, "the seated performers have no distinct sides of the table", instants.stroke), table, a, b);
+      return withContactWarnings(refuse("table", props.table, "the seated performers have no distinct sides of the table", instants.stroke), ...openings);
     const normal = AutoMovieEngineVector3.normalize(across);
     const reverse = AutoMovieEngineVector3.scale(normal, -1);
     const position: IAutoMovieVector3 = {
@@ -113,7 +126,7 @@ export function prepareTabletopArmWrestle(
         value: null,
         errors: [first, second].flatMap((outcome: ReturnType<typeof fit>): IAutoMovieMotionError[] =>
           outcome.success ? [] : [...outcome.errors]),
-      }, table, a, b, first, second);
+      }, ...openings, first, second);
     return withContactWarnings({
       success: true,
       value: {
@@ -123,7 +136,7 @@ export function prepareTabletopArmWrestle(
         pitch: { loser: first.value.pitch, winner: second.value.pitch },
         bearings: { loser: first.value.bearing, winner: second.value.bearing },
       },
-    }, table, a, b, first, second);
+    }, ...openings, first, second);
 
     function palm(outward: IAutoMovieVector3): IAutoMovieRigidTransform {
       return {
@@ -135,18 +148,33 @@ export function prepareTabletopArmWrestle(
     }
   };
 
-  function surface(
+  function opening(
     pad: Pad,
     instants: IAutoMovieMotionMeetingTiming,
     performer: string,
-  ): IAutoMovieResult<IArmWrestleSurface, IAutoMovieMotionError, null> {
+  ): IAutoMovieResult<Opening, IAutoMovieMotionError, null> {
     const bound: ReturnType<typeof readHumanPropBinding> =
       readHumanPropBinding(context, pad.prop, instants.stroke - context.offset);
     if (!bound.success) return bound;
     const reader: IAutoMovieMotionHumanPropReader = bound.value;
-    const site: IHumanPreparedMaterialContactSite | undefined =
-      prepareHumanMaterialContact(reader, pad.point)(instants.stroke);
-    if (site === undefined || reader.restsThrough?.(instants.relax) !== true)
+    if (reader.restsThrough?.(instants.relax) !== true)
+      return refuse("surface", pad, "the contest needs a stationary finite receiving face", instants.stroke, performer);
+    const sample: IHumanMaterialContactSnapshot | undefined =
+      reader.snapshot === undefined && reader.prepareSite !== undefined
+        ? undefined : readHumanMaterialContactSnapshot(reader, instants.stroke);
+    return { ...bound, value: (point: string): IHumanPreparedMaterialContactSite | undefined =>
+      prepareHumanMaterialContact(reader, point)(instants.stroke, sample) };
+  }
+
+  function surface(
+    openedProp: ReturnType<typeof opening>,
+    pad: Pad,
+    instants: IAutoMovieMotionMeetingTiming,
+    performer: string,
+  ): IAutoMovieResult<IArmWrestleSurface, IAutoMovieMotionError, null> {
+    if (!openedProp.success) return openedProp;
+    const site: IHumanPreparedMaterialContactSite | undefined = openedProp.value(pad.point);
+    if (site === undefined)
       return refuse("surface", pad, "the contest needs a stationary finite receiving face", instants.stroke, performer);
     const opened: ReturnType<typeof site.opening> = site.opening();
     if (!opened.success) return { ...opened, value: null };
