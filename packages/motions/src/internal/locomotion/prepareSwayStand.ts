@@ -11,6 +11,7 @@ import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoi
 import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /**
@@ -22,18 +23,6 @@ export function prepareSwayStand(
   stand: IHumanStandSettle,
   side: AutoMovieHumanSide,
 ): IAutoMovieResult<(across: number, along: number) => IAutoMovieVector3, IAutoMovieMotionError, null> {
-  const amplitude: number = stand.sway * Math.SQRT2;
-  // This amplitude is multiplied by every signed sway sample. An unbounded
-  // or unordered displacement cannot make a root track.
-  if (!Number.isFinite(amplitude))
-    throw createHumanMotionAbort({
-      structural: true,
-      kind: "parameter",
-      axis: "sway",
-      value: stand.sway,
-      reason: "the sway has no representable standing displacement",
-      fix: "give a sway amplitude the stance can represent in metres",
-    });
   if (stand.sway < 0)
     return createHumanRangeRefusal("sway", stand.sway, {
       kind: "range", minimum: 0, maximum: null, unit: "m",
@@ -44,7 +33,36 @@ export function prepareSwayStand(
       origin: { x: 0, y: 0, z: 0 },
       yaw: stand.feet.yaw,
     });
+  const amplitude: number = stand.sway * Math.SQRT2;
+  // A representable RMS displacement must also have a representable peak.
+  if (stand.sway <= Number.MAX_VALUE && amplitude > Number.MAX_VALUE)
+    throw createHumanMotionAbort({
+      structural: true,
+      kind: "parameter",
+      axis: "sway",
+      value: stand.sway,
+      reason: "the sway has no representable standing displacement",
+      fix: "give a sway amplitude the stance can represent in metres",
+    });
   const aside: number = side === "left" ? -amplitude : amplitude;
-  return { success: true, value: (across: number, along: number): IAutoMovieVector3 =>
-    place({ x: aside * across, y: 0, z: amplitude * along }) };
+  const value: (across: number, along: number) => IAutoMovieVector3 =
+    (across: number, along: number): IAutoMovieVector3 =>
+      place({ x: aside * across, y: 0, z: amplitude * along });
+  // Prieto et al. (1996) measured quiet stance sway in millimetres. This
+  // provisional warning flags authored sway roughly an order above that band.
+  const quietMaximum: number = 0.05;
+  if (stand.sway <= quietMaximum) return { success: true, value };
+  return {
+    success: true,
+    value,
+    warnings: [toHumanMotionError({
+      kind: "parameter",
+      performer: context.subject,
+      axis: "sway",
+      value: stand.sway,
+      feasible: { kind: "range", minimum: 0, maximum: quietMaximum, unit: "m" },
+      reason: "the standing sway is large for quiet stance",
+      fix: "use quiet-stance sway or author a deliberate weight shift",
+    }, context.offset, undefined, "warning")],
+  };
 }
