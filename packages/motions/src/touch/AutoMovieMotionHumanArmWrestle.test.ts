@@ -1,9 +1,13 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { AutoMovieArchetypeTable } from "@automovie/archetypes";
 import { nclose, vclose } from "@automovie/config";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanArmWrestle,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionMeeting,
+  IAutoMovieMotionMeetingKind,
   IAutoMovieMotionMeetingRole,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
@@ -98,6 +102,36 @@ describe("AutoMovieMotionHumanSocial.armWrestleRole", () => {
     }
   });
 
+  test("reports each missing tabletop prop once when one elbow shares the table face", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const first: ReturnType<typeof seated> = seated(body, "challenger", "loser", -0.55, 0, 0);
+    const second: ReturnType<typeof seated> = seated(body, "champion", "winner", 0.55, 180, 0.2);
+    const params: IAutoMovieMotionHumanArmWrestle.IParams = {
+      ...contest,
+      role: "loser",
+      partner: second.role.subject,
+      pad: { ...contest.surface },
+      partnerPad: { prop: "pad", point: "top" },
+    };
+    const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanArmWrestle.IParams> =
+      motionActionContext(body, params, {
+        subject: first.role.subject,
+        base: first.base,
+        supports: first.supports,
+        posture: first.role.entry!.posture,
+        pose: first.role.entry!.pose,
+        meeting: (kind: IAutoMovieMotionMeetingKind): IAutoMovieMotionMeeting.IResult =>
+          motionMeetingMet(kind, [first.role, second.role], { start: 0 }),
+      });
+    const result: ReturnType<typeof AutoMovieMotionHumanSocial.armWrestleRole> =
+      AutoMovieMotionHumanSocial.armWrestleRole(context);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 2);
+    assert.equal(result.errors[0]?.value, "table");
+    assert.equal(result.errors[1]?.value, "pad");
+  });
+
   test("refuses a standing role or a zero-length press before looking up the table", async () => {
     const body = await humanFixtureBody("m-average");
     const params = { ...contest, role: "winner" as const, partner: "rival" };
@@ -122,13 +156,13 @@ function seated(
   start: number,
 ) {
   const inPlace = motionActionContext(body, {}, { at: { x: 0, y: 0, z }, yaw, subject });
-  const phases = AutoMovieMotionHumanPhases.sequence(inPlace, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lower" | "touch" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(inPlace, {
     phases: [
       { name: "lower", length: 3.2, fixed: true, event: false },
       { name: "touch", length: 2.5, fixed: true, event: false },
       { name: "settle", length: 1, fixed: true, event: false },
     ],
-  });
+  }));
   const plan = AutoMovieMotionHumanAuthoring.prepare(inPlace, {
     phases,
     base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(inPlace, {
