@@ -28,7 +28,7 @@ import {
   AutoMovieMotionHumanPhases,
 } from "../../index";
 import { readMotionHumanHeld } from "../compose/motionHumanHeld";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareWardrobeFootBend } from "./prepareWardrobeFootBend";
 import { prepareWardrobeFootPlacedBend } from "./prepareWardrobeFootPlacedBend";
@@ -208,7 +208,7 @@ describe("prepareWardrobeFootSupport", () => {
     };
     const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: prepareHumanPlan(planHumanAction(placed, context), {
+      base: prepareHumanPlan(requireMotionValue(readHumanActionPlan(placed, context)), {
         name: "thread.rightLeg",
         channels: ["root", "trunk", "leftLeg", "rightLeg", "leftArm", "rightArm"],
         start: 0,

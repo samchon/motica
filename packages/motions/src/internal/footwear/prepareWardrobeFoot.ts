@@ -33,6 +33,8 @@ import type {
 } from "@automovie/interface";
 
 import type { IWardrobePropParams } from "../apparel/hands/IWardrobePropParams";
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { WARDROBE_GRIP_MISS } from "../apparel/hands/WARDROBE_GRIP_MISS";
 import { prepareWardrobeBone } from "../apparel/hands/prepareWardrobeBone";
 import { prepareWardrobeGrip } from "../apparel/hands/prepareWardrobeGrip";
@@ -273,7 +275,9 @@ export function prepareWardrobeFoot(
       ? undefined
       : AutoMovieEngineRigidTransform.prepareCompose(resting.grip)(picked.frame);
   const entryShoe: IAutoMovieRigidTransform = heldEntryShoe ?? reader.frame(context.entry.time);
-  const chair: IAutoMovieMotionHumanColliders.IExternal | undefined = prepareWardrobeFootSeat(context);
+  const seat: ReturnType<typeof prepareWardrobeFootSeat> = prepareWardrobeFootSeat(context);
+  if (!seat.success) return seat;
+  const chair: IAutoMovieMotionHumanColliders.IExternal | undefined = seat.value;
   const clearExternal: readonly IAutoMovieMotionHumanColliders.IExternal[] | undefined =
     chair === undefined || chair.shapes.length === 0 ? undefined : [chair];
   const material: ReturnType<typeof wardrobeFootMaterial> = wardrobeFootMaterial(
@@ -1688,7 +1692,13 @@ export function prepareWardrobeFoot(
         ),
         ...(prepare === undefined
           ? {}
-          : { prepare: () => prepareShown(prepare.call(source), contact) }),
+          : {
+              prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(
+                source,
+                (plan: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan =>
+                  prepareShown(plan, contact),
+              ),
+            }),
       };
     }
     function gripFrame(bones: IAutoMovieResolvedBones): IAutoMovieRigidTransform {
@@ -1779,15 +1789,16 @@ export function prepareWardrobeFoot(
       keys: posedKeys,
       ...(heelYaw === undefined ? {} : { heelYaw }),
       certify: () => {
-        const contact = prepareContact(posture, offset);
-        const shown = lay(contact);
+        const contact: IAutoMovieMotionHumanContactWindow = prepareContact(posture, offset);
+        const shown: IAutoMovieMotionHumanActionPlan = lay(contact);
         samples = undefined;
         supports = undefined;
+        // Even a round pull with no material sweep can fail an arm transport.
+        // Only an admitted transport can transfer the shoe at clearance.
+        const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(shown);
+        if (!settled.success) return { ...settled, value: null };
+        const prepared: IAutoMovieMotionHumanActionPlan = prepareShown(settled.value, contact);
         if (checkMaterial !== undefined) {
-          const prepared: IAutoMovieMotionHumanActionPlan = prepareShown(
-            shown.prepare?.() ?? shown,
-            contact,
-          );
           const activeContact: IAutoMovieMotionHumanContactWindow =
             prepared.contacts.find(
               (window: IAutoMovieMotionHumanContactWindow): boolean =>
@@ -1795,11 +1806,11 @@ export function prepareWardrobeFoot(
                 window.support.kind === "prop" &&
                 window.support.subject === params.prop,
             ) ?? contact;
-          const obstruction = checkShown(prepared, activeContact);
-          if (obstruction !== undefined) return obstruction;
-          return { success: true, value: () => prepared };
+          const obstruction: Declined | undefined = checkShown(prepared, activeContact);
+          if (obstruction !== undefined)
+            return keepWarnings<() => IAutoMovieMotionHumanActionPlan>(settled.warnings, obstruction);
         }
-        return { success: true, value: () => prepareShown(shown, contact) };
+        return { ...settled, value: (): IAutoMovieMotionHumanActionPlan => prepared };
       },
     };
     return { success: true, value };

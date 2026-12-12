@@ -16,7 +16,6 @@ import { HUMAN_ARM_CLEARANCE_DIGITS } from "../arm-clearance/HUMAN_ARM_CLEARANCE
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareHumanColliderPlacementPlace } from "../collider-placement/prepareHumanColliderPlacementPlace";
 import type { IWardrobeFootMaterialWitness } from "./IWardrobeFootMaterialWitness";
-import { prepareWardrobeFootSeat } from "./prepareWardrobeFootSeat";
 import type { IMaterialPair } from "./wardrobe-foot-material/IMaterialPair";
 
 /**
@@ -39,7 +38,7 @@ export function wardrobeFootMaterial(
   side: AutoMovieHumanSide,
   shoe: IAutoMovieMotionHumanProp,
   entryFootwear?: IAutoMovieRigidTransform,
-  chair: IAutoMovieMotionHumanColliders.IExternal | undefined = prepareWardrobeFootSeat(context),
+  chair?: IAutoMovieMotionHumanColliders.IExternal,
 ) {
   const segments = context.body.colliders.segments;
   const indexed = segments.map(({ bone }, index) => ({ bone, index }));
