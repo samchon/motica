@@ -62,13 +62,13 @@ export namespace typingWitness {
         : [], "a typing base carries the entry plants");
 
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: base
           ? part
           : AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: base ? [] : [part],
-      });
+      }));
     assert.deepEqual(plan.contacts.map(({ part, kind }) => [part, kind] as const), [
         ["leftFoot", "plant"],
         ["rightFoot", "plant"],

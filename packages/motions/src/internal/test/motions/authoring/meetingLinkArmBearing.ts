@@ -370,7 +370,7 @@ export namespace meetingLinkArmBearing {
             { name: "depart", length: 0.25, fixed: true },
             { name: "motionEnd", length: 0.5, fixed: true },
           ] : [{ name: "travel", length: change === "short" ? 1 : 2, fixed: true }] }));
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases,
             base: transport(
               context, phases, change === "bow" ? 0.5 : 0,
@@ -382,7 +382,7 @@ export namespace meetingLinkArmBearing {
               change === "shiftedStop" || change === "shiftedOrigin" || change === "turnsAtStop" ? change : "none",
             ),
             parts: [],
-          });
+          }));
         },
       });
       const later = AutoMovieMotionHumanChain.subject("actor").play({
@@ -749,13 +749,13 @@ export namespace meetingLinkArmBearing {
         height,
       );
       if (joints === undefined)
-        return AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [] });
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [] }));
       const opened: IAutoMovieMotionHumanPosture = context.entry.posture;
       const held: IAutoMovieMotionHumanPosture = {
         ...opened,
         joints: { ...opened.joints, ...joints },
       };
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [
@@ -768,7 +768,7 @@ export namespace meetingLinkArmBearing {
             ],
           })),
         ],
-      });
+      }));
     }
     function film(
       at: IAutoMovieVector3,
@@ -815,9 +815,9 @@ export namespace meetingLinkArmBearing {
               const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "stand"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [
                 { name: "stand", length: anchorEnd - (chest === undefined ? 0 : offset), fixed: true },
               ] }));
-              return AutoMovieMotionHumanAuthoring.prepare(context, {
+              return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
                 phases, base: stance(context, phases, at.y), parts: [],
-              });
+              }));
             },
           }).node,
           AutoMovieMotionHumanChain.subject("actor").play({

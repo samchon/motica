@@ -410,11 +410,11 @@ describe("step", () => {
     parts: IAutoMovieMotionHumanPreparedPart[],
     base = AutoMovieMotionHumanBase.entered(context, { phases }),
   ): ReadPosture {
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts,
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(context.body, motion);
     return (time) => read(time, [], undefined, context.entry.posture);
   }
@@ -859,11 +859,11 @@ describe("step board", () => {
       end: "boarded",
     };
     const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.board(context, request));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [],
-    });
+    }));
     const read = prepareAnkles(context, motion);
     const left: number = AutoMovieEngineBoneIndex.leftFoot;
     const lead: number = phases.time("lead");
@@ -919,11 +919,11 @@ describe("step board", () => {
         ],
       },
     };
-    const departure = AutoMovieMotionHumanAuthoring.prepare(entered, {
+    const departure: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(entered, {
       phases,
       base: requireMotionValue(AutoMovieMotionHumanStep.board(entered, request)),
       parts: [],
-    });
+    }));
     const atEntry: IAutoMovieResolvedBones =
       prepareAnkles(entered, departure)(entered.entry.time);
     for (const side of ["left", "right"] as const)
@@ -1001,7 +1001,7 @@ describe("step climb", () => {
         { name: "arrived", length: timed.settle },
       ],
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
@@ -1011,7 +1011,7 @@ describe("step climb", () => {
           end: "arrived",
         })),
       ],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     return {
       events: motion.events,
@@ -1211,11 +1211,11 @@ describe("step cross", () => {
     const props = { phases, side: "right", time: "land", by } as const;
     const step: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanStep.cross(context, props));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: step,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(
       body,
@@ -1299,7 +1299,7 @@ describe("step follow", () => {
         { name: "walking", length: 3, fixed: true },
       ],
     }));
-    const walk: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const walk: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       leader,
       {
         phases: leaderPhases,
@@ -1312,15 +1312,15 @@ describe("step follow", () => {
         })),
         parts: [],
       },
-    );
-    const still: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    ));
+    const still: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       leader,
       {
         phases: leaderPhases,
         base: AutoMovieMotionHumanBase.entered(leader, { phases: leaderPhases }),
         parts: [],
       },
-    );
+    ));
     const placed: IAutoMovieMotionHumanPlacedAction = {
       subject: leader.subject,
       name: "walk",
@@ -1377,10 +1377,10 @@ describe("step follow", () => {
     const follow: IAutoMovieMotionHumanPreparedPart = followed.value;
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(follower, { phases });
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       follower,
       { phases, base, parts: [follow] },
-    );
+    ));
     const leaderAt = AutoMovieMotionHumanEvaluator.prepareRead(body, walk);
     const followerAt = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = motionActionContext.prepareDisplay(body);
@@ -1483,11 +1483,11 @@ describe("step follow timed link", () => {
         { time: "end", posture: raised },
       ],
     }));
-    const leaderMotion = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    const leaderMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leaderPhases,
       base: leaderBase,
       parts: [arm],
-    });
+    }));
     const placed: IAutoMovieMotionHumanPlacedAction = {
       subject: leader.subject,
       name: "walk",
@@ -1646,11 +1646,11 @@ describe("step follow timed link", () => {
     assert.ok(linkedResult.success);
     const part: IAutoMovieMotionHumanPreparedPart = linkedResult.value;
     const base = AutoMovieMotionHumanBase.entered(follower, { phases });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(follower, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(follower, {
       phases,
       base,
       parts: [approach, part],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const frames = motion.inputs.map(({ target }) =>
       AutoMovieMotionHumanFrame.prepareSample(follower, { target }),
@@ -1775,20 +1775,20 @@ describe("step follow timed link", () => {
     const pair = preparedPair.value;
     const pairedLeader: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(leader, { pair });
     assert.ok(pairedLeader.success);
-    const coupledLeader = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    const coupledLeader: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leaderPairedClock,
       base: pairedLeader.value,
       parts: [],
-    });
+    }));
     const coupledLeaderRead = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       coupledLeader,
     );
-    const nominalLeader = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    const nominalLeader: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leaderPairedClock,
       base: pairedWalk,
       parts: [pairedArm],
-    });
+    }));
     const nominalLeaderRead = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       nominalLeader,
@@ -1823,11 +1823,11 @@ describe("step follow timed link", () => {
     );
     const pairedFollower: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(pairedContext, { pair });
     assert.ok(pairedFollower.success);
-    const coupledFollower = AutoMovieMotionHumanAuthoring.prepare(pairedContext, {
+    const coupledFollower: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(pairedContext, {
       phases: followerPairedClock,
       base: pairedFollower.value,
       parts: [],
-    });
+    }));
     const coupledFollowerRead = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       coupledFollower,
@@ -2527,7 +2527,7 @@ describe("step locomote lead", () => {
           },
         ],
       }));
-      const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
         context,
         {
           phases,
@@ -2539,7 +2539,7 @@ describe("step locomote lead", () => {
           })),
           parts: [],
         },
-      );
+      ));
       const lift: IAutoMovieMotionEvent = motion.events.find(({ name }) =>
         /ToeOff\d+$/.test(name),
       )!;
@@ -2643,7 +2643,7 @@ describe("step locomote turn", () => {
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: 10, fixed: true }],
     }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: requireMotionValue(AutoMovieMotionHumanStep.locomote(context, {
         ...context.params,
@@ -2657,7 +2657,7 @@ describe("step locomote turn", () => {
           { target: "turn", window: "anytime", blend: 0.1, keep: ["stanceFoot"] },
         ],
       })),
-    });
+    }));
   }
 
   test("Cut a moving gait into a turn from its displayed stance", async () => {
@@ -2800,22 +2800,22 @@ describe("step lunge", () => {
       start: "leave",
       time: "land",
     } as const;
-    const returning: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const returning: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: requireMotionValue(AutoMovieMotionHumanStep.lunge(context, { ...props, back: "back" })),
         parts: [],
       },
-    );
-    const staying: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    ));
+    const staying: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: requireMotionValue(AutoMovieMotionHumanStep.lunge(context, props)),
         parts: [],
       },
-    );
+    ));
     const display = AutoMovieMotionHumanPosture.prepareDisplay(
       body,
       context.entry.pose,
@@ -3007,11 +3007,11 @@ describe("step over", () => {
         { name: "trailToeOff", time: 1.25 },
         { name: "trailContact", time: 2 },
       ], "the named crossing instants are the authored seconds");
-    const prepared = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: crossing,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, prepared);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const pose = (time: number): IAutoMoviePose =>
@@ -3195,11 +3195,11 @@ describe("step profile medium", () => {
     }));
     function pitch(gait: IAutoMovieMotionHumanStep.IPreparedLocomotion): number {
       const base = requireMotionValue(gait.place({ phases: clock, start: "walk", end: "hold" }));
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: clock,
         base,
         parts: [],
-      });
+      }));
       return AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(
         calm.end / 2,
         [],
@@ -3306,11 +3306,11 @@ describe("step short", () => {
       start: "walk",
       end: "end",
     }));
-    const plan = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
     const sample = (time: number) => read(
       time,
@@ -3475,11 +3475,11 @@ describe("step shuffle", () => {
     };
     type ReadPosture = (time: number) => IAutoMovieMotionHumanPosture;
     function compose(part: IAutoMovieMotionHumanPreparedPart, clock: IAutoMovieMotionHumanPhases<string> = phases, owner = context): ReadPosture {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(owner, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(owner, {
         phases: clock,
         base: AutoMovieMotionHumanBase.entered(owner, { phases: clock }),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time) => read(time, [], undefined, owner.entry.posture);
     }
@@ -4303,9 +4303,9 @@ describe("step slip", () => {
                 { name: "walk", length: walk.end, fixed: true },
                 { name: "settle", length: 0.3, fixed: true },
               ] }));
-              return AutoMovieMotionHumanAuthoring.prepare(context, {
+              return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
                 phases, base: requireMotionValue(walk.place({ phases, start: "start", end: "settle" })), parts: [],
-              });
+              }));
             },
           });
       const first: AutoMovieMotionHumanChain = continuation?.afterReady === true
@@ -4318,7 +4318,7 @@ describe("step slip", () => {
               }));
               const uphill: boolean = continuation?.uphill === true;
               if (uphill || continuation?.velocity !== undefined)
-                return AutoMovieMotionHumanAuthoring.prepare(context, {
+                return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
                   phases,
                   base: {
                     ...AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -4330,7 +4330,7 @@ describe("step slip", () => {
                   },
                   parts: [translatingRoot(context, phases,
                     continuation?.velocity ?? AutoMovieEngineVector3.scale(expectedRate, -1))],
-                });
+                }));
               return AutoMovieMotionHumanAuthoring.prepareResult(context, {
                 phases,
                 base: AutoMovieMotionHumanStep.slip(context, { phases, plane: surface, friction: coefficient }),
@@ -4570,12 +4570,12 @@ describe("carrier prepared dock transfer", () => {
       otherLead,
     ));
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [],
         decisive: cues.trailContact,
-      });
+      }));
     assert.deepEqual(motion.inputs.map(({ target }) => target), [
         { type: "root", entity: "platform" },
         { type: "root", entity: "deck" },

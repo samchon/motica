@@ -98,7 +98,7 @@ export namespace stockCourtPassFixture {
       occupied.add(`${side}Arm`);
       occupied.add(`${side}Hand`);
     }
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: {
         ...base,
@@ -112,7 +112,7 @@ export namespace stockCourtPassFixture {
       },
       parts: [],
       yields: [...occupied],
-    });
+    }));
   }
 }
 

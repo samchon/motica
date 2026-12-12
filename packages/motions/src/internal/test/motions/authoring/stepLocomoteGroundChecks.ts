@@ -114,11 +114,11 @@ export namespace stepLocomoteGroundChecks {
           { name: "hold", length: 0.2, fixed: true },
         ],
       }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: requireMotionValue(planned.place({ phases, start: "start", end: "hold" })),
       parts: [],
-    });
+    }));
   }
 
   /** Prepare reads of the bones that the placed walk displays. */

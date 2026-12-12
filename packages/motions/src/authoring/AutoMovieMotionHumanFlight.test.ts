@@ -182,11 +182,11 @@ describe("fall", () => {
     assert.deepEqual([part.ends?.kind, part.contacts.length], ["airborne", 0], "touchdown leaves landing support to the next part");
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(high, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(high, {
         phases,
         base: part,
         parts: [],
-      }),
+      })),
     );
     const posture = (t: number): IAutoMovieMotionHumanPosture => read(
       t,
@@ -430,7 +430,7 @@ describe("flight", () => {
       parts: readonly IAutoMovieMotionHumanPreparedPart[] = [],
     ): (time: number) => IAutoMovieMotionHumanPosture {
       const motion: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts });
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts }));
       const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
         AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number): IAutoMovieMotionHumanPosture =>
@@ -736,11 +736,11 @@ describe("flight dive lineup", () => {
       start: "lined",
       stop: "stopped",
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: launch,
       parts: [dry, wet],
-    });
+    }));
     const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const bones = (t: number): IAutoMovieResolvedBones => body.poseResolution.resolveMap(
@@ -943,7 +943,7 @@ describe("flight feet first immersion", () => {
       stop: "stopped",
       keys: [{ time: "shapeKey", posture: shape }],
     }));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
@@ -951,7 +951,7 @@ describe("flight feet first immersion", () => {
         parts: [part],
         decisive: "waterEntry",
       },
-    );
+    ));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const atHit: IAutoMovieResolvedBones = bonesAt(entry.time);
     const hipAtHit: IAutoMovieVector3 = atHit[hipIndex]!.worldPosition;
@@ -1416,19 +1416,19 @@ describe("flight mat arrival", () => {
     assert.deepEqual(released.events, landing.events);
     const onlyAir = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: fall,
         parts: [],
-      }),
+      })),
     );
     const supported = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: fall,
         parts: [landing],
-      }),
+      })),
     );
     const shown = (t: number): IAutoMovieMotionHumanPosture => supported(
       t,
@@ -1854,7 +1854,7 @@ describe("flight neutral", () => {
   ): (t: number) => IAutoMovieMotionHumanPosture {
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       context.body,
-      AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts }),
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts })),
     );
     return (t: number): IAutoMovieMotionHumanPosture => read(
       t,
@@ -1972,11 +1972,11 @@ describe("flight one foot support", () => {
         velocity: into,
       },
     ));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: coast,
       parts: [support, departed],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const shown = (t: number): IAutoMovieMotionHumanPosture => read(
       t,
@@ -2019,11 +2019,11 @@ describe("flight one foot support", () => {
       AutoMovieMotionHumanAuthoring.over(context, [terminalCoast]),
       { ...props, phases: terminalPhases, end: "end" },
     ));
-    const terminalMotion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const terminalMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: terminalPhases,
       base: terminalCoast,
       parts: [terminalSupport],
-    });
+    }));
     const take = new AutoMovieMotionHumanPerformance({
       seed: "terminal foot support",
       performers: [{
@@ -2069,11 +2069,11 @@ describe("flight one foot support", () => {
       const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "hold", length: 1, fixed: true, event: false }],
       }));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
-      });
+      }));
     }
 
     function socket(bones: IAutoMovieResolvedBones, key: AutoMovieHumanoidSocket): IAutoMovieVector3 {
@@ -2111,11 +2111,11 @@ describe("flight one foot transitions", () => {
     base: IAutoMovieMotionHumanPreparedPart,
     parts: readonly IAutoMovieMotionHumanPreparedPart[] = [],
   ): (time: number) => IAutoMovieMotionHumanPosture {
-    const action = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const action: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts,
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(context.body, action);
     return (time: number): IAutoMovieMotionHumanPosture => read(
       time,
@@ -2463,11 +2463,11 @@ describe("flight transitions", () => {
     ));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: part,
         parts: [],
-      }),
+      })),
     );
     const shown = (t: number): IAutoMovieMotionHumanPosture =>
       read(t, [], undefined, context.entry.posture);
@@ -2536,11 +2536,11 @@ describe("flight transitions", () => {
         nclose(part.events[1]!.time, stopped, 1e-12), "event times follow the measured speed and braking");
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: part,
         parts: [],
-      }),
+      })),
     );
     const y = (t: number): number => read(
       t,
@@ -2684,11 +2684,11 @@ describe("flight transitions", () => {
       nclose(part.contacts[2]!.start * phases.end, timed.touchdown, 1e-12), "the grip and the prop track end at the measured release");
     const show = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(posed, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(posed, {
         phases,
         base: part,
         parts: [],
-      }),
+      })),
     );
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const timeInSwing: number = timed.release / 2;
@@ -2807,11 +2807,11 @@ describe("flight transitions", () => {
       ], [["closed", "apex", "opened"], 0, "airborne"], "flight publishes shape instants and has no contact");
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: part,
         parts: [],
-      }),
+      })),
     );
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const centre = AutoMovieEngineKinematics.prepareResolveAutoMovieCenterOfMassPlace(
@@ -2824,9 +2824,9 @@ describe("flight transitions", () => {
     const at = (t: number): IAutoMovieVector3 => centre(bones(t));
     const start: IAutoMovieVector3 = at(0);
     const automatic: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
-      AutoMovieMotionHumanEvaluator.prepareRead(body, AutoMovieMotionHumanAuthoring.prepare(context, {
+      AutoMovieMotionHumanEvaluator.prepareRead(body, requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases, base: turn.part, parts: [],
-      }));
+      })));
     for (const share of [0.73, 0.09, 0.43, 0.91]) {
       const time: number = share * phases.end;
       const position: IAutoMovieVector3 = at(time);
@@ -3150,12 +3150,12 @@ describe("water entry", () => {
       start: "linedUp",
       stop: "stopped",
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: part,
       parts: [],
       decisive: "waterEntry",
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     function bonesAt(t: number): IAutoMovieResolvedBones {
       return body.poseResolution.resolveMap(
@@ -3330,7 +3330,7 @@ describe("perform flight rotation", () => {
         { name: "air", length: END - START, fixed: true, event: false },
       ],
     }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, {
         phases: requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [wait] })),
@@ -3348,7 +3348,7 @@ describe("perform flight rotation", () => {
       interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stop", window: "anytime", blend: 0.25 }],
       })),
-    });
+    }));
   }
 
   function hold(
@@ -3357,11 +3357,11 @@ describe("perform flight rotation", () => {
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1, fixed: true, event: false }],
     }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [],
-    });
+    }));
   }
 
   function checkJoints(
@@ -3548,14 +3548,14 @@ describe("perform flight successor landing", () => {
             const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "ready", length: takeoff, fixed: true }],
             }));
-            return AutoMovieMotionHumanAuthoring.prepare(context, {
+            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
               parts: [],
               interrupts: {
                 air: [{ kind: "inertialize", window: { start: 1, end: 1 }, entry: 0, blend: 0 }],
               },
-            });
+            }));
           },
         })
         .until({ type: "share", ratio: 1 })
@@ -3579,14 +3579,14 @@ describe("perform flight successor landing", () => {
               channels: ["trunk", "leftLeg", "rightLeg"],
               keys: [{ time: "start", posture }, { time: "end", posture }],
             }));
-            return AutoMovieMotionHumanAuthoring.prepare(context, {
+            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base,
               parts: [requireMotionValue(AutoMovieMotionHumanFlight.arc(
                 AutoMovieMotionHumanAuthoring.over(context, [base]),
                 { phases, start: "start", end: "end", velocity: { x: 0, y: speed, z: 0 } },
               ))],
-            });
+            }));
           },
         })
         .play({
@@ -3596,7 +3596,7 @@ describe("perform flight successor landing", () => {
             const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "receive"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "receive", length: absorption, fixed: true }],
             }));
-            return AutoMovieMotionHumanAuthoring.prepare(context, {
+            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base: requireMotionValue(AutoMovieMotionHumanFlight.land(context, {
                 phases,
@@ -3605,7 +3605,7 @@ describe("perform flight successor landing", () => {
                 feet: "both",
               })),
               parts: [],
-            });
+            }));
           },
         })
         .play({
@@ -3615,11 +3615,11 @@ describe("perform flight successor landing", () => {
             const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "settled"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "settled", length: 0.25, fixed: true }],
             }));
-            return AutoMovieMotionHumanAuthoring.prepare(context, {
+            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
               parts: [],
-            });
+            }));
           },
         }).node,
     });
