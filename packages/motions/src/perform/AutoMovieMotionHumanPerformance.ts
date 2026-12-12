@@ -16,7 +16,6 @@ import type {
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanSimulation,
   IAutoMovieMotionHumanSimulationWindow,
-  IAutoMovieMotionHumanTether,
   IAutoMovieMotionTarget,
   IAutoMoviePerformanceMode,
   IAutoMoviePose,
@@ -418,12 +417,12 @@ export class AutoMovieMotionHumanPerformance
    *
    * @param subject The prop the line runs from.
    * @param id The line's id on that prop.
-   * @returns The reader of the line as it lies from film seconds.
+   * @returns The line's reader or the findings that prevented its binding.
    */
   public tether(
     subject: string,
     id: string,
-  ): (t: number) => IAutoMovieMotionHumanTether.ISpan {
+  ): ReturnType<typeof prepareHumanTetherSpan> {
     return prepareHumanTetherSpan(this.resolved, subject, id);
   }
 

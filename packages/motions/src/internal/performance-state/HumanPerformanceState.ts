@@ -16,6 +16,7 @@ import type {
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanTether,
   IAutoMovieMotionHumanPropFlight,
   IAutoMovieMotionHumanSegment,
   IAutoMovieRigidTransform,
@@ -79,7 +80,7 @@ import { sourceHumanLayers } from "../performance-layers/sourceHumanLayers";
 import {
   resolveHumanPerformanceSchedule,
 } from "../performance-schedule/resolveHumanPerformanceSchedule";
-import { listHumanTethersForProp } from "../tethered-props/listHumanTethersForProp";
+import { prepareHumanTetherLine } from "../tethered-props/prepareHumanTetherLine";
 import type { IHumanPerformanceBuildOptions } from "./IHumanPerformanceBuildOptions";
 import type { IHumanPerformanceState } from "./IHumanPerformanceState";
 import type { IHumanPlacementSession } from "./IHumanPlacementSession";
@@ -287,6 +288,8 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     const { props, holds, diagnostics }: IInitialHumanPropCustody =
       options?.initialProps ?? prepareInitialHumanPropCustody(input);
     this.diagnostics.push(...diagnostics);
+    const incoming: IAutoMovieMotionHumanPerformanceState.ITethered[][] =
+      props.map((): IAutoMovieMotionHumanPerformanceState.ITethered[] => []);
     this.props = props.map(
       (
         prop: IAutoMovieMotionHumanProp,
@@ -297,7 +300,7 @@ export class HumanPerformanceState implements IHumanPerformanceState {
           prop,
           sharedCarry: [],
           driven: prepareHumanDrivenProp(prop.subject),
-          tethered: listHumanTethersForProp(prop, props),
+          tethered: incoming[index]!,
           writers: (refuseTrack): readonly IAutoMovieMotionHumanPerformanceState.IWriter[] =>
             collectHumanObjectWriters(this, prop, refuseTrack),
           travel: (t: number): Record<string, number> | undefined =>
@@ -319,6 +322,18 @@ export class HumanPerformanceState implements IHumanPerformanceState {
         return state;
       },
     );
+    for (const state of this.props) {
+      if (state.prop.tethers === undefined) continue;
+      state.lines = state.prop.tethers.map(
+        (tether: IAutoMovieMotionHumanTether): ReturnType<typeof prepareHumanTetherLine> => {
+          const line: ReturnType<typeof prepareHumanTetherLine> = prepareHumanTetherLine(this, state, tether);
+          this.diagnostics.push(...(line.warnings ?? []));
+          if (line.success) incoming[indexed.props.get(tether.to.prop)!]!.push(line.value);
+          else this.diagnostics.push(...line.errors);
+          return line;
+        },
+      );
+    }
     for (const state of this.props)
       state.display = prepareHumanPerformancePropDisplay(this, state);
     indexSharedCarry(input, this);

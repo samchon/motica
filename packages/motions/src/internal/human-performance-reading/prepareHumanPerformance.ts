@@ -19,7 +19,6 @@ import { indexHumanGripSources } from "../prop-custody/indexHumanGripSources";
 import { prepareSelectFixedHumanCustody } from "../prop-custody/prepareSelectFixedHumanCustody";
 import { prepareSelectHumanFlight } from "../prop-custody/prepareSelectHumanFlight";
 import { solveHumanPerformanceSoft } from "../soft-prop-boundary/solveHumanPerformanceSoft";
-import { beginHumanTether } from "../tethered-props/beginHumanTether";
 import { prepareSweep } from "./human-prop-flight/prepareSweep";
 import type { IGripSeats } from "./prepare-human-performance/IGripSeats";
 import { placeGripArrivals } from "./prepare-human-performance/placeGripArrivals";
@@ -47,14 +46,7 @@ export function prepareHumanPerformance(
   self: IHumanPerformanceState,
 ): readonly IAutoMovieInteractionEvent[] {
   for (const { tethered } of self.props)
-    for (const tied of tethered) {
-      try {
-        tied.start = beginHumanTether(self, tied.tether);
-      } catch (error) {
-        if (!(isHumanMotionAbort(error))) throw error;
-        recordHumanRefusal(self, error);
-      }
-    }
+    for (const tied of tethered) tied.start = tied.begin();
   // Every action is placed, so each carried prop's declarations are indexed
   // once before any grip is seated.
   const carried: ReadonlySet<string> = new Set(

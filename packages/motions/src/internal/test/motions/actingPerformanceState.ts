@@ -16,9 +16,6 @@ import {
   readProvisionalHumanObjectTravel,
 } from "../../object-articulation/readProvisionalHumanObjectTravel";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
-import {
-  beginHumanTether,
-} from "../../tethered-props/beginHumanTether";
 import { standingPerformanceState } from "./standingPerformanceState";
 
 /**
@@ -74,7 +71,7 @@ export async function actingPerformanceState(
     prop.writers = () => writers;
     prop.travel = (t) => readProvisionalHumanObjectTravel(writers, t);
     for (const tied of prop.tethered)
-      tied.start = beginHumanTether(state, tied.tether);
+      tied.start = tied.begin();
   }
   return state;
 }

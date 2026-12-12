@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanProp,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -13,23 +15,23 @@ import type { HumanTetherPointReader } from "./HumanTetherPointReader";
 import { refuseHumanTether as refuse } from "./refuseHumanTether";
 
 /** Bind a prop's named local point to its later world frame. */
-export function prepareHumanTetherPoint(owner: IAutoMovieMotionHumanProp, id: string): HumanTetherPointReader {
+export function prepareHumanTetherPoint(owner: IAutoMovieMotionHumanProp, id: string): IAutoMovieResult<HumanTetherPointReader, IAutoMovieMotionError, null> {
   const site: IAutoMovieAffordance | undefined = owner.affordances?.find(
     (a: IAutoMovieAffordance): boolean => a.id === id,
   );
-  return (frame: IAutoMovieRigidTransform): IAutoMovieVector3 => {
-    if (site === undefined)
-      throw refuse(
+  if (site === undefined)
+    return refuse(
         "tether",
         id,
         `the prop ${owner.subject} declares no point named ${id}`,
       );
-    return AutoMovieEngineVector3.add(
+  return { success: true, value: (frame: IAutoMovieRigidTransform): IAutoMovieVector3 =>
+    AutoMovieEngineVector3.add(
       frame.position,
       AutoMovieEngineQuaternion.rotateVector(
         frame.rotation,
         site.frame.translation,
       ),
-    );
+    ),
   };
 }

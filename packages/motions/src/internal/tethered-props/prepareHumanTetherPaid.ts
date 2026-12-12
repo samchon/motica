@@ -9,20 +9,19 @@ import type { IHumanPerformanceState } from "../performance-state/IHumanPerforma
 import {
   prepareBeginHumanTether as prepareBegin,
 } from "./prepareBeginHumanTether";
-import { requireHumanTetherProp as prop } from "./requireHumanTetherProp";
 
 /** Read driver travel after the tether's first active articulation. */
 export function prepareHumanTetherPaid(
   self: IHumanPerformanceState,
   length: IAutoMovieMotionHumanTetherDriven,
-  tied: IAutoMovieMotionHumanPerformanceState.ITethered | undefined,
-  owner: IAutoMovieMotionHumanProp = prop(self, length.articulation.prop),
+  tied: Pick<IAutoMovieMotionHumanPerformanceState.ITethered, "start">,
+  owner: IAutoMovieMotionHumanProp,
+  begin: () => number = prepareBegin(self, owner, length.articulation.point),
 ): (t: number) => number {
   const { point }: IAutoMovieMotionHumanTetherDriven["articulation"] =
     length.articulation;
   const state: ReturnType<typeof prepareHumanObjectState> =
     prepareHumanObjectState(self, owner);
-  const begin: () => number = prepareBegin(self, owner, point);
   return (t: number): number =>
-    (tied?.start ?? begin()) > t ? 0 : (state(t)[point] ?? 0);
+    (tied.start ?? begin()) > t ? 0 : (state(t)[point] ?? 0);
 }

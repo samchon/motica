@@ -2,7 +2,6 @@ import type { Prop } from "../../Prop";
 import { createHumanMotionAbort } from "../../../human-refusal-diagnostics/humanMotionAbort";
 
 export function admitDisplayPropFrame(state: Prop): void {
-  state.display?.refuse?.();
   if (
     state.tethered.length !== 0 ||
     (state.prop.motion === undefined &&
