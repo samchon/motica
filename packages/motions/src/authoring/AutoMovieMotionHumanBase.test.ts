@@ -6736,6 +6736,26 @@ describe("base seated carrier", () => {
  * @evidence contracts/development/testing.md#independent-expectations Expectations are the route's own measure, exact time-shift and translation relations, the target frame's heading and position, and the documented pace order, never stored outputs.
  */
 describe("base travel", () => {
+  /** A grip without its prop cannot certify a walk or its custody windows. */
+  test("reports an absent carried pole at the opening grip", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, {
+      offset: 3,
+      holds: { right: "pole" },
+    });
+    const routed: ReturnType<typeof AutoMovieMotionHumanBase.route> =
+      AutoMovieMotionHumanBase.route(context, {
+        target: frame({ x: 0, y: 0, z: 2 }, 0),
+      });
+    assert.equal(routed.success, false);
+    assert.equal(routed.value, null);
+    const finding: IAutoMovieMotionError = readMotionFinding(routed);
+    assert.deepEqual(
+      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      ["affordance", "prop", "pole", 3],
+    );
+  });
+
   /** A slot can follow the complete speed marks before a refused stop. */
   test("retains walking steps through the last admitted station mark", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
