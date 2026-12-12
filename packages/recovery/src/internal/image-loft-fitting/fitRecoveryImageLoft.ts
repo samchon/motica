@@ -13,6 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
 import { terminateRecovery } from "../operation-results/terminateRecovery";
 import {
   createRecoveryImageDirectionSolver,
@@ -267,9 +268,10 @@ export function fitRecoveryImageLoft(
       callback = true;
       options.onProgress?.("image-profile-candidate", spans, policy.maxSpans);
       callback = false;
-      if (pollRecoveryCancellation(cancellation))
-        return terminateRecovery(operator, "cancelled", ["Cancelled before fit transfer"]);
+      const cancelled: boolean = pollRecoveryCancellation(cancellation);
       if (residual > policy.maximumResidualPx) {
+        if (cancelled)
+          return terminateRecovery(operator, "cancelled", ["Cancelled before fit transfer"]);
         last = `support residual ${residual} px`;
         continue;
       }
@@ -321,6 +323,7 @@ export function fitRecoveryImageLoft(
           diagnostics,
         },
         diagnostics,
+        cancelled ? [recoveryFinding(operator, "cancelled", "Cancelled before fit transfer")] : [],
       );
     }
     throw new Error(

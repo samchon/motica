@@ -147,13 +147,27 @@ export function resumeRecoveryContours<
       targets: [],
     };
     const { sections, fits }: IAutoMovieRecoveryContourResume<Format> = value;
+    function publish(coverage: IAutoMovieRecoveryResult.Coverage): IAutoMovieRecoveryResult<IAutoMovieRecoveryContourResume<Format>> {
+      return completeRecovery(
+        operator,
+        coverage,
+        value,
+        [
+          "Caller source/selection/artifact identities were compared, not hashed; actual original policies remain caller-attested",
+          "Original publication indices remain in original artifacts; patchCurveIndex addresses only the new fits array",
+          "Only failed targets were fitted; original coefficient degrees, rational weights, actual phase widths, units and directions remain untouched external byte references",
+          "Complete qualifies requested patch tolerance only; normal curve correctness, material correspondence, smooth surface error and transverse jets are not inferred",
+        ],
+        findings,
+      );
+    }
     function interrupted(
       failure: IAutoMovieResult.IFailure<unknown, IAutoMovieRecoveryError>,
     ): IAutoMovieRecoveryResult<IAutoMovieRecoveryContourResume<Format>> {
-      return interruptedRecovery(operator, {
-        ...failure,
-        value: sections.length === 0 ? null : value,
-      });
+      if (sections.length === 0)
+        return interruptedRecovery(operator, { ...failure, value: null });
+      findings.push(...(failure.warnings ?? []), ...failure.errors);
+      return publish("partial");
     }
     for (const [sectionIndex, saved] of input.savedSections.entries()) {
       stopped = checkpoint();
@@ -393,20 +407,7 @@ export function resumeRecoveryContours<
         !target.outcome.success ||
         !fits[target.outcome.patchCurveIndex]!.toleranceMet,
     );
-    const result: IAutoMovieRecoveryResult<IAutoMovieRecoveryContourResume<Format>> = completeRecovery(
-      operator,
-      partial ? "partial" : "complete",
-      value,
-      [
-        "Caller source/selection/artifact identities were compared, not hashed; actual original policies remain caller-attested",
-        "Original publication indices remain in original artifacts; patchCurveIndex addresses only the new fits array",
-        "Only failed targets were fitted; original coefficient degrees, rational weights, actual phase widths, units and directions remain untouched external byte references",
-        "Complete qualifies requested patch tolerance only; normal curve correctness, material correspondence, smooth surface error and transverse jets are not inferred",
-      ],
-    );
-    return result.success && findings.length > 0
-      ? { ...result, success: false, type: "partial", errors: findings }
-      : result;
+    return publish(partial ? "partial" : "complete");
   } catch (failure: unknown) {
     return terminateRecovery(
       operator,

@@ -22,6 +22,7 @@ import type {
 } from "@automovie/interface";
 
 import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoverySectionFindings } from "../operation-results/recoverySectionFindings";
 import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
@@ -168,7 +169,10 @@ export function observeRecoverySections<
       spans: number = 0;
     const coordinates: number[] = [...input.coordinatesMm];
     let terminals: IAutoMovieRecoverySourceTerminal[] | undefined;
-    function observation(): AutoMovieRecoveryCurveData<IAutoMovieRecoverySections, Format> {
+    function observation(
+      coverage: IAutoMovieRecoveryResult.Coverage,
+      failure?: IAutoMovieResult.IFailure<unknown, IAutoMovieRecoveryError>,
+    ): IAutoMovieRecoveryResult<AutoMovieRecoveryCurveData<IAutoMovieRecoverySections, Format>> {
       const value: IAutoMovieRecoverySections = {
         name: input.name,
         axis: [...input.axis],
@@ -191,12 +195,34 @@ export function observeRecoverySections<
         summary: { sections: sections.length, observations, spans },
         ...(terminals === undefined ? {} : { terminals }),
       };
-      return convertRecoveryCurveBundle(value, options.curveFormat);
+      return completeRecovery(
+        operator,
+        coverage,
+        convertRecoveryCurveBundle(value, options.curveFormat),
+        [
+          "Selected plane observations only; no intervening topology, source surface fidelity or anatomical correspondence is established",
+          ...reports.flatMap(
+            (report: IAutoMovieRecoverySections["reports"][number]): string[] =>
+              report.diagnostics,
+          ),
+          ...(terminals?.flatMap(
+            (terminal: IAutoMovieRecoverySourceTerminal): string[] =>
+              terminal.diagnostics,
+          ) ?? []),
+        ],
+        [
+          ...recoverySectionFindings(reports, "sections"),
+          ...(failure?.warnings ?? []),
+          ...(failure?.errors ?? []),
+        ],
+      );
     }
     function interrupted(
       failure: IAutoMovieResult.IFailure<unknown, IAutoMovieRecoveryError>,
     ): IAutoMovieRecoveryResult<AutoMovieRecoveryCurveData<IAutoMovieRecoverySections, Format>> {
-      return interruptedRecovery(operator, { ...failure, value: sections.length === 0 ? null : observation() });
+      return sections.length === 0
+        ? interruptedRecovery(operator, { ...failure, value: null })
+        : observation("partial", failure);
     }
     for (
       let planeIndex: number = 0;
@@ -357,31 +383,7 @@ export function observeRecoverySections<
           !terminal.singleTipQualified,
       ) ??
         false);
-    const complete = completeRecovery(
-      operator,
-      partial ? "partial" : "complete",
-      observation(),
-      [
-        "Selected plane observations only; no intervening topology, source surface fidelity or anatomical correspondence is established",
-        ...reports.flatMap(
-          (report: IAutoMovieRecoverySections["reports"][number]): string[] =>
-            report.diagnostics,
-        ),
-        ...(terminals?.flatMap(
-          (terminal: IAutoMovieRecoverySourceTerminal): string[] =>
-            terminal.diagnostics,
-        ) ?? []),
-      ],
-    );
-    const errors: IAutoMovieRecoveryError[] = reports.flatMap((report, index) =>
-      (report.findings ?? []).map((finding): IAutoMovieRecoveryError => ({
-        ...finding,
-        path: finding.path.replace(/^\$input/, `$input.sections[${index}]`),
-      })),
-    );
-    return complete.success && errors.length > 0
-      ? { ...complete, success: false, type: "partial", errors }
-      : complete;
+    return observation(partial ? "partial" : "complete");
   } catch (error: unknown) {
     return terminateRecovery(
       operator,

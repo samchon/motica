@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
 import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
@@ -64,15 +65,15 @@ export function observeRecoveryPolyline<
     const fit: IAutoMoviePolylineFit = fitted.value!;
     const value: AutoMovieRecoveryCurveData<IAutoMoviePolylineFit, Format> =
       convertRecoveryCurveBundle(fit, options.curveFormat);
-    if (pollRecoveryCancellation(cancellation))
-      return terminateRecovery(operator, "cancelled", ["Cancelled before coefficient return"]);
-    if (!fitted.success) {
-      const errors: readonly IAutoMovieRecoveryError[] = fitted.errors;
-      return { success: false, value, errors, operator, type: "partial" };
+    let cancelled: boolean = pollRecoveryCancellation(cancellation);
+    if (!cancelled && fitted.success) {
+      options.onProgress?.("polyline-fit", 1, 1);
+      cancelled = pollRecoveryCancellation(cancellation);
     }
-    options.onProgress?.("polyline-fit", 1, 1);
-    if (pollRecoveryCancellation(cancellation))
-      return terminateRecovery(operator, "cancelled", ["Cancelled before coefficient return"]);
+    const findings: IAutoMovieRecoveryError[] = [...(fitted.warnings ?? [])];
+    if (!fitted.success) findings.push(...fitted.errors);
+    if (cancelled)
+      findings.push(recoveryFinding(operator, "cancelled", "Cancelled before coefficient return"));
     return completeRecovery(
       operator,
       fit.toleranceMet ? "complete" : "partial",
@@ -80,6 +81,7 @@ export function observeRecoveryPolyline<
       fit.toleranceMet
         ? []
         : ["The requested finite-polyline tolerance remains unresolved"],
+      findings,
     );
   } catch (error) {
     return terminateRecovery(

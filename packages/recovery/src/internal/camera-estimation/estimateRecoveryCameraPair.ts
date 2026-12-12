@@ -113,7 +113,6 @@ export function estimateRecoveryCameraPair(
     if (!estimated.success) return interruptedRecovery(operator, estimated);
     const value: IAutoMovieRecoveryCameraPairEstimate = estimated.value;
     const finished: ReturnType<typeof checkpoint> = checkpoint("observations-ready", 1, 1);
-    if (finished?.success === false) return interruptedRecovery(operator, { ...finished, value });
     return completeRecovery(
       operator,
       "partial",
@@ -125,6 +124,7 @@ export function estimateRecoveryCameraPair(
         "Supplied intrinsics and scene rigidity are assertions; metric scale, unseen geometry and a recovered surface remain unobserved",
         "Deterministic sampling targets and local fit residuals do not establish physical correspondence truth or estimated covariance",
       ],
+      [...(estimated.warnings ?? []), ...(finished?.success === false ? finished.errors : [])],
     );
   } catch (error: unknown) {
     return terminateRecovery(

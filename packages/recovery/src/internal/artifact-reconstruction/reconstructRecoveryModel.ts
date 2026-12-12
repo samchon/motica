@@ -10,6 +10,8 @@ import type {
 } from "@automovie/interface";
 
 import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
+import { recoverySectionFindings } from "../operation-results/recoverySectionFindings";
 import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
@@ -59,11 +61,11 @@ export function reconstructRecoveryModel(
       canonical,
       { observeWork: options.observeWork },
     );
-    if (pollRecoveryCancellation(cancellation))
-      return terminateRecovery(operator, "cancelled", ["Cancelled before publication"]);
-    options.onProgress?.("reconstruction", 1, 1);
-    if (pollRecoveryCancellation(cancellation))
-      return terminateRecovery(operator, "cancelled", ["Cancelled before publication"]);
+    let cancelled: boolean = pollRecoveryCancellation(cancellation);
+    if (!cancelled) {
+      options.onProgress?.("reconstruction", 1, 1);
+      cancelled = pollRecoveryCancellation(cancellation);
+    }
     const membership: IAutoMovieRecoveryDomainLedger = describeRecoveryDomains(
       canonical,
       value,
@@ -73,14 +75,9 @@ export function reconstructRecoveryModel(
       ...membership.diagnostics,
     ];
     const contourFindings: readonly IAutoMovieRecoveryError.IGeometry[] = value.contourFindings ?? [];
-    const errors: IAutoMovieRecoveryError[] = [
-      ...contourFindings.filter(({ severity }) => severity === "error"),
-      ...canonical.reports.flatMap((report, index) =>
-        (report.findings ?? []).map((finding): IAutoMovieRecoveryError => ({
-          ...finding,
-          path: finding.path.replace(/^\$input/, `$input.reports[${index}]`),
-        })),
-      ),
+    const findings: IAutoMovieRecoveryError[] = [
+      ...contourFindings,
+      ...recoverySectionFindings(canonical.reports, "reports"),
     ];
     const omitted: boolean =
       input.topologyGaps.length > 0 ||
@@ -100,7 +97,6 @@ export function reconstructRecoveryModel(
           member.admitted !== true,
       ) ||
       value.unresolved.length > 0 ||
-      errors.length > 0 ||
       contourFindings.length > 0 ||
       value.tensorReports.some(
         (report: (typeof value.tensorReports)[number]): boolean =>
@@ -113,28 +109,18 @@ export function reconstructRecoveryModel(
           !report.observationComplete ||
           report.unrepresentedDomains.length > 0,
       );
+    if (cancelled)
+      findings.push(recoveryFinding(operator, "cancelled", "Cancelled before publication"));
     const result: IAutoMovieRecoveryResult<IAutoMovieRecoveryReconstructedModel> = completeRecovery(
       operator,
       partial ? "partial" : "complete",
       { ...value, membership },
       diagnostics,
+      findings,
     );
-    const warnings: IAutoMovieRecoveryError[] = [
-      ...(result.warnings ?? []),
-      ...contourFindings.filter(({ severity }) => severity === "warning"),
-    ];
-    const advice = warnings.length === 0 ? {} : { warnings };
-    if (errors.length === 0) return { ...result, ...advice };
-    if (value.model.parts.length === 0 && value.construction.length === 0)
-      return { success: false, operator, type: "refused", value: null, errors, ...advice };
-    return {
-      success: false,
-      operator,
-      type: "partial",
-      value: { ...value, membership },
-      errors,
-      ...advice,
-    };
+    if (!result.success && value.model.parts.length === 0 && value.construction.length === 0)
+      return { ...result, type: cancelled ? "cancelled" : "refused", value: null };
+    return result;
   } catch (failure: unknown) {
     return terminateRecovery(
       operator,

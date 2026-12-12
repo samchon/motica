@@ -265,19 +265,18 @@ export function fitRecoveryImageSupportLoft(
           },
       };
       if (pollRecoveryCancellation(cancellation))
-        return interruptedRecovery(operator, { success: false, value,
-          errors: [...recoveryCancellation("support-fit-transfer").errors, ...errors], warnings });
-      if (!realized.success || value === null)
+        errors.unshift(...recoveryCancellation("support-fit-transfer").errors);
+      if (value === null)
         return interruptedRecovery(operator, { success: false, value, errors, warnings });
-      const completed: IAutoMovieRecoveryResult<IAutoMovieRecoverySupportFit> = completeRecovery(
+      return completeRecovery(
         operator, "partial", value,
         [
           "Finite-view convex section approximation with supplied cameras and asserted rigidity; hidden concavity, caps and interior remain unobserved",
           "Common-domain interpolation and fitted supports are conditional on segmentation/calibration; true enclosure is not certified",
           "Boundary events and canonical incidence are binary64 numerical constructions, not interval certificates",
         ],
+        [...errors, ...warnings],
       );
-      return { ...completed, warnings: [...(completed.warnings ?? []), ...warnings] };
     }
     throw new Error(`support-fit-budget-exhausted: ${last}`);
   } catch (failure: unknown) {

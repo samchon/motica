@@ -103,7 +103,6 @@ export function estimateRecoveryCameraScene(
         : interruptedRecovery(operator, scene);
     const value: IAutoMovieRecoveryCameraSceneEstimate = scene.value;
     const finished: ReturnType<typeof checkpoint> = checkpoint("camera-scene-ready", 1, 1);
-    if (finished?.success === false) return interruptedRecovery(operator, { ...finished, value });
     return completeRecovery(
       operator,
       "partial",
@@ -113,6 +112,7 @@ export function estimateRecoveryCameraScene(
         "Supplied intrinsics and rigidity remain assertions; physical scale, material/landmark truth, unseen geometry and an editable surface remain unobserved",
         "Global conflicts are withheld before seed geometry; failed camera/point/observation transactions preserve the last qualified checkpoint",
       ],
+      [...(scene.warnings ?? []), ...(finished?.success === false ? finished.errors : [])],
     );
   } catch (error: unknown) {
     return terminateRecovery(

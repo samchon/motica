@@ -3,6 +3,7 @@ import type {
   AutoMovieRecoveryCurveData,
   AutoMovieRecoveryCurveFormat,
   IAutoMovieRecoveryDefaultObservationOptions,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryInput,
   IAutoMovieRecoveryMeshSections,
   IAutoMovieRecoveryObservationOptions,
@@ -12,6 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoverySectionFindings } from "../operation-results/recoverySectionFindings";
 import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
@@ -96,14 +98,14 @@ export function observeRecovery(
         ? value
         : convertRecoveryCurveBundle(value, options.curveFormat);
     }
-    if (!extracted.success)
-      return interruptedRecovery(operator, {
-        ...extracted,
-        value: extracted.value === null ? null : coefficients(extracted.value),
-      });
-    const value: IAutoMovieRecoveryMeshSections = extracted.value;
-    if (pollRecoveryCancellation(cancellation))
-      return interruptedRecovery(operator, { ...recoveryCancellation("mesh-publication"), value: coefficients(value) });
+    if (!extracted.success && extracted.value === null)
+      return interruptedRecovery(operator, { ...extracted, value: null });
+    const value: IAutoMovieRecoveryMeshSections = extracted.value!;
+    const findings: IAutoMovieRecoveryError[] = recoverySectionFindings(value.reports, "sections");
+    findings.push(...(extracted.warnings ?? []));
+    if (!extracted.success) findings.push(...extracted.errors);
+    else if (pollRecoveryCancellation(cancellation))
+      findings.push(...recoveryCancellation("mesh-publication").errors);
     const partial: boolean =
       value.coverage?.complete === false ||
       value.topologyGaps.length > 0 ||
@@ -114,21 +116,13 @@ export function observeRecovery(
           report.isolatedContactsMm.length > 0 ||
           report.diagnostics.length > 0,
       );
-    const complete = completeRecovery(
+    return completeRecovery(
       operator,
       partial ? "partial" : "complete",
       coefficients(value),
-      value.diagnostics.slice(),
+      value.diagnostics,
+      findings,
     );
-    const findings = value.reports.flatMap((report, index) =>
-      (report.findings ?? []).map((finding) => ({
-        ...finding,
-        path: finding.path.replace(/^\$input/, `$input.sections[${index}]`),
-      })),
-    );
-    return complete.success && findings.length > 0
-      ? { ...complete, success: false, type: "partial", errors: findings }
-      : complete;
   } catch (failure: unknown) {
     return terminateRecovery(
       operator,
