@@ -111,7 +111,7 @@ export function prepareHumanLidTargets(
       if (pair[0] + pair[1] > 0) shares.set(v, pair);
       peakUpper = Math.max(peakUpper, pair[0]);
       peakLower = Math.max(peakLower, pair[1]);
-      face.set(v, (1 - smoothstep(0, SHARE_FADE, rig.upper[v]! + rig.lower[v]!)) * (1 - conform));
+      face.set(v, (1 - (rig.influence.get(v) ?? 0)) * (1 - conform));
     });
     // Keep the carried target sparse. Outside this eye's band every vertex
     // on its half of the face takes the entire displacement.
@@ -492,9 +492,6 @@ const EYE_KEYS: readonly number[] = [0.5, 1];
  */
 const INNER: number = 1 / 6;
 const OUTER: number = 1 / 3;
-
-/** Own: the lid share past which a vertex takes no carried face shift. */
-const SHARE_FADE: number = 0.05;
 
 /**
  * MPFB2 drops shifts below `SIGNIFICANT_SHIFT_MINIMUM`, 0.0001 HM08 units,

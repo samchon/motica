@@ -404,7 +404,7 @@ export function prepareHumanSkin(
       ? null
       : deriveHumanLidRig({
           positions: mesh.positions,
-          margins: deriveHumanLidMargins(mesh),
+          ...deriveHumanLidMargins(mesh),
           ...carryHumanFaceUnitLids(region, vertexCount, micro),
           eyes: (["leftEye", "rightEye"] as const).flatMap(
             (bone: "leftEye" | "rightEye"): Parameters<typeof deriveHumanLidRig>[0]["eyes"] => {
@@ -432,7 +432,7 @@ export function prepareHumanSkin(
       paletteIndex.set(helper.bone, palette.length);
       palette.push(helper.bone);
     }
-    weighHumanLids(lids, palette, boneIndices, weights);
+    weighHumanLids(lids, palette, boneIndices, weights, mesh, nano);
   }
   const skeleton: IAutoMovieSkeleton = {
     ...rig.skeleton,

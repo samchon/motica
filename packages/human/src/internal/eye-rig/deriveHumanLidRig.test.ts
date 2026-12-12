@@ -6,6 +6,7 @@ import type {
   AutoMovieQuaternionTuple,
   AutoMovieSkinHelperBone,
   AutoMovieSkinJoint,
+  IAutoMovieConstructionRealization,
   IAutoMovieBone,
   IAutoMovieExpressionJoint,
   IAutoMovieHelperBone,
@@ -33,6 +34,7 @@ import { blendHumanSkinMotions } from "./blendHumanSkinMotions";
 import { closeHumanLidMargins } from "./closeHumanLidMargins";
 import { deriveHumanLidMargins } from "./deriveHumanLidMargins";
 import { deriveHumanLidRig } from "./deriveHumanLidRig";
+import { extendHumanLidShares } from "./extendHumanLidShares";
 import { prepareHumanLidTargets } from "./prepareHumanLidTargets";
 import { projectHumanLidMargins } from "./projectHumanLidMargins";
 import { weighHumanLids } from "./weighHumanLids";
@@ -118,6 +120,83 @@ function syntheticLids(): {
 }
 
 describe("deriveHumanLidRig", (): void => {
+  test("the outer face carries a lid share continuously from its strip to the head", (): void => {
+    const { lids } = syntheticLids();
+    const side: IHumanLidRig.ISide = lids.sides[0]!;
+    // The strip ends at a row of corners owned by the host skin at zero.
+    // The last row lies outside the lid binding. The uneven inner rows
+    // at one and three mm must retain a linear field over four mm.
+    const positions: number[] = [];
+    const coordinates: number[] = [];
+    const indices: number[] = [];
+    const heights: number[] = [-1, 0, 1, 3, 4];
+    for (const [row, y] of heights.entries())
+      for (let col: number = 0; col < 3; ++col) {
+        positions.push(RADIUS, y / 1000, col / 1000);
+        coordinates.push(row === 0 ? 1 : 0, y, col);
+        if (row === heights.length - 1 || col === 2) continue;
+        const v: number = row * 3 + col;
+        indices.push(v, v + 1, v + 4, v, v + 4, v + 3);
+      }
+    const mesh: IAutoMovieConstructionRealization.IMesh = {
+      positions, indices, coordinates, owners: ["trunk", "eyelid.eye.pocket"],
+    };
+    const count: number = positions.length / 3;
+    const upper: Float64Array = new Float64Array(count);
+    upper.fill(1, 0, 6);
+    upper.set([0.84, 0.27, 0], 6);
+    const rig: IHumanLidRig = {
+      ...lids,
+      ...deriveHumanLidMargins(mesh),
+      sides: [{ ...side, gaps: new Float64Array(count - 3).fill(RADIUS), vertices: Array.from({ length: count - 3 }, (_: unknown, i: number): number => i) }],
+      upper,
+      lower: new Float64Array(count),
+    };
+    const weights: number[] = new Array<number>(4 * count).fill(0);
+    const bones: number[] = new Array<number>(4 * count).fill(0);
+    for (let v: number = 0; v < count; ++v) weights[4 * v] = 1;
+    weighHumanLids(
+      rig, ["head", side.upper, side.lower], bones, weights,
+      mesh,
+      Int32Array.from({ length: count }, (_: unknown, i: number): number => i),
+    );
+    for (let v: number = 0; v < count; ++v) {
+      const expected: number = Math.min(1, 1 - heights[Math.floor(v / 3)]! / 4);
+      assert.ok(nclose(upper[v]!, expected, 1e-9), `v${v} takes ${upper[v]} instead of ${expected}`);
+      assert.ok(nclose(rig.influence.get(v) ?? 0, expected, 1e-9));
+      const offset: number = 4 * v;
+      let actual: number = 0;
+      for (let i: number = offset; i < offset + 4; ++i)
+        if (bones[i] === 1) actual += weights[i]!;
+      assert.ok(nclose(actual, expected, 1e-9));
+    }
+  });
+
+  test("the smoothing boundary preserves contact samples and their welded copies", (): void => {
+    const { lids } = syntheticLids();
+    const side: IHumanLidRig.ISide = lids.sides[0]!;
+    // The second point belongs to the globe-side margin despite being
+    // stored on the outer skin chart. The duplicate owns the fixed seam.
+    const upper: Float64Array = new Float64Array([0, 0.2, 0, 0, 1]);
+    const rig: IHumanLidRig = {
+      ...lids,
+      sides: [{
+        ...side, vertices: [0, 1, 2, 4],
+        gaps: new Float64Array([RADIUS, side.marginGap, RADIUS, RADIUS]),
+      }],
+      upper, lower: new Float64Array(5), influence: new Map([[4, 1]]),
+    };
+    extendHumanLidShares(rig, {
+      positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0],
+      indices: [0, 1, 2, 0, 2, 3],
+      coordinates: [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0],
+      owners: ["trunk", "eyelid.eye.pocket"],
+    }, new Int32Array([0, 1, 2, 3, 0]));
+    assert.equal(upper[0], upper[4]);
+    assert.equal(upper[1], 0.2);
+    assert.ok(nclose(upper[2]!, 0.1, 1e-9));
+  });
+
   test("an extra sample keeps its arc fraction on an uneven posterior edge", (): void => {
     const samples: Map<number, IHumanLidSample> = new Map();
     // Two straight projected edges, the upper split a tenth of the way
@@ -140,7 +219,7 @@ describe("deriveHumanLidRig", (): void => {
   });
 
   test("the posterior boundary follows both arches of the pocket and excludes the shelf", (): void => {
-    const margins: Map<number, [number[], number[]]> = deriveHumanLidMargins({
+    const { margins } = deriveHumanLidMargins({
       owners: ["eye.pocket", "eyelid.eye.pocket"],
       positions: [
         0, 0, 0.01, 0, 0.003, 0.02, 0, 0.003, 0.03, 0, 0, 0.04,
@@ -388,7 +467,11 @@ describe("deriveHumanLidRig", (): void => {
     const boneIndices: number[] = new Array<number>(4 * count).fill(0);
     const weights: number[] = new Array<number>(4 * count).fill(0);
     for (let v: number = 0; v < count; ++v) weights[4 * v] = 1;
-    weighHumanLids(lids, palette, boneIndices, weights);
+    weighHumanLids(
+      lids, palette, boneIndices, weights,
+      { positions, indices: [], coordinates: [], owners: [] },
+      Int32Array.from({ length: count }, (_: unknown, i: number): number => i),
+    );
     const targets: IAutoMovieMeshMorphTarget[] = prepareHumanLidTargets({
       rig: lids,
       positions,

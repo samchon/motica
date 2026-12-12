@@ -1,10 +1,12 @@
 import type {
   AutoMovieSkinJoint,
+  IAutoMovieConstructionRealization,
   IAutoMovieHumanSkinWeightBinding,
 } from "@automovie/interface";
 
 import { truncateAndNormalizeWeights } from "../skin-rig/truncateAndNormalizeWeights";
 import type { IHumanLidRig } from "./IHumanLidRig";
+import { extendHumanLidShares } from "./extendHumanLidShares";
 
 /**
  * Give each eye's lid helpers their shares of the skin's head weight.
@@ -19,13 +21,21 @@ import type { IHumanLidRig } from "./IHumanLidRig";
  * @param palette The skin's joints, holding the lid helpers.
  * @param boneIndices Four palette indices per vertex, rewritten.
  * @param weights Four weights per vertex, rewritten.
+ * @param mesh Skin triangulation and material owners.
+ * @param coincident First vertex at each weld position.
  */
 export function weighHumanLids(
   rig: IHumanLidRig,
   palette: readonly AutoMovieSkinJoint[],
   boneIndices: number[],
   weights: number[],
+  mesh: Pick<
+    IAutoMovieConstructionRealization.IMesh,
+    "positions" | "indices" | "coordinates" | "owners"
+  >,
+  coincident: Int32Array,
 ): void {
+  extendHumanLidShares(rig, mesh, coincident);
   const head: number = palette.indexOf("head");
   const index: Map<AutoMovieSkinJoint, number> = new Map(
     palette.map((j: AutoMovieSkinJoint, i: number): [AutoMovieSkinJoint, number] => [j, i]),

@@ -46,6 +46,7 @@ import { prepareHumanGlobeRadius } from "./prepareHumanGlobeRadius";
 export function deriveHumanLidRig(input: {
   positions: ArrayLike<number>;
   margins?: ReadonlyMap<number, [number[], number[]]>;
+  influence?: Map<number, number>;
   upper: Float64Array;
   lower: Float64Array;
   eyes: readonly {
@@ -283,7 +284,14 @@ export function deriveHumanLidRig(input: {
   }
   return sides.length === 0
     ? null
-    : { helpers, expressionJoints, sides, upper: upperShare, lower: lowerShare };
+    : {
+        helpers,
+        expressionJoints,
+        sides,
+        upper: upperShare,
+        lower: lowerShare,
+        influence: input.influence ?? new Map(),
+      };
 }
 
 /** The channel each law row binds, before its side's suffix. */

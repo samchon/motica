@@ -1,6 +1,7 @@
 import type { IAutoMovieConstructionRealization } from "@automovie/interface";
 
 import { humanEyelidPortBand } from "../head/eyelid-port/humanEyelidPortBand";
+import type { IHumanLidBoundaries } from "./IHumanLidBoundaries";
 
 /**
  * Recover the posterior edges of the tarsal shelf. A triangle joining a
@@ -9,11 +10,11 @@ import { humanEyelidPortBand } from "../head/eyelid-port/humanEyelidPortBand";
  * canthi, the lateral extrema in the seated head. Both paths run towards +Z.
  *
  * @param mesh Realized skin and owner charts before weight truncation.
- * @returns The two paths on each side of the head, keyed by the sign of Z.
+ * @returns The posterior paths and the strip's fixed boundary for the face.
  */
 export function deriveHumanLidMargins(
   mesh: Pick<IAutoMovieConstructionRealization.IMesh, "positions" | "indices" | "coordinates" | "owners">,
-): Map<number, [number[], number[]]> {
+): IHumanLidBoundaries {
   const { indices, coordinates, positions } = mesh;
   const kind: number[] = mesh.owners.map((owner: string): number =>
     owner === "eye.pocket" || owner === "eye.pocket.mirror"
@@ -24,7 +25,9 @@ export function deriveHumanLidMargins(
         : 0,
   );
   const paths: Map<number, [number[], number[]]> = new Map();
-  if (!kind.includes(2)) return paths;
+  const influence: Map<number, number> = new Map();
+  const boundaries: IHumanLidBoundaries = { margins: paths, influence };
+  if (!kind.includes(2)) return boundaries;
   const links: Map<number, number[]> = new Map();
   function connect(a: number, b: number): void {
     const neighbours: number[] = links.get(a) ?? [];
@@ -36,16 +39,31 @@ export function deriveHumanLidMargins(
   }
   for (let i: number = 0; i < indices.length; i += 3) {
     const a: number = indices[i]!;
-    if (type(a) === 0) continue;
     const b: number = indices[i + 1]!;
     const c: number = indices[i + 2]!;
-    for (const [u, v, w] of [[a, b, c], [b, c, a], [c, a, b]] as const)
-      if (type(u) === 1 && type(v) === 1 && type(w) === 2) {
-        connect(u, v);
-        connect(v, u);
-      }
+    const first: number = type(a);
+    const second: number = type(b);
+    const third: number = type(c);
+    if (first !== 2 && second !== 2 && third !== 2) continue;
+    // The triangulator stores the skin-side edge in the host chart. Its
+    // vertices belong to the same fixed boundary as the rest of the strip.
+    influence.set(a, 1);
+    influence.set(b, 1);
+    influence.set(c, 1);
+    if (first === 1 && second === 1) {
+      connect(a, b);
+      connect(b, a);
+    } else if (second === 1 && third === 1) {
+      connect(b, c);
+      connect(c, b);
+    } else if (third === 1 && first === 1) {
+      connect(c, a);
+      connect(a, c);
+    }
   }
-  const z = (v: number): number => positions[3 * v + 2]!;
+  function z(v: number): number {
+    return positions[3 * v + 2]!;
+  }
   for (const sign of [-1, 1]) {
     const cycle: number[] = [...links.keys()].filter((v: number): boolean =>
       Math.sign(z(v)) === sign,
@@ -72,5 +90,5 @@ export function deriveHumanLidMargins(
       throw new Error("The eyelid port has disconnected posterior edges");
     paths.set(sign, [a, b]);
   }
-  return paths;
+  return boundaries;
 }
