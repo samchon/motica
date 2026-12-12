@@ -2509,7 +2509,7 @@ describe("reach over head", () => {
   ): IAutoMovieMotionHumanActionContext {
     const context: IAutoMovieMotionHumanActionContext =
       motionActionContext(body, {}, { props: [helmet] });
-    const phases: ReturnType<typeof AutoMovieMotionHumanPhases.of> =
+    const phases: IAutoMovieMotionHumanPhases<"contact"> =
       requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
         approach: 1,
         hold: 0.2,

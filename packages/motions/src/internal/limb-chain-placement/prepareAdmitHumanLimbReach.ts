@@ -39,6 +39,7 @@ export function prepareAdmitHumanLimbReach(
 ): (
   pose: IAutoMoviePose,
   goal: IAutoMovieHumanLimbGoal,
+  filmTime?: number,
 ) => IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
   const chain: IAutoMoviePlantChain = humanLimbChain(limb);
   const demanded: readonly AutoMovieHumanoidBone[] = [
@@ -58,6 +59,7 @@ export function prepareAdmitHumanLimbReach(
   return (
     pose: IAutoMoviePose,
     goal: IAutoMovieHumanLimbGoal,
+    filmTime?: number,
   ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
     if (goal.reach !== "exact") return { success: true, value: goal };
     const bones: ReturnType<typeof read> =
@@ -85,7 +87,7 @@ export function prepareAdmitHumanLimbReach(
         feasible: { kind: "range", minimum: 0, maximum: length, unit: "m" },
         reason: `the ${limb}'s exact goal lies ${short.toFixed(1)} mm past its reach: ${distance.toFixed(3)} m from its root joint, which its segments reach ${length.toFixed(3)} m from`,
         fix: "bring the goal within the limb's reach, or let the limb reach toward it",
-      }, undefined, point)],
+      }, filmTime, point)],
     };
   };
 }

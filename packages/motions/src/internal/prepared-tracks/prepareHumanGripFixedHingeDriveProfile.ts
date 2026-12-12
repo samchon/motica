@@ -43,7 +43,7 @@ import type { IWindow } from "./prepare-human-grip-fixed-hinge-drive-profile/IWi
 import { hingeTarget } from "./prepare-human-grip-fixed-hinge-drive-profile/hingeTarget";
 import { readProp } from "./prepare-human-grip-fixed-hinge-drive-profile/readProp";
 import { prepareHumanCurve } from "./prepareHumanCurve";
-import { prepareHumanLimbTrack } from "./prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
@@ -334,7 +334,7 @@ export function prepareHumanGripFixedHingeDriveProfile<Instant extends string>(
       },
     };
   }
-  const trackProps: Pick<Parameters<typeof prepareHumanLimbTrack>[0], "body" | "limb" | "command" | "work"> = {
+  const trackProps: Pick<Parameters<typeof prepareHumanLimbTrackResult>[0], "body" | "limb" | "command" | "work"> = {
     body: context.body,
     limb: `${side}Arm`,
     command: "AutoMovieMotionHumanGrip.drive",
@@ -357,7 +357,7 @@ export function prepareHumanGripFixedHingeDriveProfile<Instant extends string>(
     if (!opening.success) return { success: false, value: null, errors: opening.errors, warnings };
     approach.push(entryKey(start, opening.value));
   }
-  const track: IAutoMovieMotionHumanPreparedLimb = prepareHumanLimbTrack({
+  const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
     ...trackProps,
     start,
     end: back === undefined ? duration : end,
@@ -367,6 +367,9 @@ export function prepareHumanGripFixedHingeDriveProfile<Instant extends string>(
       ...stations.map(heldKey),
     ],
   });
+  warnings.push(...(fitted.warnings ?? []));
+  if (!fitted.success) return { ...fitted, warnings };
+  const track: IAutoMovieMotionHumanPreparedLimb = fitted.value;
   const checked: ReturnType<typeof verifyHumanDrivenGripKeys> = verifyHumanDrivenGripKeys({
     body: context.body,
     track,
@@ -396,8 +399,8 @@ export function prepareHumanGripFixedHingeDriveProfile<Instant extends string>(
     const wristAtRelease: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(last)(
       wrist,
     );
-    returning.push(
-      prepareHumanLimbTrack({
+    const withdrawn: ReturnType<typeof prepareHumanLimbTrackResult> =
+      prepareHumanLimbTrackResult({
         ...trackProps,
         start: end,
         end: back,
@@ -414,8 +417,10 @@ export function prepareHumanGripFixedHingeDriveProfile<Instant extends string>(
           },
           entryKey(back),
         ],
-      }),
-    );
+      });
+    warnings.push(...(withdrawn.warnings ?? []));
+    if (!withdrawn.success) return { ...withdrawn, warnings };
+    returning.push(withdrawn.value);
   }
   const closure: ReturnType<typeof AutoMovieMotionHumanHand.close<Instant>> = AutoMovieMotionHumanHand.close(
     { ...gripContext, beneath: [arm] },

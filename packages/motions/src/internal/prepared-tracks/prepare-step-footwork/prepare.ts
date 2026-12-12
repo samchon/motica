@@ -23,14 +23,14 @@ import { AutoMovieMotionHumanPosture } from "../../../posture/AutoMovieMotionHum
 import { motionHumanChannel } from "../../action-channels/motionHumanChannel";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareAdmitHumanLimbReach } from "../../limb-chain-placement/prepareAdmitHumanLimbReach";
 import { SIDES as PREPARE_STEP_FOOTWORK_SIDES } from "../../reference-frames/SIDES";
 import type { IHumanLimbKey } from "../IHumanLimbKey";
 import { placeHumanKeys } from "../placeHumanKeys";
 import { prepareHumanJointTrack } from "../prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "../prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepareHumanLimbTrackResult";
 import { prepareHumanRootTrack } from "../prepareHumanRootTrack";
 import type { IStepFootwork as IPrepareStepFootworkStepFootwork } from "./IStepFootwork";
 import type { IStepKey as IPrepareStepFootworkStepKey } from "./IStepKey";
@@ -75,19 +75,21 @@ export function prepare(
       };
     },
   );
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   for (const leg of PREPARE_STEP_FOOTWORK_SIDES) {
     const admit: ReturnType<typeof prepareAdmitHumanLimbReach> =
       prepareAdmitHumanLimbReach(context.body, `${leg}Leg`);
     for (const { pose, posture, time } of landmarks) {
-      const reach = admit(pose!, prepareStepFootworkGoal(posture, leg));
-      if (!reach.success)
-        return { ...reach, errors: reach.errors.map((error) => ({
-          ...error,
-          location: { ...error.location, filmTime: context.offset + time },
-        })) };
+      const reach: ReturnType<typeof admit> = admit(
+        pose!, prepareStepFootworkGoal(posture, leg), context.offset + time,
+      );
+      warnings.push(...(reach.warnings ?? []));
+      if (!reach.success) errors.push(...reach.errors);
     }
   }
-  const placed = placeHumanKeys({
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  const placed: ReturnType<typeof placeHumanKeys> = placeHumanKeys({
     times: stops,
     error: (times: readonly number[]) => {
       const keys: readonly IPrepareStepFootworkStepKey[] = readKeys(times);
@@ -104,7 +106,8 @@ export function prepare(
       };
     },
   });
-  if (!placed.success) return { ...placed, value: null };
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) return { ...placed, value: null, warnings };
   const times: readonly number[] = placed.value;
   const keys: readonly IPrepareStepFootworkStepKey[] = readKeys(times);
   const poses: readonly IAutoMoviePose[] = keys.map(
@@ -152,7 +155,7 @@ export function prepare(
     });
   }
   for (const leg of PREPARE_STEP_FOOTWORK_SIDES) {
-    const track = readHumanValidation(context, () => prepareHumanLimbTrack({
+    const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
           start: 0,
           end,
           body: context.body,
@@ -160,17 +163,19 @@ export function prepare(
           command,
           ...(context.work === undefined ? {} : { work: context.work }),
           keys: keys.map(
-            ({ type, time, posture }, index): IHumanLimbKey => ({
+            ({ type, time, posture }: IPrepareStepFootworkStepKey, index: number): IHumanLimbKey => ({
               type,
               time,
               goal: prepareStepFootworkGoal(posture, leg),
               pose: poses[index]!,
             }),
           ),
-    }));
-    if (!track.success) return track;
-    tracks.push(track.value);
+    });
+    warnings.push(...(track.warnings ?? []));
+    if (!track.success) errors.push(...track.errors);
+    else tracks.push(track.value);
   }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
 
   const support: AutoMovieHumanSide = side === "left" ? "right" : "left";
   const contacts: IAutoMovieMotionHumanPreparedContact[] = [
@@ -212,16 +217,16 @@ export function prepare(
         prepareStepFootworkGoal(posture, leg).point,
       );
       if (miss > AutoMovieEngineFilmTolerance.SITE)
-        return refuseHumanMotion({
+        return withContactWarnings(refuseHumanMotion({
           kind: "reach",
           axis,
           value,
           reason: `the displayed ${leg} ankle misses its target by ${(1000 * miss).toFixed(1)} mm at ${time.toFixed(3)} s`,
           fix: "shorten the step or start from a stance closer to the landing",
-        }, context.offset + time, actual);
+        }, context.offset + time, actual), { warnings });
     }
   }
-  return { success: true, value: part };
+  return withContactWarnings({ success: true, value: part }, { warnings });
 
   function readKeys(times: readonly number[]): IPrepareStepFootworkStepKey[] {
     return times.map((time: number): IPrepareStepFootworkStepKey =>

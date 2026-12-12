@@ -148,7 +148,7 @@ function solve(
   let settled: ReturnType<typeof anchored>;
   try {
     settled = anchored(person, segment);
-    segment.anchors = settled?.value;
+    segment.anchors = settled?.value ?? undefined;
   } catch (error) {
     if (!(isHumanMotionAbort(error))) throw error;
     recordHumanRefusal(self, error);
@@ -177,12 +177,19 @@ function solve(
     }
   }
   const motion: IAutoMovieMotionHumanPrepared = segment.motion;
+  let placedInstance: number | undefined;
   let installed: boolean = false;
   const tracks: readonly IAutoMovieMotionHumanPreparedTrack[] = motion.tracks.map(
     (track): IAutoMovieMotionHumanPreparedTrack => {
       if (track.type !== "posture" || track.preparePlaced === undefined)
         return track;
-      const placement = track.preparePlaced(person, segment);
+      const result: ReturnType<typeof track.preparePlaced> = track.preparePlaced(person, segment);
+      for (const warning of result.warnings ?? []) record(warning);
+      if (!result.success) {
+        for (const error of result.errors) record(error);
+        return track;
+      }
+      const placement: typeof result.value = result.value;
       if (placement === undefined) return track;
       installed = true;
       if (placement.read === undefined)
@@ -198,20 +205,20 @@ function solve(
   if (carryHumanHoldsOverlays(person, segment)) {
     segment.anchors = undefined;
     settled = anchored(person, segment);
-    segment.anchors = settled?.value;
+    segment.anchors = settled?.value ?? undefined;
+  }
+  function record(finding: IAutoMovieMotionError): void {
+    const instance: number = placedInstance ??= occurrence(segment);
+    const performer: string = person.performer.subject;
+    recordHumanMotionFinding(self, {
+      ...finding,
+      performer,
+      act: segment.name,
+      instance,
+      location: { ...finding.location, subject: performer, act: segment.name, instance },
+    });
   }
   if (settled !== undefined && (!settled.success || settled.warnings !== undefined)) {
-    const instance: number = occurrence(segment);
-    const performer: string = person.performer.subject;
-    function record(finding: IAutoMovieMotionError): void {
-      recordHumanMotionFinding(self, {
-        ...finding,
-        performer,
-        act: segment.name,
-        instance,
-        location: { ...finding.location, subject: performer, act: segment.name, instance },
-      });
-    }
     for (const warning of settled.warnings ?? []) record(warning);
     if (!settled.success) {
       for (const error of settled.errors) record(error);
@@ -320,7 +327,7 @@ function prepareAgain(
 function anchored(
   person: IAutoMovieMotionHumanSegment.IPerson,
   segment: IAutoMovieMotionHumanSegment,
-): IAutoMovieResult<NonNullable<IAutoMovieMotionHumanSegment["anchors"]>, IAutoMovieMotionError> | undefined {
+): IAutoMovieResult<NonNullable<IAutoMovieMotionHumanSegment["anchors"]>, IAutoMovieMotionError, IAutoMovieMotionHumanSegment["anchors"]> | undefined {
   if (person.holds.every(({ carry }) => carry === undefined)) return undefined;
   const { body } = person.performer;
   const { offset: start }: IAutoMovieMotionHumanSegment = segment;
@@ -384,7 +391,7 @@ function anchored(
           },
     );
   }
-  const knots: readonly IAutoMovieMotionHumanComposed.IShown[] =
+  const laid: ReturnType<typeof trajectoryHumanElbowPathLaid<IAutoMovieMotionHumanComposed.IShown>> =
     trajectoryHumanElbowPathLaid<IAutoMovieMotionHumanComposed.IShown>({
       body,
       times,
@@ -431,6 +438,7 @@ function anchored(
         return { ...shown, fits: seeded(shown.fits, limb, seed) };
       },
     });
+  const knots: readonly IAutoMovieMotionHumanComposed.IShown[] = laid.value;
   // Only the selected knots count. A trial path the solver replaced may
   // have missed a carry that the retained branch satisfies.
   const errors: IAutoMovieMotionError[] = [];
@@ -443,6 +451,10 @@ function anchored(
     if (without !== undefined) collect(without);
   }
   for (const knot of knots) collect(knot.fits);
+  if (laid.warnings !== undefined) warnings.push(...laid.warnings);
+  if (!laid.success) return {
+    success: false, value: undefined, errors: [...errors, ...laid.errors], warnings,
+  };
   const value: ReturnType<typeof prepareAnchors> = prepareAnchors(
     times,
     knots.map(

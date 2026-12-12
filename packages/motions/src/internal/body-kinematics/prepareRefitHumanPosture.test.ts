@@ -7,6 +7,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanResolveHumanPosture,
@@ -25,6 +27,26 @@ import { preparePoseBones } from "./preparePoseBones";
 import { prepareRefitHumanPosture } from "./prepareRefitHumanPosture";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+
+test("reports both exact arm misses in order before publishing a paired pose", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const pose: IAutoMoviePose = { skeleton: body.skeleton.id, root: null, joints: [] };
+  const refit: ReturnType<typeof prepareRefitHumanPosture> = prepareRefitHumanPosture(body);
+  const result: ReturnType<typeof refit.result> = refit.result(pose, {
+    leftArm: { point: { x: 3, y: 1, z: 0 }, bend: { x: 1, y: 1, z: 0 }, reach: "exact" },
+    rightArm: { point: { x: -3, y: 1, z: 0 }, bend: { x: -1, y: 1, z: 0 }, reach: "exact" },
+  }, {});
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.path), [
+    "leftArm.point", "rightArm.point",
+  ]);
+  for (const error of result.errors) {
+    assert.equal(error.kind, "reach");
+    assert.ok(error.fix.length > 0);
+    assert.equal(error.location?.point?.x, error.path === "leftArm.point" ? 3 : -3);
+  }
+});
 
 /*
  * A leg goal that carries its planned seed keeps the ball of the foot on its

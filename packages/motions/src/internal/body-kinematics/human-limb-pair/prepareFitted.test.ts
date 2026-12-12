@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { mirrored as humanArmMirrorMirrored } from "../../arm-trajectory/human-arm-mirror/mirrored";
 import { mirrorHumanLimbGoal } from "../../bone-symmetry/mirrorHumanLimbGoal";
 import type { IFitted } from "./IFitted";
@@ -72,23 +73,23 @@ describe("prepareFitted", async () => {
   ];
   for (const [name, right, left] of pairs)
     test(`${name}: a pair and its mirror image give mirror images to the bit`, () => {
-      const own = goals(right, left);
-      const out: IFitted = fitted(rest, own.goals);
-      const back: IFitted = fitted(
+      const own: ReturnType<typeof goals> = goals(right, left);
+      const out: IFitted = requireMotionValue(fitted(rest, own.goals));
+      const back: IFitted = requireMotionValue(fitted(
         humanArmMirrorMirrored({ pose: rest, others: [] }).pose,
         {
           left: mirrorHumanLimbGoal(own.goals.right),
           right: mirrorHumanLimbGoal(own.goals.left),
         },
-      );
+      ));
       assert.deepStrictEqual(reflected(back), out);
     });
 
   test("a pair whose arms keep apart builds no mirror image", () => {
     // Only the left arm's own fit copies its goal, into the right arm's frame;
     // the mirror image would copy both goals again.
-    const own = goals(pairs[0]![1], pairs[0]![2]);
-    fitted(rest, own.goals);
+    const own: ReturnType<typeof goals> = goals(pairs[0]![1], pairs[0]![2]);
+    requireMotionValue(fitted(rest, own.goals));
     assert.equal(own.copies(), 1);
   });
 });

@@ -17,7 +17,7 @@ import { SIDES as PREPARE_STEP_OVER_SIDES } from "../../reference-frames/SIDES";
 import type { IHumanLimbKey } from "../IHumanLimbKey";
 import { placeHumanKeys } from "../placeHumanKeys";
 import { prepareHumanJointTrack } from "../prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "../prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepareHumanLimbTrackResult";
 import { prepareHumanRootTrack } from "../prepareHumanRootTrack";
 import type { ICachedPosture as IPrepareStepOverCachedPosture } from "./ICachedPosture";
 import type { IFitError as IPrepareStepOverFitError } from "./IFitError";
@@ -111,7 +111,7 @@ export function prepareTracks(
       return readHumanValidation(context, () => { throw error; });
     }
     if (placed.success) break;
-    const error = placed.errors[0];
+    const error: IAutoMovieMotionError | undefined = placed.errors[0];
     if (error?.axis === "to" && typeof error.value === "number" && latest !== undefined) {
       const terms: IPrepareStepOverFitError[] = [];
       latest(error.value, terms);
@@ -137,12 +137,12 @@ export function prepareTracks(
     break;
   }
   if (!placed.success && placed.value === null) return { ...placed, value: null };
-  const times = placed.value!;
+  const times: readonly number[] = placed.value!;
   const keys: readonly IPrepareStepOverKey[] = prepareStepOverKeyPostures(
     read,
     times,
   );
-  const end = placed.success ? plan.end : times.at(-1)!;
+  const end: number = placed.success ? plan.end : times.at(-1)!;
   const window: { start: number; end: number } = { start: 0, end };
   const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
     AutoMovieMotionHumanPosture.prepareDisplay(
@@ -152,28 +152,39 @@ export function prepareTracks(
   const poses: readonly IAutoMoviePose[] = keys.map(
     ({ posture }): IAutoMoviePose => display({ ...posture, limbs: {} }),
   );
-  const built = readHumanValidation(context, () => ({ end, tracks: [
-    prepareHumanRootTrack({
-      ...window,
-      position: prepareStepOverVectorKeys(keys, (posture) => posture.root),
-      rotation: prepareStepOverRotationKeys(keys, humanPostureHeading),
-    }),
-    ...PREPARE_STEP_OVER_JOINTS.map((bone) => prepareHumanJointTrack({
-      ...window, bone, blend: "replace",
-      angles: prepareStepOverVectorKeys(keys, (posture) => prepareStepOverAngles(posture, bone)),
-    })),
-    ...PREPARE_STEP_OVER_SIDES.map((side) => prepareHumanLimbTrack({
+  const legs: IAutoMovieMotionHumanPreparedTrack[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(placed.warnings ?? [])];
+  const errors: IAutoMovieMotionError[] = placed.success ? [] : [...placed.errors];
+  for (const side of PREPARE_STEP_OVER_SIDES) {
+    const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       ...window,
       body: context.body,
       limb: `${side}Leg`,
       command: "AutoMovieMotionHumanStep.over",
       ...(context.work === undefined ? {} : { work: context.work }),
-      keys: keys.map(({ type, time, posture }, index): IHumanLimbKey => ({
+      keys: keys.map(({ type, time, posture }: IPrepareStepOverKey, index: number): IHumanLimbKey => ({
         type, time, goal: prepareStepOverGoal(posture, side), pose: poses[index]!,
       })),
-    })),
-  ] }));
-  if (!built.success)
-    return placed.success ? built : { ...placed, value: null, errors: [...placed.errors, ...built.errors] };
-  return { ...placed, value: built.value };
+    });
+    warnings.push(...(fitted.warnings ?? []));
+    if (fitted.success) legs.push(fitted.value);
+    else errors.push(...fitted.errors);
+  }
+  const notices: Pick<typeof placed, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (legs.length !== PREPARE_STEP_OVER_SIDES.length)
+    return { success: false, value: null, errors, ...notices };
+  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [
+    prepareHumanRootTrack({
+      ...window,
+      position: prepareStepOverVectorKeys(keys, (posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 => posture.root),
+      rotation: prepareStepOverRotationKeys(keys, humanPostureHeading),
+    }),
+  ];
+  for (const bone of PREPARE_STEP_OVER_JOINTS)
+    tracks.push(prepareHumanJointTrack({
+      ...window, bone, blend: "replace",
+      angles: prepareStepOverVectorKeys(keys, (posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 => prepareStepOverAngles(posture, bone)),
+    }));
+  tracks.push(...legs);
+  return { ...placed, ...notices, value: { end, tracks } };
 }

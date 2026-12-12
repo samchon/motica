@@ -24,8 +24,9 @@ import {
 } from "../../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareReadHumanLimbSeed } from "../../body-kinematics/prepareReadHumanLimbSeed";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseMovingGrip } from "../../grasp/refuseMovingGrip";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import { prepareLayPreparedLimb } from "../prepareLayPreparedLimb";
 import { prepareReadPreparedRotation } from "../prepareReadPreparedRotation";
 import type { IGripArrivalRates } from "./IGripArrivalRates";
@@ -41,8 +42,8 @@ export function gripArrivalRates(
   step: number,
 ): IAutoMovieResult<IGripArrivalRates, IAutoMovieMotionError, null> {
   const { body } = context;
-  const under: ReturnType<typeof prepareHumanBeneath> =
-    prepareHumanBeneath(context);
+  const under: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
   const joint: AutoMovieHumanoidBone =
@@ -52,7 +53,9 @@ export function gripArrivalRates(
   ]);
   const lay: ReturnType<typeof prepareLayPreparedLimb> =
     prepareLayPreparedLimb(body, track);
-  const posture: IAutoMovieMotionHumanPosture = under(closed);
+  const center: ReturnType<typeof under> = under(closed);
+  if (!center.success) return center;
+  const posture: IAutoMovieMotionHumanPosture = center.value;
   const shown: IAutoMoviePose = assemble(lay(closed, [], posture)).pose;
   const bend: IAutoMovieVector3 =
     bones(shown)[AutoMovieEngineBoneIndex[joint]]!.worldPosition;
@@ -64,15 +67,16 @@ export function gripArrivalRates(
   const closure: IAutoMovieSwivelSeed | null =
     prepareReadHumanLimbSeed(body, track.limb)(shown);
   if (closure === null)
-    return refuseMovingGrip(context, closed, "the wrist has no hinged fit at the moving key");
-  function at(delta: number, near: IAutoMovieSwivelSeed): IAutoMovieSwivelSeed | null {
+    return withContactWarnings(refuseMovingGrip(context, closed, "the wrist has no hinged fit at the moving key"), center);
+  function at(delta: number, near: IAutoMovieSwivelSeed, lower: ReturnType<typeof under>): IAutoMovieResult<IAutoMovieSwivelSeed, IAutoMovieMotionError, null> {
+    if (!lower.success) return lower;
     context.work?.({
       kind: "fit",
       operation: "fitHumanLimb",
       command: "AutoMovieMotionHumanGrip.on",
     });
-    const seed: IAutoMovieSwivelSeed | null = fit(
-      assemble(under(closed + delta)).pose,
+    const fitted: ReturnType<typeof fit> = fit(
+      assemble(lower.value).pose,
       {
         ...goal,
         point: AutoMovieEngineVector3.addScaled(point, velocity, delta),
@@ -80,13 +84,24 @@ export function gripArrivalRates(
       [],
       undefined,
       { ...near, tolerance: AutoMovieEngineRomTolerance },
-    ).seed;
-    return seed !== null && !seed.unreached ? seed : null;
+      context.offset + closed + delta,
+    );
+    if (!fitted.success) return withContactWarnings(fitted, lower);
+    const seed: IAutoMovieSwivelSeed | null = fitted.value.seed;
+    return seed !== null && !seed.unreached
+      ? withContactWarnings({ ...fitted, value: seed }, lower)
+      : withContactWarnings(refuseMovingGrip(context, closed + delta, "the wrist cannot keep its attitude through the moving key"), lower, fitted);
   }
-  const before: ReturnType<typeof at> = at(-step, closure);
-  const after: ReturnType<typeof at> = before === null ? null : at(step, closure);
-  if (before === null || after === null)
-    return refuseMovingGrip(context, closed, "the wrist cannot keep its attitude through the moving key");
+  const left: ReturnType<typeof at> = at(-step, closure, under(closed - step));
+  const forward: ReturnType<typeof under> = under(closed + step);
+  const right: ReturnType<typeof at> = at(step, closure, forward);
+  if (!left.success || !right.success)
+    return withContactWarnings({
+      success: false, value: null,
+      errors: [...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors)],
+    }, center, left, right);
+  const before: IAutoMovieSwivelSeed = left.value;
+  const after: IAutoMovieSwivelSeed = right.value;
   const scale: number = Math.PI / (360 * step);
   // The wrist has no axial twist channel. The elbow swivel and forearm
   // twist continue its fixed world attitude while the wrist translates.
@@ -98,16 +113,20 @@ export function gripArrivalRates(
       (after.twist ?? 0) - (before.twist ?? 0),
     ),
   };
+  const elapsed: number = Math.min(step, Math.cbrt(Number.EPSILON));
+  const sample: ReturnType<typeof under> = elapsed === step ? forward : under(closed + elapsed);
+  if (!sample.success) return withContactWarnings(sample, center, left, right);
   const value: IGripArrivalRates = refineGripArrivalRates(
     context,
     track,
-    under,
+    posture,
+    sample.value,
     point,
     rotation,
     velocity,
     closed,
-    step,
+    elapsed,
     rates,
   );
-  return { success: true, value };
+  return withContactWarnings({ success: true, value }, center, left, right, elapsed === step ? undefined : sample);
 }

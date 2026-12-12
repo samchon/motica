@@ -7,11 +7,13 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
+  IAutoMovieSeededChainFit,
   IAutoMovieSwivelSeed,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
 import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLimbSeed";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
@@ -51,7 +53,7 @@ describe("prepareHumanLimbAt", async () => {
         point: { x: rest.x, y: rest.y + 0.15, z: rest.z + 0.2 },
         bend: { x: elbow.x + out, y: elbow.y, z: elbow.z - 0.1 },
       };
-      const fitted = prepareFitHumanLimb(body, limb)(pose, goal, ["left", "right"]);
+      const fitted: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, limb)(pose, goal, ["left", "right"]));
       const seed: IAutoMovieSwivelSeed | null = prepareReadHumanLimbSeed(body, limb)(fitted.pose);
       assert.notEqual(seed, null);
       const posed: IHumanLimbPlaced | null = prepareHumanLimbAt(body, limb)(pose, goal)(

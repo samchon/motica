@@ -1,6 +1,8 @@
 import { AutoMovieEngineHingedArmSwivel } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanArmClearance,
   IAutoMovieMotionHumanResolveHumanPosture,
   IAutoMoviePose,
@@ -14,7 +16,7 @@ import type { prepareFitHumanLimb } from "../../arm-pose-planning/prepareFitHuma
 import { captureHumanArmFitInput } from "../../arm-targeting/captureHumanArmFitInput";
 import { sameHumanArmFitInput } from "../../arm-targeting/sameHumanArmFitInput";
 import { prepareReadHumanLimbSeed } from "../../body-kinematics/prepareReadHumanLimbSeed";
-import { HumanLimbVanishedRefusal } from "../../limb-chain-placement/HumanLimbVanishedRefusal";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { IHumanArmTrajectoryProps } from "../IHumanArmTrajectoryProps";
 import type { IProblem as IHumanArmTrajectoryProblem } from "../human-arm-trajectory/IProblem";
 import type { prepareHumanArmTrajectoryContext } from "../prepareHumanArmTrajectoryContext";
@@ -46,7 +48,7 @@ export function prepareHumanArmTrajectoryTrajectory(
   fits: readonly ReturnType<typeof prepareFitHumanLimb>[],
   contextOf: ReturnType<typeof prepareHumanArmTrajectoryContext>,
   certificateOnly: boolean = false,
-): IAdmittedHumanArmTrajectory | undefined {
+): IAutoMovieResult<IAdmittedHumanArmTrajectory | undefined, IAutoMovieMotionError, null> {
   const { span, arms } = props;
 
   // The held site has its own adaptive stations. The entry and return use
@@ -56,7 +58,7 @@ export function prepareHumanArmTrajectoryTrajectory(
   times.forEach((t: number, k: number): void => {
     if (t >= span.ready - 1e-9 && t <= span.relax + 1e-9) held.push(k);
   });
-  if (held.length === 0) return undefined;
+  if (held.length === 0) return { success: true, value: undefined };
   // The held arms, by the instant's place in the grid.
   const trajectory: IAutoMovieMotionHumanArmClearance.IArm[][] = [];
   const members: readonly IDeclaredArm[] = arms.map(
@@ -124,7 +126,10 @@ export function prepareHumanArmTrajectoryTrajectory(
   );
   let knot: IKnot = knotOf(start);
   const from: IEntered | undefined = enter?.(knot.pose);
-  let previous: ISolved = fit(knot, from?.near ?? {}, from?.arms);
+  const opening: ReturnType<typeof fit> = fit(knot, from?.near ?? {}, from?.arms);
+  if (!opening.success) return opening;
+  const warnings: IAutoMovieMotionError[] = [...(opening.warnings ?? [])];
+  let previous: ISolved = opening.value;
   trajectory[start] = previous.arms;
   let settled: boolean = false;
   for (const k of held.slice(1)) {
@@ -134,7 +139,10 @@ export function prepareHumanArmTrajectoryTrajectory(
       trajectory[k] = previous.arms;
       continue;
     }
-    const fitted: ISolved = fit(next, previous.near, previous.arms);
+    const observed: ReturnType<typeof fit> = fit(next, previous.near, previous.arms);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+    const fitted: ISolved = observed.value;
     settled =
       still &&
       sameHumanArmFitInput(
@@ -165,7 +173,7 @@ export function prepareHumanArmTrajectoryTrajectory(
       inheritedPace,
       contextOf,
     );
-  return HumanArmTrajectoryContactContinuation(held, read, props.tempo);
+  return withContactWarnings({ success: true, value: HumanArmTrajectoryContactContinuation(held, read, props.tempo) }, { warnings });
 }
 
 /**
@@ -238,7 +246,7 @@ function prepareSolver(
   knot: IKnot,
   near: IAutoMovieMotionHumanResolveHumanPosture.INear,
   before?: readonly IAutoMovieMotionHumanArmClearance.IArm[],
-) => ISolved {
+) => IAutoMovieResult<ISolved, IAutoMovieMotionError, null> {
   const arms: readonly IFitted[] = members.map(
     (
       { arm, placeArm }: IDeclaredArm,
@@ -261,7 +269,8 @@ function prepareSolver(
     knot: IKnot,
     near: IAutoMovieMotionHumanResolveHumanPosture.INear,
     before?: readonly IAutoMovieMotionHumanArmClearance.IArm[],
-  ): ISolved => {
+  ): IAutoMovieResult<ISolved, IAutoMovieMotionError, null> => {
+    const warnings: IAutoMovieMotionError[] = [];
     // Each arm alone on the base the planner already solved, the rest of
     // the body as it stands: one two-bone fit per arm, no posture solve.
     // The base holds the planned arms at rest, and a fit reads the pose it
@@ -282,18 +291,21 @@ function prepareSolver(
       // copy of it: the trajectory only reads the pose it returns and spreads its
       // seed, and a fit leaves its input pose's records as they are.
       const goal: IAutoMovieHumanLimbGoal = knot.goals[arm.place]!;
-      let fitted: IAutoMovieSeededChainFit;
       let continued: Near | undefined = last;
-      try {
-        fitted = arm.fit(pose, goal, ["left", "right"], undefined, last);
-      } catch (error: unknown) {
-        if (certificateOnly || !(error instanceof HumanLimbVanishedRefusal))
-          throw error;
-        // The current base and the other arm's placement still apply. Let the
-        // ordinary fit find a new branch for this arm, then certify its joins.
+      let observed: ReturnType<typeof arm.fit> = arm.fit(pose, goal, ["left", "right"], undefined, last);
+      if (!observed.success && !certificateOnly && last !== undefined &&
+          observed.errors.every((error: IAutoMovieMotionError): boolean =>
+            error.kind === "reach" && error.axis === "rotation" &&
+            error.value === (arm.left ? "leftArm" : "rightArm"))) {
+        // Keep the placed base and preceding arm. A different elbow path
+        // still has to pass both joins at the trajectory certificate.
+        if (observed.warnings !== undefined) warnings.push(...observed.warnings);
         continued = undefined;
-        fitted = arm.fit(pose, goal, ["left", "right"]);
+        observed = arm.fit(pose, goal, ["left", "right"]);
       }
+      if (!observed.success) return withContactWarnings(observed, { warnings });
+      if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+      const fitted: IAutoMovieSeededChainFit = observed.value;
       pose = fitted.pose;
 
       // Refined to the cold sweep's own resolution, so a continued fit
@@ -313,13 +325,13 @@ function prepareSolver(
           : { ...next, rightArm: seed };
     }
     const placed: IAutoMoviePose = pose;
-    return {
+    return withContactWarnings({ success: true, value: {
       arms: arms.map((arm: IFitted): IAutoMovieMotionHumanArmClearance.IArm =>
         arm.angles(placed),
       ),
       near: next,
       pose: placed,
-    };
+    } }, { warnings });
   };
 }
 

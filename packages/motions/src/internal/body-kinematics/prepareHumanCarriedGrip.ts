@@ -23,7 +23,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "../arm-pose-planning/prepareProjectHumanLimb";
 import { humanCarriedWristCircle } from "../assisted-transitions/humanCarriedWristCircle";
 import { prepareHumanHandGoal } from "../hand-kinematics/prepareHumanHandGoal";
 import {
@@ -73,7 +73,7 @@ export function prepareHumanCarriedGrip(
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body);
   const anchoring: IHumanPoseBones = preparePoseBones(body, [anchor, shoulder]);
-  const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+  const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
     body,
     limb,
   );

@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { IHumanArmTrajectoryContextProblem } from "../../arm-trajectory/kinematics/IHumanArmTrajectoryContextProblem";
 import type { Assessment as HumanLimbPairAssessment } from "./Assessment";
 import type { IFitted as IHumanLimbPairFitted } from "./IFitted";
@@ -23,5 +25,5 @@ export interface ISolvedCoupled {
    * Parameter assess: The caller's observation of the returned pair.
    * Returns: The pair fitted.
    */
-  finish(assess?: HumanLimbPairAssessment): IHumanLimbPairFitted;
+  finish(assess?: HumanLimbPairAssessment): IAutoMovieResult<IHumanLimbPairFitted, IAutoMovieMotionError, null>;
 }

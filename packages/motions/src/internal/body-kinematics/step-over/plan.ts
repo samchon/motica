@@ -33,7 +33,8 @@ import { WALK_LEAN } from "../../locomotion/WALK_LEAN";
 import type { IObstacle as IHumanObstacleObstacle } from "../../obstacle-clearance/human-obstacle/IObstacle";
 import { prepareHumanObstacle } from "../../obstacle-clearance/prepareHumanObstacle";
 import { prepareStepOverClearance } from "../../obstacle-clearance/prepareStepOverClearance";
-import { motionManner } from "../../phase-clock/motionManner";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { prepareReadPreparedScalar } from "../../prepared-track-sampling/prepareReadPreparedScalar";
 import { prepareHumanCurve } from "../../prepared-tracks/prepareHumanCurve";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
@@ -126,16 +127,23 @@ export function plan(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanActionParams["stepOver"]
   >,
-  clock: IStepOverPathClock = stepOverPathMeasure(
-    context.body.measure.hipHeight,
-    motionManner(context, context.params.manner).tempo,
-  ),
-  obstacle: IHumanObstacleObstacle = prepareHumanObstacle(
-    context, context.params.obstacle,
-  )(context.entry.posture.root),
+  clock?: IStepOverPathClock,
+  obstacle?: IHumanObstacleObstacle,
 ): IAutoMovieResult<IStepOverPrepared, IAutoMovieMotionError, null> {
+  let manner: ReturnType<typeof readMotionManner> | undefined;
+  let prepared: ReturnType<typeof prepareHumanObstacle> | undefined;
+  if (clock === undefined) {
+    manner = readMotionManner(context, context.params.manner);
+    if (!manner.success) return manner;
+    clock = stepOverPathMeasure(context.body.measure.hipHeight, manner.value.tempo);
+  }
+  if (obstacle === undefined) {
+    prepared = prepareHumanObstacle(context, context.params.obstacle);
+    if (!prepared.success) return withContactWarnings(prepared, manner);
+    obstacle = prepared.value(context.entry.posture.root);
+  }
   const walked: ReturnType<typeof stepOverPath> = stepOverPath(context, clock, obstacle);
-  if (!walked.success) return walked;
+  if (!walked.success) return withContactWarnings(walked, manner, prepared);
   const {
     body,
     lead,
@@ -334,7 +342,7 @@ export function plan(
     preparePosture: (channels) => preparePosture(landed, swing, channels),
     prepareTrackSource,
   };
-  return { ...walked, value: result };
+  return withContactWarnings({ ...walked, value: result }, manner, prepared);
 
   // Prepare both sole trajectories before the native keys are fitted. This
   // uses the same split of horizontal transport and vertical lift seen in

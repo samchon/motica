@@ -20,6 +20,8 @@ import type { IHumanArmTrajectoryContextProblem } from "../arm-trajectory/kinema
 import {
   prepareHumanArmTrajectoryContext,
 } from "../arm-trajectory/prepareHumanArmTrajectoryContext";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IAdmittedHumanArmTrajectory } from "../arm-trajectory/solver/IAdmittedHumanArmTrajectory";
 import { prepareHumanArmTrajectoryTrajectory } from "../arm-trajectory/solver/prepareHumanArmTrajectoryTrajectory";
 import type {
   IHumanArmTrajectoryTiming,
@@ -41,6 +43,7 @@ import { motionHumanArmPlannedChoice } from "./motionHumanArmPlannedChoice";
 import { motionHumanArmPlannedProblem } from "./motionHumanArmPlannedProblem";
 import { motionHumanArmPlannedReads } from "./motionHumanArmPlannedReads";
 import { motionHumanArmPlannedSolve } from "./motionHumanArmPlannedSolve";
+import { prepareProjectHumanLimb } from "./prepareProjectHumanLimb";
 import { prepareFitHumanLimb } from "./prepareFitHumanLimb";
 import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
@@ -105,8 +108,8 @@ export function humanArmPlannedPlanned(
   const projection: IAutoMovieMotionHumanPosture.Projection = body.projection;
   const prepared: Parameters<typeof motionHumanArmPlannedReads>[1] = {
     resolve: prepareResolveHumanPosture(body),
-    fits: carries.map(({ side }) =>
-      prepareFitHumanLimb(body, side === "left" ? "leftArm" : "rightArm"),
+    fits: carries.map(({ side }: IAutoMovieMotionHumanArmPlanned.IPlanned): ReturnType<typeof prepareProjectHumanLimb> =>
+      prepareProjectHumanLimb(body, side === "left" ? "leftArm" : "rightArm"),
     ),
   };
   const written: IHumanArmPlannedReads = motionHumanArmPlannedReads({
@@ -174,6 +177,7 @@ export function humanArmPlannedPlanned(
   // on a reading, kept when the model's own reading admits it; otherwise
   // the optimiser's seed.
   let trajectoryContext: ReturnType<typeof prepareHumanArmTrajectoryContext> | undefined;
+  let checkedFits: readonly ReturnType<typeof prepareFitHumanLimb>[] | undefined;
   function lay(
     chosen: IChosen,
   ): ReturnType<typeof prepareHumanArmTrajectoryTrajectory> {
@@ -197,7 +201,9 @@ export function humanArmPlannedPlanned(
         waypoints: chosen.readers.waypoints,
       },
       inheritedPace,
-      prepared.fits,
+      checkedFits ??= prepared.fits.map((project: ReturnType<typeof prepareProjectHumanLimb>, index: number): ReturnType<typeof prepareFitHumanLimb> =>
+        prepareFitHumanLimb(body, carries[index]!.side === "left" ? "leftArm" : "rightArm", "ordinary", project),
+      ),
       trajectoryContext,
       certificateOnly,
     );
@@ -268,7 +274,7 @@ export function humanArmPlannedPlanned(
     members.push({ carry, place });
   }
   let chosen: IChosen;
-  let laid: ReturnType<typeof prepareHumanArmTrajectoryTrajectory>;
+  let laid: IAdmittedHumanArmTrajectory | undefined;
   // A choice decided above this plan for every one of its families is read,
   // not searched: each family's values there, resolved by its key once.
   const decided: (readonly number[] | undefined)[] =
@@ -288,16 +294,22 @@ export function humanArmPlannedPlanned(
     )
       ? (decided as readonly (readonly number[])[])
       : undefined;
+  const warnings: IAutoMovieMotionError[] = [];
   function trial(choice?: readonly (readonly number[])[]): ITrial {
     const reading: IChosen = readAt(choice);
     try {
       if (still === true) {
         const held: ReturnType<typeof stands> = stands(reading);
+        if (held.warnings !== undefined) warnings.push(...held.warnings);
         return held.success
           ? { chosen: reading, laid: undefined }
           : { chosen: reading, laid: undefined, errors: held.errors };
       }
-      return { chosen: reading, laid: lay(reading) };
+      const observed: ReturnType<typeof lay> = lay(reading);
+      if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+      return observed.success
+        ? { chosen: reading, laid: observed.value }
+        : { chosen: reading, laid: undefined, errors: observed.errors };
     } catch (error: unknown) {
       if (!isHumanMotionAbort(error) || error.structural) throw error;
       return {
@@ -310,8 +322,8 @@ export function humanArmPlannedPlanned(
   }
   if (families.length === 0) {
     const taken: ITrial = trial();
-    if (taken.errors !== undefined) return { success: false, value: null, errors: taken.errors };
-    if (still === true) return { success: true, value: [] };
+    if (taken.errors !== undefined) return withContactWarnings({ success: false, value: null, errors: taken.errors }, { warnings });
+    if (still === true) return withContactWarnings({ success: true, value: [] }, { warnings });
     ({ chosen, laid } = taken);
   } else {
     // The trajectory is admitted where it is laid admitted, or where its
@@ -323,7 +335,7 @@ export function humanArmPlannedPlanned(
     // choice's to find elsewhere, not a replan's to stretch.
     function admitted(tried: ITrial): boolean {
       if (still === true) return tried.errors === undefined;
-      const laid: ReturnType<typeof prepareHumanArmTrajectoryTrajectory> =
+      const laid: IAdmittedHumanArmTrajectory | undefined =
         tried.laid;
       if (laid === undefined) return false;
       if (laid.admitted || certificateOnly) return laid.admitted;
@@ -365,7 +377,8 @@ export function humanArmPlannedPlanned(
         // A refused attempt leaves the record of the refusing group as it
         // was: the plan's refusal is the final solve's.
         const attempt: Result = solve(preferred.chosen, preferred.laid, undefined, true);
-        if (attempt.success) return attempt;
+        if (attempt.success) return withContactWarnings(attempt, { warnings });
+        if (attempt.warnings !== undefined) warnings.push(...attempt.warnings);
       }
       const choice: IHumanArmPlannedChoice<ITrial> = motionHumanArmPlannedChoice(
         families,
@@ -384,7 +397,7 @@ export function humanArmPlannedPlanned(
       taken = trial(fixed);
     }
     if (taken.errors !== undefined)
-      return { success: false, value: null, errors: taken.errors };
+      return withContactWarnings({ success: false, value: null, errors: taken.errors }, { warnings });
     // A trial of a choice decided above admits this trajectory by the same
     // admission its own search reads, or refuses it, with no solve.
     if (
@@ -393,7 +406,7 @@ export function humanArmPlannedPlanned(
       decision!.trial &&
       !admitted(taken)
     )
-      return { success: false, value: null, errors: [toHumanMotionError({
+      return withContactWarnings({ success: false, value: null, errors: [toHumanMotionError({
         kind: "reach",
         axis: families
           .map(({ key }: IAutoMovieHumanLimbGoal.IFamily): string => key)
@@ -403,14 +416,14 @@ export function humanArmPlannedPlanned(
         reason:
           "the trajectory laid at the plan's choice of its goals is not admitted",
         fix: "choose the plan's goals elsewhere in their families",
-      })] };
-    if (still === true) return { success: true, value: [] };
+      })] }, { warnings });
+    if (still === true) return withContactWarnings({ success: true, value: [] }, { warnings });
     chosen = taken.chosen;
     laid = taken.laid;
   }
   const result: Result = solve(chosen, laid, refusal);
   if (result.success) decision?.transport?.remember?.(result.value);
-  return result;
+  return withContactWarnings(result, { warnings });
 
   /**
    * The plan solved on a reading and its laid trajectory, naming the group in a
@@ -418,7 +431,7 @@ export function humanArmPlannedPlanned(
    */
   function solve(
     chosen: IChosen,
-    laid: ReturnType<typeof prepareHumanArmTrajectoryTrajectory>,
+    laid: IAdmittedHumanArmTrajectory | undefined,
     record: IHumanArmPlannedRefusal | undefined,
     tentative: boolean = false,
   ): Result {
@@ -491,7 +504,7 @@ interface ITrial {
   /**
    * The trajectory, none where none was laid.
    */
-  laid: ReturnType<typeof prepareHumanArmTrajectoryTrajectory>;
+  laid: IAdmittedHumanArmTrajectory | undefined;
 
   /**
    * The refusal laying the trajectory gave, if any.

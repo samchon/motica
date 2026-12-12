@@ -19,7 +19,6 @@ import { prepareHumanArmObstacles } from "../arm-clearance/HumanArmClearance";
 import { prepareHumanArmOvershoot } from "../arm-trajectory/kinematics/prepareHumanArmOvershoot";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import type { HumanLimbFitPolicy } from "./HumanLimbFitPolicy";
-import { HumanLimbVanishedRefusal } from "./HumanLimbVanishedRefusal";
 import { clearHumanLimbGoal } from "./clearHumanLimbGoal";
 import { clearHumanLimbGoalExternal } from "./clearHumanLimbGoalExternal";
 import { humanLimbChain } from "./humanLimbChain";
@@ -144,23 +143,8 @@ export function prepareSolveHumanLimbChain(
       // the contact (`IAutoMovieSwivelSeed.aim`).
       near,
     );
-    // A continued arm whose admitted arc vanished while another arc takes
-    // the hand's requested turn could keep it only by jumping to that elbow
-    // path: refused. A cold fit's re-aim sweeps to that path instead
-    // (`preparePass`), so only a vanished sweep is left to refuse here.
-    // Where no swivel takes the turn at all (`unreached`),
-    // the fit has refined its own seed, so the arm continues without a jump
-    // and the rotation gives way, as the goal's contract states
-    // (`IAutoMovieHumanLimbGoal.contact`): a sheathing hand 1.6 degrees and a
-    // shoe pickup 0.025 degrees short of their turns were refused. A leg
-    // returns its solved pose and seed so the caller can check the actual
-    // ankle and support constraints.
-    if (
-      fitted.seed?.vanished === true &&
-      fitted.seed.unreached !== true &&
-      (limb === "leftArm" || limb === "rightArm")
-    )
-      throw new HumanLimbVanishedRefusal(limb);
+    // The caller decides whether the fitted seed can continue its elbow path.
+    // Keep its status through reflection so a refusal names the authored arm.
     return fitted;
   };
 }
@@ -178,7 +162,7 @@ export function prepareSolveHumanLimbChain(
  * elbow path takes the hand's turn (`IAutoMovieSwivelSeed.vanished`), the
  * pass sweeps the swivel again at the re-aimed point, as the first pass did:
  * the key takes the elbow path that holds the turn, and a keyed track turns
- * the elbow from the key before it over the span (`prepareHumanLimbTrack`'s
+ * the elbow from the key before it over the span (`prepareHumanLimbTrackResult`'s
  * swivel curve). Only a continued fit is refused for the jump.
  * Parameter policy: The ordinary fit, or the owned continuous curve's current
  * hinged correction.

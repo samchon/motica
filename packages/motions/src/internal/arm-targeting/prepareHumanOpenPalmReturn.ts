@@ -38,7 +38,7 @@ import { prepareHumanBeneathObservation } from "../reference-frames/prepareHuman
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { observeHumanReach } from "../reach-placement/observeHumanReach";
 
 /**
  * Fit the open palm once and carry the arm and its fingers on one out-and-back path.
@@ -148,19 +148,22 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
       variations: [],
     });
     if (!planned.success) return planned;
-    const goal: IAutoMovieHumanLimbGoal = planned.value(flat, ready);
+    const targetGoal: ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>> = observeHumanReach(planned.value, flat, ready);
+    if (!targetGoal.success) return withContactWarnings(targetGoal, planned);
+    const goal: IAutoMovieHumanLimbGoal = targetGoal.value;
     context.work?.({
       kind: "fit",
       operation: "fitHumanLimb",
       command: "AutoMovieMotionHumanReach.openPalmReturn",
     });
-    const fitted: IAutoMovieResult<IAutoMoviePose, IAutoMovieMotionError, null> = readHumanValidation(context, (): IAutoMoviePose => fit(
+    const fitted: ReturnType<typeof fit> = fit(
       flattened,
       { ...goal, reach: "exact" },
       [side === "left" ? "right" : "left"],
-    ).pose, ready);
-    if (!fitted.success) return withContactWarnings(fitted, planned);
-    const pose: IAutoMoviePose = fitted.value;
+      undefined, undefined, context.offset + ready,
+    );
+    if (!fitted.success) return withContactWarnings(fitted, planned, targetGoal);
+    const pose: IAutoMoviePose = fitted.value.pose;
     const gap: number = AutoMovieEngineVector3.distance(
       palm(bones(pose)),
       target.position,
@@ -173,8 +176,8 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
         feasible: { kind: "range", minimum: 0, maximum: AutoMovieEngineFilmTolerance.SITE, unit: "m" },
         reason: `${context.subject}'s ${side} palm misses the offer at ${ready} s by ${gap} m`,
         fix: "put the target within reach of the open palm",
-      }], ready, target.position), planned, fitted);
-    return withContactWarnings({ ...fitted, value: armJoints(side, angles(pose)) }, planned);
+      }], ready, target.position), planned, targetGoal, fitted);
+    return withContactWarnings({ ...fitted, value: armJoints(side, angles(pose)) }, planned, targetGoal);
   }
 
   const from: Joints = armJoints(side, angles(context.entry.pose));

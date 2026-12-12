@@ -3,7 +3,7 @@ import type {
   IAutoMovieMotionHumanBody,
 } from "@automovie/interface";
 
-import type { prepareHumanArmTrajectoryTrajectory } from "../arm-trajectory/solver/prepareHumanArmTrajectoryTrajectory";
+import type { IAdmittedHumanArmTrajectory } from "../arm-trajectory/solver/IAdmittedHumanArmTrajectory";
 import type { IHumanArmPlannedProblemReaders } from "./IHumanArmPlannedProblemReaders";
 import type { IHumanArmPlannedReads } from "./IHumanArmPlannedReads";
 import type { IHumanArmPlannedRefusal } from "./IHumanArmPlannedRefusal";
@@ -36,7 +36,7 @@ export interface IHumanArmPlannedSolveScope {
   /**
    * The laid trajectory (`prepareHumanArmTrajectoryTrajectory`).
    */
-  laid: ReturnType<typeof prepareHumanArmTrajectoryTrajectory>;
+  laid: IAdmittedHumanArmTrajectory | undefined;
 
   /**
    * An arm's own fit (`motionHumanArmPlannedReads`).

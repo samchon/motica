@@ -25,6 +25,8 @@ import {
 import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLimbSeed";
 import { prepareRefitHumanPosture } from "../body-kinematics/prepareRefitHumanPosture";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { TrajectoryHumanElbowPathLimb } from "../walk-tempo/TrajectoryHumanElbowPathLimb";
 import { prepareTrajectoryHumanElbowPathSeed } from "../walk-tempo/prepareTrajectoryHumanElbowPathSeed";
 import { trajectoryHumanElbowPathLaid } from "../walk-tempo/trajectoryHumanElbowPathLaid";
@@ -527,7 +529,8 @@ export function trajectoryLimbSwivelsSwivels(
   ): IFit | undefined {
     try {
       return fit(times[j]!, posture, from, nearRefined, undefined, steps);
-    } catch {
+    } catch (error: unknown) {
+      if (!isHumanMotionAbort(error) || error.structural) throw error;
       return undefined;
     }
   }
@@ -538,7 +541,7 @@ export function trajectoryLimbSwivelsSwivels(
   // takes the hand's turn, its change of path is planned and the stretch's
   // knots place the arm where the plan puts it, the other limbs continued
   // (`trajectoryHumanElbowPathLaid`).
-  const knots: readonly IFit[] = trajectoryHumanElbowPathLaid<IStrode>({
+  const knots: readonly IFit[] = requireHumanValidation(trajectoryHumanElbowPathLaid<IStrode>({
     body,
     times,
     instants,
@@ -647,7 +650,7 @@ export function trajectoryLimbSwivelsSwivels(
         refused: false,
       };
     },
-  }).map(({ knot }: IStrode): IFit => knot);
+  })).map(({ knot }: IStrode): IFit => knot);
   const rates: readonly TrajectoryLimbSwivelKnotsRates[] =
     trajectoryLimbSwivelKnotsRates(knots, limbs);
   const segmentAt: (t: number) => number =

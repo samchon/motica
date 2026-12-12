@@ -15,11 +15,11 @@ import type {
 } from "@automovie/interface";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { prepareApplyHumanLimbFit } from "../limb-chain-placement/prepareApplyHumanLimbFit";
+import { prepareSolveHumanLimbFit } from "../limb-chain-placement/prepareSolveHumanLimbFit";
 import { prepareReadHumanLegSwivel } from "./prepareReadHumanLegSwivel";
 
 /**
- * The posture's own leg fit (`prepareApplyHumanLimbFit`, the fit a resolve runs) on
+ * The posture's own leg fit (`prepareSolveHumanLimbFit`, the fit a resolve runs) on
  * a pelvis, read as a branch and a swivel.
  * Parameter body: The body.
  * Parameter side: The leg.
@@ -47,8 +47,8 @@ export function prepareFitHumanLegSwivel(
         ? AutoMovieEngineBoneIndex.leftUpperLeg
         : AutoMovieEngineBoneIndex.rightUpperLeg
     ]!;
-  const apply: ReturnType<typeof prepareApplyHumanLimbFit> =
-    prepareApplyHumanLimbFit(body, side === "left" ? "leftLeg" : "rightLeg");
+  const apply: ReturnType<typeof prepareSolveHumanLimbFit> =
+    prepareSolveHumanLimbFit({ body, limb: side === "left" ? "leftLeg" : "rightLeg", policy: "ordinary", frame: "root" });
   const read: ReturnType<typeof prepareReadHumanLegSwivel> =
     prepareReadHumanLegSwivel(body, side);
   const bones: ReturnType<typeof preparePoseBones> = preparePoseBones(
@@ -74,11 +74,11 @@ export function prepareFitHumanLegSwivel(
       },
       joints: [],
     };
-    const fitted: IAutoMovieSeededChainFit = apply(
-      hips,
-      { point: target, bend, rotation },
-      [],
-    );
+    const fitted: IAutoMovieSeededChainFit = apply({
+      pose: hips,
+      goal: { point: target, bend, rotation },
+      placed: [],
+    });
     return read(bones(fitted.pose));
   };
 }

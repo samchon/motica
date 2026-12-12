@@ -35,8 +35,8 @@ import type { ISolved as IHumanArmTrajectorySolved } from "./ISolved";
  * @param told Where the plan tells whether it read the mirror image and,
  *   with a `duration` refusal, the solution it was reached at
  *   (`IMirrorTold.state`); a fresh record when absent.
- * @returns Each arm's trajectory, in the problem's order, and the solution.
- * @throws When the route cannot be admitted within its constraints.
+ * @returns The trajectories in problem order, or the constraints that
+ *   prevented the route from being admitted.
  */
 export function solve(
   read: (times: readonly number[]) => IHumanArmTrajectoryProblem,
@@ -48,8 +48,13 @@ export function solve(
 ): IAutoMovieResult<IHumanArmTrajectorySolved, IAutoMovieMotionError, null> {
   // A problem solved in its mirror image refuses in the mirror's names,
   // told here in the author's (`mirrorHumanArmRefusal`).
-  const result = planHumanArmTrajectory(read, times, trajectory, warm, stretches, told);
-  return result.success || !told.flip
-    ? result
-    : { ...result, errors: result.errors.map(mirrorHumanArmRefusal) };
+  const result: ReturnType<typeof planHumanArmTrajectory> =
+    planHumanArmTrajectory(read, times, trajectory, warm, stretches, told);
+  if (!told.flip) return result;
+  const warnings: Pick<typeof result, "warnings"> = result.warnings === undefined
+    ? {}
+    : { warnings: result.warnings.map(mirrorHumanArmRefusal) };
+  return result.success
+    ? { ...result, ...warnings }
+    : { ...result, ...warnings, errors: result.errors.map(mirrorHumanArmRefusal) };
 }

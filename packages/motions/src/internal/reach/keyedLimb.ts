@@ -43,7 +43,7 @@ import { prepareRidden } from "./prepareRidden";
  * A limb keyed along its trajectory: at rest on its entry goal at the
  * trajectory's start, on the trajectory's goal at each of its keys, read on the
  * body beneath at the key's second, and back on its entry goal at its end, each key
- * fitted once (`prepareHumanLimbTrack`). A goal that leaves the hand's turn
+ * fitted once (`prepareHumanLimbTrackResult`). A goal that leaves the hand's turn
  * free keeps the entry's. A goal on a limb's own bone or on one independently
  * moving prop site is held in that frame and carried by the live input.
  */

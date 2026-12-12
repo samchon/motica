@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
@@ -14,7 +15,6 @@ import { syntheticHumanPlan } from "../test/motions/synthetic/syntheticHumanPlan
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { trajectoryArmGoal } from "./trajectoryArmGoal";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 // Legacy test_motions_compose_arm_certificate 1-2: a fixed-clock arm route
 // stops at its laid certificate.
@@ -38,9 +38,9 @@ describe("trajectoryArmGoal", async () => {
   function handAt(posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 {
     return bones(resolve(posture).pose)[AutoMovieEngineBoneIndex.rightHand]!.worldPosition;
   }
-  function trace(turn: number): IAutoMovieMotionHumanActionPlan {
+  function trace(turn: number, findings: IAutoMovieMotionError[]): IAutoMovieMotionHumanActionPlan {
     return trajectoryArmGoal({
-      context: { body, entry: { pose } },
+      context: { body, entry: { pose }, notice: (error) => findings.push(error) },
       side: "right",
       plan: {
         ...syntheticHumanPlan({ duration: end, posture: standing }),
@@ -64,8 +64,10 @@ describe("trajectoryArmGoal", async () => {
   }
 
   test("holds a fixed wrist site across the join of two certified spans, in any read order", () => {
-    const held: IAutoMovieMotionHumanActionPlan = trace(0);
+    const findings: IAutoMovieMotionError[] = [];
+    const held: IAutoMovieMotionHumanActionPlan = trace(0, findings);
     const prepared: IAutoMovieMotionHumanActionPlan = held.prepare?.() ?? held;
+    assert.deepEqual(findings, []);
     for (const t of [0.4, 0, join, 0.125]) {
       const at: IAutoMovieVector3 = handAt(prepared.posture(t));
       assert.ok(Math.hypot(at.x - wrist.x, at.y - wrist.y, at.z - wrist.z) <= 1e-3);
@@ -75,14 +77,12 @@ describe("trajectoryArmGoal", async () => {
   test("refuses the second span's clock where its site outruns the declared pace", () => {
     // Ten degrees of elbow flexion moves the wrist along the forearm's arc in
     // 0.25 s, beyond 20 mm/s.
-    let refusal: HumanMotionAbort | undefined;
-    try {
-      const moving: IAutoMovieMotionHumanActionPlan = trace(10);
-      moving.prepare?.();
-    } catch (error) {
-      if (!(isHumanMotionAbort(error))) throw error;
-      refusal = error;
-    }
+    const findings: IAutoMovieMotionError[] = [];
+    const moving: IAutoMovieMotionHumanActionPlan = trace(10, findings);
+    moving.prepare?.();
+    const refusal: IAutoMovieMotionError | undefined = findings.find(
+      (error: IAutoMovieMotionError): boolean => error.severity === "error",
+    );
     assert.deepEqual(
       [refusal?.kind, refusal?.axis, refusal?.value, refusal?.feasible],
       ["reach", "duration", end - join, null],

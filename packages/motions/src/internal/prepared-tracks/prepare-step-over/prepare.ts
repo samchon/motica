@@ -6,6 +6,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { plan as stepOverPlan } from "../../body-kinematics/step-over/plan";
 import type { IClock as IStepOverPathClock } from "../../foot-support/step-over-path/IClock";
@@ -19,14 +20,15 @@ export function prepare<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   { phases, times, obstacle: subject, lead, onto }: IAutoMovieMotionHumanStep.IOver<Instant>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
-  const clockRead = readHumanValidation(context, () => ({
-    start: phases.time(times.leadToeOff),
-    leadLand: phases.time(times.leadContact),
-    trailLift: phases.time(times.trailToeOff),
-    end: phases.time(times.trailContact),
+  const clockRead: IAutoMovieResult<IStepOverPathClock, IAutoMovieMotionError, null> = readHumanValidation(context, (): IStepOverPathClock => ({
+    duration: phases.end,
+    leading: { start: phases.time(times.leadToeOff), end: phases.time(times.leadContact) },
+    trailing: { start: phases.time(times.trailToeOff), end: phases.time(times.trailContact) },
   }));
   if (!clockRead.success) return clockRead;
-  const { start, leadLand, trailLift, end } = clockRead.value;
+  const clock: IStepOverPathClock = clockRead.value;
+  const { start, end: leadLand }: IStepOverPathClock["leading"] = clock.leading;
+  const { start: trailLift, end }: IStepOverPathClock["trailing"] = clock.trailing;
   if (start < 0 || leadLand <= start || trailLift < leadLand ||
     end <= trailLift || phases.end < end)
     return refuseHumanMotion({
@@ -45,14 +47,9 @@ export function prepare<Instant extends string>(
       reason: "the crossing needs a standing entry with both feet planted",
       fix: "stand before stepping over the obstacle",
     });
-  const clock: IStepOverPathClock = {
-    duration: phases.end,
-    leading: { start, end: leadLand },
-    trailing: { start: trailLift, end },
-  };
   const obstacle: ReturnType<typeof prepareStepOverReadObstacle> = prepareStepOverReadObstacle(context, subject);
   if (!obstacle.success) return obstacle;
-  const walked: IAutoMovieResult<ReturnType<typeof stepOverPlan>, IAutoMovieMotionError, null> = readHumanValidation(context, () => stepOverPlan(
+  const planned: ReturnType<typeof stepOverPlan> = stepOverPlan(
     {
       ...context,
       params: {
@@ -63,12 +60,10 @@ export function prepare<Instant extends string>(
     },
     clock,
     obstacle.value,
-  ), start);
-  if (!walked.success) return walked;
-  const planned: ReturnType<typeof stepOverPlan> = walked.value;
-  if (!planned.success) return planned;
-  const plan = planned.value;
-  const fitted = prepareStepOverPrepareTracks(context, plan, [
+  );
+  if (!planned.success) return withContactWarnings(planned, obstacle);
+  const plan: typeof planned.value = planned.value;
+  const fitted: ReturnType<typeof prepareStepOverPrepareTracks> = prepareStepOverPrepareTracks(context, plan, [
       0,
       start,
       (start + leadLand) / 2,
@@ -78,16 +73,16 @@ export function prepare<Instant extends string>(
       end,
       phases.end,
   ]);
-  if (!fitted.success && fitted.value === null) return { ...fitted, value: null };
-  const tracks = fitted.value!;
-  const available = fitted.success ? 1 : tracks.end / phases.end;
-  const value = prepareHumanPart({
+  if (!fitted.success && fitted.value === null)
+    return withContactWarnings({ ...fitted, value: null }, obstacle, planned);
+  const tracks: NonNullable<typeof fitted.value> = fitted.value!;
+  const available: number = fitted.success ? 1 : tracks.end / phases.end;
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: tracks.tracks,
     events: fitted.success ? plan.events : plan.events.filter(({ time }) => time <= tracks.end),
     contacts: fitted.success ? plan.contacts : plan.contacts.flatMap((contact) =>
       contact.start > available ? [] : [{ ...contact, end: Math.min(available, contact.end) }]),
     ...(fitted.success ? { ends: { kind: "standing" } } : {}),
   });
-  const warnings: IAutoMovieMotionError[] = [...(obstacle.warnings ?? []), ...(planned.warnings ?? []), ...(fitted.warnings ?? [])];
-  return { ...fitted, value, ...(warnings.length === 0 ? {} : { warnings }) };
+  return withContactWarnings({ ...fitted, value }, obstacle, planned);
 }

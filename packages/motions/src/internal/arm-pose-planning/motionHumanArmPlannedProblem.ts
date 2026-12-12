@@ -24,7 +24,7 @@ import { FORWARD } from "../reference-frames/FORWARD";
 import { UP } from "../reference-frames/UP";
 import type { IHumanArmPlannedProblemReaders } from "./IHumanArmPlannedProblemReaders";
 import type { IHumanArmPlannedProblemScope } from "./IHumanArmPlannedProblemScope";
-import { prepareFitHumanLimb } from "./prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "./prepareProjectHumanLimb";
 
 /**
  * The trajectory problem of an arms' plan
@@ -160,11 +160,11 @@ export function motionHumanArmPlannedProblem(
     const limb: "leftArm" | "rightArm" =
       c.side === "left" ? "leftArm" : "rightArm";
     const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
-    const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+    const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
       body,
       limb,
     );
-    const near: Parameters<ReturnType<typeof prepareFitHumanLimb>>[4] = {
+    const near: Parameters<ReturnType<typeof prepareProjectHumanLimb>>[4] = {
       ...hold,
       tolerance: AutoMovieEngineHingedArmSwivel.RESOLUTION,
       prescribed: true,

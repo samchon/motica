@@ -30,7 +30,7 @@ import { prepareHumanPostureLinkFrame } from "../reference-frames/prepareHumanPo
 import type { IHumanLimbKey } from "./IHumanLimbKey";
 import type { IWindow } from "./prepare-custody-axial-turn/IWindow";
 import { prepareHumanCurve } from "./prepareHumanCurve";
-import { prepareHumanLimbTrack } from "./prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Turn a held prop's axis on the spot by laying the wrist about its pivot. */
@@ -113,8 +113,8 @@ export function prepareCustodyAxialTurn(
   );
   // Drake RigidTransform (a09e1934, math/rigid_transform.h) places a fixed
   // local point by R*p + t. Solve for t so the axis never leaves the pivot.
-  const track: IAutoMovieMotionHumanPreparedLimb = {
-    ...prepareHumanLimbTrack({
+  const fitted: ReturnType<typeof prepareHumanLimbTrackResult> =
+    prepareHumanLimbTrackResult({
       start,
       end: through,
       body: context.body,
@@ -126,9 +126,10 @@ export function prepareCustodyAxialTurn(
         keys: [{ type: "stop", time: start, value: axis.position }],
       }),
       ...(context.work === undefined ? {} : { work: context.work }),
-    }),
-    pivot,
-  };
+    });
+  warnings.push(...(fitted.warnings ?? []));
+  if (!fitted.success) return { ...fitted, warnings };
+  const track: IAutoMovieMotionHumanPreparedLimb = { ...fitted.value, pivot };
   const lay: ReturnType<typeof prepareLayPreparedLimb> =
     prepareLayPreparedLimb(context.body, track);
   for (const [index, key] of keys.entries()) {

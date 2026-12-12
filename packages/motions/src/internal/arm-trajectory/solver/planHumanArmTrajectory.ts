@@ -69,11 +69,12 @@ export function planHumanArmTrajectory(
   stretches: boolean,
   told: IHumanArmTrajectoryMirrorTold,
 ): IAutoMovieResult<IHumanArmTrajectorySolved, IAutoMovieMotionError, null> {
+  let warnings: readonly IAutoMovieMotionError[] | undefined;
   function solved(value: IHumanArmTrajectorySolved): IAutoMovieResult.ISuccess<IHumanArmTrajectorySolved, IAutoMovieMotionError> {
-    return { success: true, value };
+    return warnings === undefined ? { success: true, value } : { success: true, value, warnings };
   }
   function refused(error: IAutoMovieMotionError): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
-    return { success: false, value: null, errors: [error] };
+    return { success: false, value: null, errors: [error], ...(warnings === undefined ? {} : { warnings }) };
   }
   // Reuse the geometric stations of the laid path. Where a laid path is
   // unavailable, allow a refinement between each pair of authored knots.
@@ -132,6 +133,7 @@ export function planHumanArmTrajectory(
       proposed,
     );
     if (!seeded.success) return seeded;
+    warnings = seeded.warnings;
     trajectory = seeded.value;
   }
   const fine: IHumanArmTrajectoryModelContext = trajectory.read.context;

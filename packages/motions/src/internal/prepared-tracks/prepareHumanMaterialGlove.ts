@@ -52,7 +52,7 @@ import { prepareGloveStallArm } from "./prepare-human-material-glove/prepareGlov
 import { refuse } from "./prepare-human-material-glove/refuse";
 import { vector } from "./prepare-human-material-glove/vector";
 import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "./prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
 import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
@@ -344,7 +344,7 @@ export function prepareHumanMaterialGlove<Instant extends string>(
       retainFittedWrist: true,
     }))];
     try {
-      const track = prepareHumanLimbTrack({
+      const prepared: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
         body,
         limb,
         start: 0,
@@ -353,7 +353,15 @@ export function prepareHumanMaterialGlove<Instant extends string>(
         command: "AutoMovieMotionHumanReach.thread",
         ...(context.work === undefined ? {} : { work: context.work }),
       });
-      const lay = prepareLayPreparedLimb(body, track);
+      warnings.push(...(prepared.warnings ?? []));
+      if (!prepared.success) {
+        if (prepared.errors.some((error: IAutoMovieMotionError): boolean => error.kind !== "reach"))
+          return { ...prepared, warnings };
+        unreachable ??= prepared.errors;
+        continue;
+      }
+      const track: typeof prepared.value = prepared.value;
+      const lay: ReturnType<typeof prepareLayPreparedLimb> = prepareLayPreparedLimb(body, track);
       if (assigned !== undefined) {
         const direct = prepareGloveStallArm(
           body,

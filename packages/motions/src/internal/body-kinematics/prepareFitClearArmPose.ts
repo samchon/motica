@@ -79,18 +79,13 @@ export function prepareFitClearArmPose(
     props: Pick<IFitClearArmPoseProps, Live>,
   ): IArmPoseResult => {
     const goals: IAutoMovieHumanLimbGoal[] = [];
-    for (const [index, read] of selected.entries()) {
-      const goal: IAutoMovieHumanLimbGoal | undefined = read(props.posture);
-      if (goal === undefined)
-        return refuseHumanMotion({
-          kind: "reach",
-          axis: `${sides[index]!}Arm`,
-          value: undefined,
-          reason: "the posture writes no goal for the traced arm",
-          fix: "supply a working point and attitude for each traced arm",
-        }, undefined, props.posture.root);
-      goals.push(goal);
+    const errors: IAutoMovieMotionError[] = [];
+    for (const read of selected) {
+      const goal: ReturnType<typeof read> = read(props.posture);
+      if (goal.success) goals.push(goal.value);
+      else errors.push(...goal.errors);
     }
+    if (errors.length !== 0) return { success: false, value: null, errors };
     const reach: IFitClearArmPoseReach | undefined = props.reach;
     const seed: IAutoMoviePose = reach?.entry ?? resolve(props.posture).pose;
     const ready: number = reach?.seconds ?? 0;

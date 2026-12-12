@@ -321,11 +321,12 @@ describe("prepareFitHumanLimb continuation", () => {
         const shown = body.poseResolution.resolveMap(fitted.pose)[
           AutoMovieEngineBoneIndex[end]
         ]!;
+        const miss: number = AutoMovieEngineVector3.distance(shown.worldPosition, point);
+        const angle: number = AutoMovieEngineQuaternion.angle(shown.worldRotation, rotation);
         assert.ok(fitted.seed?.vanished === true &&
             fitted.seed.branch === prior.branch &&
-            AutoMovieEngineVector3.distance(shown.worldPosition, point) <= 1e-6 &&
-            AutoMovieEngineQuaternion.angle(shown.worldRotation, rotation) <=
-              1e-6, `${limb} keeps its branch and meets the admitted ankle target`);
+            miss <= 1e-6 && angle <= 1e-6,
+          `${limb} keeps its branch and meets the admitted ankle target at ${height} m: ${JSON.stringify({ prior, seed: fitted.seed, miss, angle })}`);
         return shown;
       }
       const before = sample(0.055 - interval);

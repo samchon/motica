@@ -19,6 +19,7 @@ import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAng
 import { captureHumanArmFitInput } from "../arm-targeting/captureHumanArmFitInput";
 import { sameHumanArmFitInput } from "../arm-targeting/sameHumanArmFitInput";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
+import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { TrajectoryHumanElbowPathLimb } from "../walk-tempo/TrajectoryHumanElbowPathLimb";
 import { prepareTrajectoryHumanElbowPathSeed } from "../walk-tempo/prepareTrajectoryHumanElbowPathSeed";
 import { trajectoryHumanElbowPathLaid } from "../walk-tempo/trajectoryHumanElbowPathLaid";
@@ -179,7 +180,7 @@ export function prepareHumanArmChainContinued(
       ? before
       : { ...fit(goaled, before === undefined ? {} : before.near), input };
   }
-  const trajectory: readonly IInstant[] = trajectoryHumanElbowPathLaid<IInstant>(
+  const trajectory: readonly IInstant[] = requireHumanValidation(trajectoryHumanElbowPathLaid<IInstant>(
     {
       body,
       times,
@@ -228,7 +229,7 @@ export function prepareHumanArmChainContinued(
         };
       },
     },
-  );
+  ));
   // Each arm's blends between two neighbouring instants, by the first one. Every
   // instant of the trajectory is one `fit` gave, and `fit` gives the angles of
   // every arm of `sides`, so none is missing.

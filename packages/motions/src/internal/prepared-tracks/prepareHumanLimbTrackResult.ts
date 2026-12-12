@@ -1,5 +1,5 @@
 import { AutoMovieEngineMath, type AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
-import type { IAutoMovieMotionError, IAutoMovieMotionHumanPreparedLimb, IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionHumanPreparedLimb, IAutoMovieResult } from "@automovie/interface";
 
 import { admitHumanLimbSpeed } from "../action-preparation/admitHumanLimbSpeed";
 import type { IHumanLimbKey } from "./IHumanLimbKey";
@@ -9,6 +9,8 @@ import { keyHumanLimbPoint } from "./keyHumanLimbPoint";
 import type { IFitted } from "./prepare-human-limb-track/IFitted";
 import { prepareFitHumanLimbKey } from "./prepareFitHumanLimbKey";
 import { prepareHumanCurve } from "./prepareHumanCurve";
+import { prepareHumanKeyReader } from "./prepareHumanKeyReader";
+import type { IHumanKeyTrack } from "./IHumanKeyTrack";
 import { prepareHumanTrackBase } from "./prepareHumanTrackBase";
 import { radiansHumanCurve } from "./radiansHumanCurve";
 
@@ -98,74 +100,60 @@ export function prepareHumanLimbTrackResult(
   warnings.push(...(placed?.warnings ?? []));
   if (placed?.success === false)
     return { ...placed, ...(warnings.length === 0 ? {} : { warnings }) };
+  function curve(channel: IHumanKeyTrack): IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, null> {
+    const read: ReturnType<typeof prepareHumanKeyReader> = prepareHumanKeyReader(channel);
+    if (read.warnings !== undefined) warnings.push(...read.warnings);
+    if (!read.success) return { ...read, warnings };
+    return { success: true, value: prepareHumanCurve(channel, false, read.value) };
+  }
+  let position: IAutoMovieMotionHumanPreparedCurve | undefined = placed?.value ?? props.position?.(props.keys);
+  if (position === undefined) {
+    const path: ReturnType<typeof curve> = curve({
+      type: "vector",
+      keys: fitted.map(({ key }: IFitted): ReturnType<typeof keyHumanLimbPoint> => keyHumanLimbPoint(key)),
+    });
+    if (!path.success) return path;
+    position = path.value;
+  }
+  const rotation: ReturnType<typeof curve> = curve({
+    type: "rotation",
+    keys: fitted.map(({ type, time, rotation }: IFitted): AutoMovieEngineMotionKeyCurve.IRotationKey =>
+      ({ type, time, value: rotation })),
+  });
+  if (!rotation.success) return rotation;
+  let wrist: IAutoMovieMotionHumanPreparedCurve | undefined;
+  if (fitted.every(({ wristAngles }: IFitted): boolean => wristAngles !== undefined)) {
+    const angles: ReturnType<typeof curve> = curve({
+      type: "vector",
+      keys: fitted.map(({ type, time, wristAngles }: IFitted): AutoMovieEngineMotionKeyCurve.IVectorKey =>
+        ({ type, time, value: wristAngles! })),
+    });
+    if (!angles.success) return angles;
+    wrist = angles.value;
+  }
+  const swivel: ReturnType<typeof curve> = curve({
+    type: "scalar",
+    angle: true,
+    keys: fitted.map(({ type, time, swivel }: IFitted): AutoMovieEngineMotionKeyCurve.IKey =>
+      ({ type, time, value: swivel })),
+  });
+  if (!swivel.success) return swivel;
+  const twist: ReturnType<typeof curve> = curve({
+    type: "scalar",
+    keys: fitted.map(({ type, time, twist }: IFitted): AutoMovieEngineMotionKeyCurve.IKey =>
+      ({ type, time, value: twist })),
+  });
+  if (!twist.success) return twist;
   const track: IAutoMovieMotionHumanPreparedLimb = {
     type: "limb",
     ...prepareHumanTrackBase(props),
     limb: props.limb,
     ...(props.input === undefined ? {} : { input: props.input }),
-    position:
-      placed?.value ?? props.position?.(props.keys) ??
-      prepareHumanCurve({
-        type: "vector",
-        keys: fitted.map(({ key }: IFitted): ReturnType<typeof keyHumanLimbPoint> => keyHumanLimbPoint(key)),
-      }),
-    rotation: prepareHumanCurve({
-      type: "rotation",
-      keys: fitted.map(
-        ({
-          type,
-          time,
-          rotation,
-        }: IFitted): AutoMovieEngineMotionKeyCurve.IRotationKey => ({
-          type,
-          time,
-          value: rotation,
-        }),
-      ),
-    }),
-    ...(fitted.every(({ wristAngles }: IFitted): boolean => wristAngles !== undefined)
-      ? {
-          wrist: prepareHumanCurve({
-            type: "vector",
-            keys: fitted.map(({ type, time, wristAngles }: IFitted): AutoMovieEngineMotionKeyCurve.IVectorKey =>
-              ({ type, time, value: wristAngles! }),
-            ),
-          }),
-        }
-      : {}),
-    swivel: radiansHumanCurve(
-      prepareHumanCurve({
-        type: "scalar",
-        angle: true,
-        keys: fitted.map(
-          ({
-            type,
-            time,
-            swivel,
-          }: IFitted): AutoMovieEngineMotionKeyCurve.IKey => ({
-            type,
-            time,
-            value: swivel,
-          }),
-        ),
-      }),
-    ),
-    twist: radiansHumanCurve(
-      prepareHumanCurve({
-        type: "scalar",
-        keys: fitted.map(
-          ({
-            type,
-            time,
-            twist,
-          }: IFitted): AutoMovieEngineMotionKeyCurve.IKey => ({
-            type,
-            time,
-            value: twist,
-          }),
-        ),
-      }),
-    ),
+    position,
+    rotation: rotation.value,
+    ...(wrist === undefined ? {} : { wrist }),
+    swivel: radiansHumanCurve(swivel.value),
+    twist: radiansHumanCurve(twist.value),
   };
   if (props.pace !== undefined) {
     const admitted: ReturnType<typeof admitHumanLimbSpeed> = admitHumanLimbSpeed(track, props.pace);
