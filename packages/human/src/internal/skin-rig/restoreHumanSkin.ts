@@ -60,7 +60,7 @@ export function restoreHumanSkin(
       indices: bodyMesh.indices,
     }),
     instantiate(): IAutoMovieHumanSkinInstance {
-      return createHumanSkinInstance(prepared, contact?.instantiate(), strain);
+      return createHumanSkinInstance(prepared, contact, strain);
     },
   };
   if (mouth && tongue && strain && owners.includes("mouth.sac"))

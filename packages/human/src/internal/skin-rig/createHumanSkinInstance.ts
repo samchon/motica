@@ -67,7 +67,7 @@ interface IPosedPart {
  */
 export function createHumanSkinInstance(
   prepared: IAutoMovieHumanPreparedSkin,
-  contact: AutoMovieEngineImplicitSkinning.IProjectMeshContact | undefined,
+  body: AutoMovieEngineImplicitSkinning.IMeshContact | undefined,
   tongue?: AutoMovieEngineImplicitSkinning.IMeshContact,
 ): IAutoMovieHumanSkinInstance {
   const bonesByName: Map<AutoMovieHumanoidBone, IAutoMovieBone> = new Map(
@@ -85,12 +85,8 @@ export function createHumanSkinInstance(
   );
   const helpers: readonly IAutoMovieHelperBone[] =
     prepared.skeleton.helpers ?? [];
-  const skinInto = AutoMovieEngineSkinning.prepareSkinMeshInto(
-    prepared.bodyMesh,
-    prepared.restBones,
-    helpers,
-    prepared.jointAxes,
-  );
+  let skinInto: ReturnType<typeof AutoMovieEngineSkinning.prepareSkinMeshInto> | undefined;
+  let contact: AutoMovieEngineImplicitSkinning.IProjectMeshContact | undefined;
   const bindings: readonly IAutoMovieExpressionJoint[] =
     prepared.model.expressionJoints ?? [];
   const visemeBindings: readonly IAutoMovieVisemeJoint[] =
@@ -153,10 +149,11 @@ export function createHumanSkinInstance(
   let cachedRevision: number = -1;
   let cachedPlaced: IAutoMoviePose = currentPose;
   let cachedBones: readonly IAutoMovieResolvedBone[] = prepared.restBones;
-  let cachedMorphs: (number | undefined)[] = readDrivenMorphs(currentPose);
-  let positionBuffer: Float64Array | null = new Float64Array(
-    prepared.bodyMesh.positions.length,
-  );
+  let morphRevision: number = -1;
+  let bodyRevision: number = -1;
+  let cachedDriven: (number | undefined)[] = [];
+  let cachedMorphs: (number | undefined)[] = [];
+  let positionBuffer: Float64Array | null = null;
   const parts: Map<string, IPosedPart> = new Map([
     ...prepared.eyeMeshes.map((eye): [string, IPosedPart] => {
       const rest: IAutoMovieResolvedBone = restByBone.get(eye.bone)!;
@@ -272,20 +269,41 @@ export function createHumanSkinInstance(
       visemeBindings,
     ))
       resolvedWeights.set(name, weight);
-    const driven: (number | undefined)[] = readDrivenMorphs(cachedPlaced);
-    // Project the same driven skin as render, before expression morphs.
-    const displacement: AutoMovieEngineImplicitSkinning.IDisplacement | undefined =
-      contact?.(cachedBones, driven, cachedPlaced.helpers);
+    cachedRevision = poseRevision;
+  }
+
+  /** Preserve the driven weights used by projection before expressions. */
+  function ensureMorphs(): void {
+    ensureEvaluated();
+    if (morphRevision === poseRevision) return;
+    cachedDriven = readDrivenMorphs(cachedPlaced);
+    cachedMorphs = cachedDriven;
     for (const [name, value] of resolvedWeights) {
       const idx: number | undefined = targetIndexByName.get(name);
-      if (idx !== undefined && !drivenTargetNames.has(name)) driven[idx] = value;
+      if (idx === undefined || drivenTargetNames.has(name)) continue;
+      if (body && cachedMorphs === cachedDriven) cachedMorphs = cachedDriven.slice();
+      cachedMorphs[idx] = value;
     }
-    cachedMorphs = driven;
-    skinInto(cachedBones, positionBuffer!, cachedMorphs, cachedPlaced.helpers);
-    // The multi-joint contacts move the skinned vertices onto their creases,
-    // as render skins the same displacement from rest.
-    if (displacement) applyHumanSkinDisplacement(positionBuffer!, displacement);
-    cachedRevision = poseRevision;
+    morphRevision = poseRevision;
+  }
+
+  /** Bones, morph weights and separate parts never read the posed body. */
+  function bodyPositions(): Float64Array {
+    ensureMorphs();
+    if (bodyRevision === poseRevision) return positionBuffer!;
+    skinInto ??= AutoMovieEngineSkinning.prepareSkinMeshInto(
+      prepared.bodyMesh, prepared.restBones, helpers, prepared.jointAxes,
+    );
+    positionBuffer ??= new Float64Array(prepared.bodyMesh.positions.length);
+    contact ??= body?.instantiate();
+    const displacement: AutoMovieEngineImplicitSkinning.IDisplacement | undefined =
+      contact?.(cachedBones, cachedDriven, cachedPlaced.helpers);
+    skinInto(cachedBones, positionBuffer, cachedMorphs, cachedPlaced.helpers);
+    // Apply the posed shifts from strain and contact. Render skins the
+    // corresponding rest displacements through the same joint blend.
+    if (displacement) applyHumanSkinDisplacement(positionBuffer, displacement);
+    bodyRevision = poseRevision;
+    return positionBuffer;
   }
 
   function validateExpressions(
@@ -450,10 +468,7 @@ export function createHumanSkinInstance(
     ): IAutoMovieHumanSkinInstanceUpdateResult {
       return commitState(snapshot.pose, { ...snapshot.expressionWeights });
     },
-    positions(): Float64Array {
-      ensureEvaluated();
-      return positionBuffer!;
-    },
+    positions: bodyPositions,
     partPositions(name: string): Float64Array {
       ensureEvaluated();
       const part: IPosedPart | undefined = parts.get(name);
@@ -472,13 +487,12 @@ export function createHumanSkinInstance(
       return cachedBones;
     },
     morphWeights(): readonly (number | undefined)[] {
-      ensureEvaluated();
+      ensureMorphs();
       return cachedMorphs;
     },
     skinPoint(point: IAutoMovieHumanSkinPoint): IAutoMovieVector3 {
-      ensureEvaluated();
       // The skin draws the triangle flat between its posed corners.
-      const posed: Float64Array = positionBuffer!;
+      const posed: Float64Array = bodyPositions();
       const out: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
       for (let k: number = 0; k < 3; ++k) {
         const v: number = point.vertices[k]!;
@@ -496,6 +510,8 @@ export function createHumanSkinInstance(
       parts.clear();
       resolvedWeights.clear();
       positionBuffer = null;
+      skinInto = undefined;
+      cachedDriven = [];
       cachedBones = [];
       cachedMorphs = [];
     },
