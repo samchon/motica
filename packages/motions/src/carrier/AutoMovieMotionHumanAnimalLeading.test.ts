@@ -6,6 +6,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanLeadAnimal,
@@ -21,7 +22,6 @@ import { GripGeometryFixture } from "../internal/test/motions/authoring/GripGeom
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
 import { AutoMovieMotionHumanAnimalLeading } from "./AutoMovieMotionHumanAnimalLeading";
-import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Keep the handler's hand on a lead frame supplied by an independent motion.
@@ -80,12 +80,31 @@ test("the handler's authored grip reads the live lead through release", async ()
   assert.ok(grip?.support.kind === "prop" && grip.support.subject === "animal");
   assert.equal(grip.support.carries, false);
   assert.deepEqual(plan.holds, []);
-  assert.throws(
-    () => AutoMovieMotionHumanAnimalLeading.leadAnimal({
+  const missing: ReturnType<typeof AutoMovieMotionHumanAnimalLeading.leadAnimal> =
+    AutoMovieMotionHumanAnimalLeading.leadAnimal({
       ...context, params: { ...params, point: "absent" },
-    }),
-    (error: unknown): boolean =>
-      isHumanMotionAbort(error) &&
-      error.kind === "affordance" && error.axis === "on",
+    });
+  assert.ok(!missing.success);
+  assert.equal(missing.value, null);
+  assert.equal(missing.errors[0]!.kind, "affordance");
+  assert.equal(missing.errors[0]!.axis, "on");
+  assert.equal(missing.errors[0]!.value, "animal.absent");
+});
+
+test("reports the clock, occupied hand and missing animal together at entry", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const params: IAutoMovieMotionHumanLeadAnimal = {
+    on: "animal", hand: "left", duration: 2, transition: 1,
+  };
+  const result: ReturnType<typeof AutoMovieMotionHumanAnimalLeading.leadAnimal> =
+    AutoMovieMotionHumanAnimalLeading.leadAnimal(motionActionContext(body, params, {
+      offset: 7, holds: { left: "bag" },
+    }));
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieMotionError): unknown[] =>
+      [error.axis, error.value, error.location?.filmTime]),
+    [["transition", 1, 7], ["hand", "left", 7], ["prop", "animal", 7]],
   );
 });
