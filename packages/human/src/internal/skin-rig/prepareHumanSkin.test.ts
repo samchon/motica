@@ -983,7 +983,9 @@ describe("prepareHumanSkin universal anatomical invariants", (): void => {
     // also limits compression against the dental arch on this unlined tube.
     // Contact uses the same trilinear field at rest and in each pose.
     // Testing separation on the carrier axes (#5094) changed 14 head
-    // targets and removed two. All other targets retained their deltas.
+    // targets and removed two. Sharing the affine skin evaluation then
+    // changed 16 quantized leg contacts by at most 0.061 micrometres.
+    // Neither change moved a target outside contact.
     // Integer values hash exactly. Round normals and deltas to 1e-9 and weights
     // to 1e-7 before hashing.
     const tube: ReturnType<typeof createHumanSkinTubeMesh> =
@@ -1073,7 +1075,7 @@ describe("prepareHumanSkin universal anatomical invariants", (): void => {
         physical:
           "678b0d265c8a7bfdb5c30fee45e046289917306f3966c12998dd77fa12cb4632",
         targets:
-          "21ded2a19758661bceb66fdcc31817439d25f5205542c27e6d1b9ec7ba2f80dc",
+          "7dd4acc975445b0e08bff524fa8b042f6cf665e3c9ce7bc81b0bb3d66685955e",
       },
     );
   });
