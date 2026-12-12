@@ -5,6 +5,7 @@ import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
@@ -48,6 +49,29 @@ import { requireHumanValidation } from "../internal/human-refusal-diagnostics/re
  *
  */
 describe("everyday seated transitions plan", () => {
+  /** A negative release precedes seat motion and cannot publish a standing or shifted base. */
+  test("reports the rejected release time before either seat transfer", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const rise: AutoMovieMotionHumanSeatedTransitions.IRise = {
+      seatOff: -0.25, standing: 1, seconds: 2,
+    };
+    const shift: AutoMovieMotionHumanSeatedTransitions.IShift = {
+      by: 0.05, seatOff: -0.25, seatContact: 1, seconds: 2,
+    };
+    for (const planned of [
+      AutoMovieMotionHumanSeatedTransitions.rise(motionActionContext(body, rise, { offset: 3 })),
+      AutoMovieMotionHumanSeatedTransitions.shift(motionActionContext(body, shift, { offset: 3 })),
+    ]) {
+      assert.equal(planned.success, false);
+      assert.equal(planned.value, null);
+      const finding: IAutoMovieMotionError = readMotionFinding(planned);
+      assert.deepEqual(
+        [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+        ["parameter", "phases[0].length", -0.25, 3],
+      );
+    }
+  });
+
   /**
    * Verify admission at the seating rows' public boundary.
    *
