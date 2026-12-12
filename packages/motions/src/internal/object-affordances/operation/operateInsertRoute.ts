@@ -52,14 +52,14 @@ export function operateInsertRoute(
     ? declared?.value.prop.affordances?.find((a: IAutoMovieAffordance): boolean => a.id === into.point)?.depth
     : undefined);
   if (depth === undefined)
-    return refuseHumanMotion({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "mechanism.depth",
       value: "absent",
       feasible: null,
       reason: "the insertion names no depth, and its socket declares none",
       fix: "give the depth, or insert into a socket that declares its depth",
-    }, context.offset);
+    }, context.offset), declared);
   const resolved: IAutoMovieMotionHumanOperateInsert.IMechanism = {
     ...mechanism,
     depth,
@@ -91,7 +91,7 @@ export function operateInsertRoute(
     ),
   );
   if (across > half || depth <= tool.length - half)
-    return withContactWarnings({ ...staged, value: { context: routed } }, declared, held);
+    return withContactWarnings({ ...staged, value: { context: routed, inserted: tool } }, declared, held);
   const aimed: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim(into)(context.offset);
   if (!aimed.success) return withContactWarnings(aimed, declared, held, staged);
   return withContactWarnings({

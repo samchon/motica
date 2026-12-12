@@ -56,7 +56,6 @@ import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { motionMannerTime } from "../../phase-clock/motionMannerTime";
 import { HUMAN_REACH_LEAN_LIMIT } from "../../reach-range/HUMAN_REACH_LEAN_LIMIT";
 import { motionClockPhrase } from "../../staged-motion/partner-sequences/motionClockPhrase";
-import { tool as operateInsertTool } from "../../striking-held/operate-insert/tool";
 import { travel as operateInsertTravel } from "../../striking-held/operate-insert/travel";
 import { prepareHumanArmTargetGoal } from "../prepareHumanArmTargetGoal";
 import { prepareHumanArmTargetOrigin } from "../prepareHumanArmTargetOrigin";
@@ -173,10 +172,7 @@ function prepare(
     minimum / modifiers.tempo,
   );
 
-  const inserted: IAutoMovieMotionHumanStrikingHeld.ITool | undefined =
-    mechanism.kind === "insert"
-      ? operateInsertTool(context, mechanism, side)
-      : undefined;
+  const inserted: IAutoMovieMotionHumanStrikingHeld.ITool | undefined = routed.inserted;
   const surface: "indexTip" | "grip" =
     mechanism.kind === "button" ? "indexTip" : "grip";
   const origin: IAutoMovieMotionHumanArmTarget.IOrigin =

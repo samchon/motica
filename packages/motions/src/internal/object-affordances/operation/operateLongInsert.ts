@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKeyframeSearch,
@@ -145,7 +146,7 @@ export function operateLongInsert(
       context.entry.posture,
       0,
     ));
-  if (!presented.success) return presented;
+  if (!presented.success) return withContactWarnings(presented, shaft);
   const presentation: IAutoMovieMotionHumanStrikingHeld.IHandFrame = presented.value;
   const shoulderA: IAutoMovieVector3 =
     bones[
@@ -217,7 +218,7 @@ export function operateLongInsert(
       depth: mechanism.depth!,
       withdraw: true,
     }, context.offset);
-  if (!traced.success) return traced;
+  if (!traced.success) return withContactWarnings(traced, shaft, presented);
   const trajectory: IOperateLongInsertTrajectoryResult = traced.value;
   // The phases' lengths: a stroke at the pace, a slide in its aimed time, a
   // step for its walk; the first stance, when it is not the entry's, is
@@ -234,7 +235,7 @@ export function operateLongInsert(
           undefined,
         )
       : undefined;
-  if (opened?.success === false) return opened;
+  if (opened?.success === false) return withContactWarnings(opened, shaft, presented, traced);
   const opening: IAutoMovieMotionHumanActionPlan | undefined = opened?.value;
   const warnings: IAutoMovieMotionError[] = [...(shaft.warnings ?? []), ...(presented.warnings ?? []), ...(traced.warnings ?? []), ...(opened?.warnings ?? [])];
   const openedAt: IAutoMovieMotionHumanPosture | undefined = opening?.posture(
