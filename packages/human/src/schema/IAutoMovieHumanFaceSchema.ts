@@ -2,7 +2,6 @@ import type {
   IAutoMovieHumanFace,
   IAutoMovieHumanPair,
 } from "@automovie/interface";
-import type { tags } from "typia";
 
 import type { IAutoMovieHumanEyeSchema } from "./IAutoMovieHumanEyeSchema";
 import type { IAutoMovieHumanMouthSchema } from "./IAutoMovieHumanMouthSchema";
@@ -17,8 +16,13 @@ export type IAutoMovieHumanFaceSchema = IAutoMovieHumanFace & {
   /** Eye openings; equal values retain a shared bilateral measurement. */
   eyePair: IAutoMovieHumanPair<IAutoMovieHumanEyeSchema>;
 
-  /** Euclidean three-dimensional distance between the two endocanthia, millimetres. */
-  intercanthalWidth: number & tags.Minimum<10> & tags.Maximum<60>;
+  /**
+   * Euclidean three-dimensional distance between the two endocanthia, millimetres.
+   *
+   * @minimum 10
+   * @maximum 60
+   */
+  intercanthalWidth: number;
 
   /** Nose dimensions. */
   nose: IAutoMovieHumanNoseSchema;

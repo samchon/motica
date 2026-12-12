@@ -8,15 +8,17 @@ Keep forms simple enough to read motion, staging, timing and camera. Distinguish
 
 ### People
 
-Compose crowd bodies through the group capability.
+<!-- @reference `AutoMovieHumanCanonicalBody` in `@automovie/human`, `AutoMovieRenderHumanPolygon.createFigure` and `AutoMovieRenderHumanPolygon.build` in `@automovie/render`, and `AutoMovieMotionProp.hang` and `AutoMovieMotionProp.sheathe` in `@automovie/motions`. -->
 
-A person has no modeled surface of its own. Clothing, a face and a build beyond the body facts stay out.
+Prepare each person with `AutoMovieHumanCanonicalBody` from `@automovie/human`. Unless another representation is commissioned, render the polygon man with `AutoMovieRenderHumanPolygon.createFigure` from `@automovie/render`. Use `AutoMovieRenderHumanPolygon.build` only for a faceless silhouette or a custom face, because `createFigure` supplies the cartoon face that makes head facing and gaze readable. Compose crowd bodies through the group capability.
 
-Attach worn and held equipment as objects fitted to the wearer under [rigging](../3d-modeling/rigging.md#binding). Place a hip carrier with `AutoMovieMotionProp.hang` and seat its blade with `AutoMovieMotionProp.sheathe` from `@automovie/motions`.
+A person has no modeled surface of its own. Clothing, a modeled face and a build beyond the body facts stay out.
+
+Build worn and held equipment as [objects](#objects) and fit them under [rigging](../3d-modeling/rigging.md#binding). Place a hip carrier with `AutoMovieMotionProp.hang` and seat its blade with `AutoMovieMotionProp.sheathe` from `@automovie/motions`.
 
 ### Objects
 
-Instantiate the archetype from the subject's facts and seed. If no archetype exists, build a coarse form with the affordances, mass and articulations its actions need.
+Instantiate a matching export from `@automovie/archetypes` with the subject's facts and seed, because installed archetypes supply verified proportions and contact affordances that motion actions read. When none fits, build a coarse form with the affordances, mass and articulations its actions need.
 
 Pass the object's affordances, the sites where actions meet it, to the installed motion vocabulary. Take the object's own movement, such as a ride, a gait or a fixture's run, from the installed law that publishes it.
 

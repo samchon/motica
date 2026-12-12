@@ -9,9 +9,9 @@ Test the production logic the change adds or affects under the [testing checklis
 
 ## Motion checks
 
-Give unit tests of a custom action or row a stored or synthetic prepared body. Assert its timing, contacts and outcome under the testing checklist.
+Use fast tests for deterministic invariants: refusal and timing legality, custody and contact continuity, reach, clearance and camera coverage. Give unit tests of a custom action or row a stored or synthetic prepared body. Assert its timing, contacts and outcome under the testing checklist. Test the production's choices with the installed vocabulary.
 
-Test the production's choices with the installed vocabulary. Inspect their coordination in the commissioned scene or its catalog case.
+Passing tests and Evidence checks never prove visual quality, practiced realism or readable staging, because numeric assertions do not show silhouette, framing or natural timing. Inspect those firsthand on captured frames, and continuous playback where available, in the commissioned scene or its catalog case.
 
 ## Real code
 

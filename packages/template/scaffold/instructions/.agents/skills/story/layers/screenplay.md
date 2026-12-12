@@ -27,7 +27,7 @@ Write for the commissioned representation in [project context](../../production/
 
 Write one beat per exchange, ending when intent or initiative changes. Give speakers an aim and let reactions follow the cue the participant can see or hear.
 
-Show movement, circumstances and atmosphere through action and sound. Specify a gesture, view, sound, transition or synchronization when the audience's reading or a fixed requirement depends on it.
+Show movement, circumstances and atmosphere through action and sound. Specify a gesture, view, sound, transition or synchronization when the audience's reading or a fixed requirement depends on it. In multi-actor scenes, carry visible background groups through the scene's beats instead of naming them only on entry. For a silent 3D motion-hint pass, write physical and facial acting beats alongside dialogue so the script conveys cause and reaction without audible speech.
 
 For skilled practice, use the [performance study](../planning/research.md#performance-study) for the cues, pace and reactions the outcome depends on. Cite the observation and put its consequence in the action.
 

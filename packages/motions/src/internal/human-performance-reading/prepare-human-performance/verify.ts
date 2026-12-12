@@ -6,7 +6,9 @@ import type {
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { findHumanAnchor } from "../../action-placement";
+import { warnHumanRefusal } from "../../human-refusal-diagnostics/warnHumanRefusal";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import { prepareHumanBearingDisplay } from "../prepareHumanBearingDisplay";
 import { prepareHumanPerformanceBones } from "../prepareHumanPerformanceBones";
@@ -27,10 +29,16 @@ export function verify(self: IHumanPerformanceState): void {
     for (const segment of [...person.segments, ...person.overlays]) {
       const { motion, entryTime, end } = segment;
       for (const track of motion.tracks)
-        if (track.type === "posture")
-          track.verifyDisplayed?.(prepareBones, { start: entryTime, end }, (window, anchor) =>
-            translation(person, segment, window, anchor),
-          );
+        if (track.type === "posture") {
+          try {
+            track.verifyDisplayed?.(prepareBones, { start: entryTime, end }, (window, anchor) =>
+              translation(person, segment, window, anchor),
+            );
+          } catch (error) {
+            if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+            warnHumanRefusal(error);
+          }
+        }
     }
   }
 

@@ -18,7 +18,7 @@ Write action with a clear actor, target and result. Give speech and text the idi
 
 Does the text establish the exchange's cause, changes of state and constraints on how the audience reads it?
 
-Identify the people, places and objects the action tracks. Follow the opening state, who can see or hear the cue, who responds and what changes. Track position, gaze, possession and condition where a later beat depends on them.
+Identify the people, background groups, places and objects the action tracks. Follow the opening state, who can see or hear the cue, who responds and what changes, including visible physical or facial acting alongside dialogue for a silent 3D motion-hint pass. Track position, gaze, possession and condition where a later beat depends on them.
 
 For skilled practice, cite the observation supporting the decisive action, space, pace or response. Identify an essential cue whose feasibility in the commissioned representation remains open.
 

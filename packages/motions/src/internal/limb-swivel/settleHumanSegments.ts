@@ -32,6 +32,7 @@ import { overlays as carryHumanHoldsOverlays } from "../human-contact-windows/ca
 import { carryHumanHolds } from "../human-contact-windows/carryHumanHolds";
 import { prepareHumanCarry } from "../human-contact-windows/prepareHumanCarry";
 import { haltHumanMotion } from "../human-hit-resolution/haltHumanMotion";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import { placeHumanDrivenProps } from "../object-articulation/placeHumanDrivenProps";
 import { prepareComposeHumanSegment } from "../part-composition/prepareComposeHumanSegment";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
@@ -134,7 +135,13 @@ function solve(
     prepareComposeHumanSegment(person, segment);
   const shown: ReturnType<typeof compose> = compose(segment.motion.tracks);
   segment.composed = shown(segment.transition, segment.anchors);
-  segment.anchors = anchored(person, segment);
+  try {
+    segment.anchors = anchored(person, segment);
+  } catch (error) {
+    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+    warnHumanRefusal(error);
+    segment.anchors = undefined;
+  }
   if (segment.anchors !== undefined)
     segment.composed = shown(segment.transition, segment.anchors);
   // A redirect or zero-duration blend has no solved offset to replace.
@@ -144,13 +151,18 @@ function solve(
     segment.transition.duration !== 0
   ) {
     const { source, kind, duration } = segment.transition;
-    segment.transition = prepareHumanTransition(
-      person,
-      source,
-      segment,
-      { kind, blend: duration },
-    );
-    segment.composed = shown(segment.transition, segment.anchors);
+    try {
+      segment.transition = prepareHumanTransition(
+        person,
+        source,
+        segment,
+        { kind, blend: duration },
+      );
+      segment.composed = shown(segment.transition, segment.anchors);
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+    }
   }
   const motion: IAutoMovieMotionHumanPrepared = segment.motion;
   let installed: boolean = false;
@@ -180,6 +192,7 @@ function solve(
   function prepareWriter(
     action: IAutoMovieMotionHumanSegment,
   ): IAutoMovieMotionHumanPrepared {
+    const previousMotion: IAutoMovieMotionHumanPrepared = action.motion;
     try {
       const previous: readonly IAutoMovieMotionHumanPreparedTrack[] = action.motion.tracks;
       // Prop writers read the provisional motion before the limb fit reads the props.
@@ -193,11 +206,15 @@ function solve(
         if (earlier.entry < action.entry && earlier.id === action.id) ++instance;
       for (const earlier of person.overlays)
         if (earlier.entry < action.entry && earlier.id === action.id) ++instance;
-      throw error.locate({
-        performer: person.performer.subject,
-        act: action.name,
-        instance,
-      });
+      warnHumanRefusal(
+        error.locate({
+          performer: person.performer.subject,
+          act: action.name,
+          instance,
+        }),
+      );
+      action.motion = previousMotion;
+      return previousMotion;
     }
   }
 }

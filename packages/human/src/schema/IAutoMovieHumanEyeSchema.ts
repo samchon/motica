@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanEye } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * One eye opening at rest for typia validation. Supply the straight
@@ -7,9 +6,19 @@ import type { tags } from "typia";
  * lid separation at the pupil, both in millimetres.
  */
 export type IAutoMovieHumanEyeSchema = IAutoMovieHumanEye & {
-  /** Euclidean three-dimensional distance from endocanthion to exocanthion. */
-  palpebralFissureLength: number & tags.Minimum<10> & tags.Maximum<50>;
+  /**
+   * Euclidean three-dimensional distance from endocanthion to exocanthion.
+   *
+   * @minimum 10
+   * @maximum 50
+   */
+  palpebralFissureLength: number;
 
-  /** Upper to lower lid margin at the pupil, eye open at rest. */
-  palpebralFissureHeight: number & tags.Minimum<3> & tags.Maximum<20>;
+  /**
+   * Upper to lower lid margin at the pupil, eye open at rest.
+   *
+   * @minimum 3
+   * @maximum 20
+   */
+  palpebralFissureHeight: number;
 };

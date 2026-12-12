@@ -10,6 +10,7 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
 import type { IHumanPlacedPrefix } from "../frame-composition/IHumanPlacedPrefix";
 import type { HumanMeetingIndex } from "../human-performance-reading/human-performance-meeting/HumanMeetingIndex";
 import { readHumanPerformancePerson } from "../human-performance-reading/readHumanPerformancePerson";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { HUMAN_SCHEDULE_CUT_TOLERANCE } from "./HUMAN_SCHEDULE_CUT_TOLERANCE";
 import { prepareLead } from "./prepare-human-schedule-alignment/prepareLead";
@@ -86,15 +87,19 @@ export function prepareHumanScheduleAlignment(
         if (Math.abs(errorAt(candidate)) <= HUMAN_SCHEDULE_CUT_TOLERANCE) return candidate;
       }
     }
-    if (moved > HUMAN_SCHEDULE_CUT_TOLERANCE)
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "cut",
-        axis: "sync",
-        value: target,
-        feasible: null,
-        reason: `${intent.capability}'s time to its ${instant} changes with its start and did not settle: after ${rounds} rounds its start still moved ${moved.toExponential(2)} s`,
-        fix: "sync it to an instant its performer reaches at rest, or give the action before it more time",
-      });
+    if (moved > HUMAN_SCHEDULE_CUT_TOLERANCE) {
+      warnHumanRefusal(
+        new AutoMovieMotionHumanRefusal({
+          kind: "cut",
+          axis: "sync",
+          value: target,
+          feasible: null,
+          reason: `${intent.capability}'s time to its ${instant} changes with its start and did not settle: after ${rounds} rounds its start still moved ${moved.toExponential(2)} s`,
+          fix: "sync it to an instant its performer reaches at rest, or give the action before it more time",
+        }),
+      );
+      return Math.max(floor, planned);
+    }
     if (start < floor - 1e-9) {
       // The instants of the same name the anchor or track still offers: the
       // first one late enough is what the author can sync to instead.
@@ -110,28 +115,31 @@ export function prepareHumanScheduleAlignment(
         (cue: IAutoMovieScheduleCue): boolean =>
           cue.time + anchor.offset >= floor + lead - 1e-9,
       );
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "cut",
-        axis: "sync",
-        value: target,
-        feasible: {
-          kind: "range",
-          minimum: Math.ceil((floor + lead) * 1000) / 1000,
-          maximum: null,
-          unit: "s",
-        },
-        reason: `${intent.capability} takes ${lead.toFixed(2)} s to reach its ${instant}, so to put it at ${target.toFixed(2)} s it would start at ${start.toFixed(2)} s, before ${
-          previous === undefined || floor === 0
-            ? "the film begins"
-            : `${previous.name} begins at ${floor.toFixed(2)} s`
-        }`,
-        fix:
-          same.length === 0
-            ? "sync it to an instant no earlier than the feasible minimum, or shorten what its performer does before it"
-            : earliest < 0
-              ? `none of the ${same.length} ${anchor.event} instants of ${anchor.of} is late enough: sync it to another anchor or track, or shorten what its performer does before it`
-              : `sync it to ${anchor.event} index ${earliest} of ${anchor.of} (${same[earliest]!.time.toFixed(3)} s), the earliest it can meet, or shorten what its performer does before it`,
-      });
+      warnHumanRefusal(
+        new AutoMovieMotionHumanRefusal({
+          kind: "cut",
+          axis: "sync",
+          value: target,
+          feasible: {
+            kind: "range",
+            minimum: Math.ceil((floor + lead) * 1000) / 1000,
+            maximum: null,
+            unit: "s",
+          },
+          reason: `${intent.capability} takes ${lead.toFixed(2)} s to reach its ${instant}, so to put it at ${target.toFixed(2)} s it would start at ${start.toFixed(2)} s, before ${
+            previous === undefined || floor === 0
+              ? "the film begins"
+              : `${previous.name} begins at ${floor.toFixed(2)} s`
+          }`,
+          fix:
+            same.length === 0
+              ? "sync it to an instant no earlier than the feasible minimum, or shorten what its performer does before it"
+              : earliest < 0
+                ? `none of the ${same.length} ${anchor.event} instants of ${anchor.of} is late enough: sync it to another anchor or track, or shorten what its performer does before it`
+                : `sync it to ${anchor.event} index ${earliest} of ${anchor.of} (${same[earliest]!.time.toFixed(3)} s), the earliest it can meet, or shorten what its performer does before it`,
+        }),
+      );
+      return floor;
     }
     return planned;
   };

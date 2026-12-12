@@ -10,6 +10,7 @@ import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRe
 import { preparePlaceHumanIntent } from "../../action-placement/preparePlaceHumanIntent";
 import type { IHumanPlacedPrefix } from "../../frame-composition/IHumanPlacedPrefix";
 import type { HumanMeetingIndex } from "../../human-performance-reading/human-performance-meeting/HumanMeetingIndex";
+import { warnHumanRefusal } from "../../human-refusal-diagnostics/warnHumanRefusal";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 
 /** Measure a trial's lead and roll back the mutual timings it recorded. */
@@ -34,24 +35,28 @@ export function prepareLead(
         (e: IAutoMovieMotionEvent): boolean => e.name === instant,
       )?.time ??
       (instant === "start" ? 0 : instant === "end" ? timing.duration : undefined);
-    if (second === undefined)
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "parameter",
-        axis: "sync",
-        value: instant,
-        feasible: {
-          kind: "alternatives",
-          values: [
-            "start",
-            ...(timing.events ?? []).map(
-              (e: IAutoMovieMotionEvent): string => e.name,
-            ),
-            "end",
-          ],
-        },
-        reason: `${intent.capability} has no instant named ${instant}`,
-        fix: "align one of the instants the action has",
-      });
+    if (second === undefined) {
+      warnHumanRefusal(
+        new AutoMovieMotionHumanRefusal({
+          kind: "parameter",
+          axis: "sync",
+          value: instant,
+          feasible: {
+            kind: "alternatives",
+            values: [
+              "start",
+              ...(timing.events ?? []).map(
+                (e: IAutoMovieMotionEvent): string => e.name,
+              ),
+              "end",
+            ],
+          },
+          reason: `${intent.capability} has no instant named ${instant}`,
+          fix: "align one of the instants the action has",
+        }),
+      );
+      return 0;
+    }
     return second;
   };
 }

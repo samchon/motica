@@ -26,6 +26,7 @@ import { instants as humanHitTrackInstants } from "../human-hit-resolution/human
 import type { HumanMeetingIndex } from "../human-performance-reading/human-performance-meeting/HumanMeetingIndex";
 import { finish as humanPerformanceOverlaysFinish } from "../human-performance-reading/human-performance-overlays/finish";
 import { readHumanPerformancePerson } from "../human-performance-reading/readHumanPerformancePerson";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import { describeUnplayedHumanActionEvent } from "../performance-cues/describeUnplayedHumanActionEvent";
 import { findAbandonedHumanActionEvent } from "../performance-cues/findAbandonedHumanActionEvent";
 import { recordPlacedHumanActionEvents } from "../performance-cues/recordPlacedHumanActionEvents";
@@ -59,6 +60,8 @@ export function resolveHumanPerformanceSchedule(
     new Map();
   const additionalDisplay: (subject: string) => boolean =
     prepareAdditionalDisplay(composition, input.layers);
+  const fallbackEvents: Map<string, string[]> =
+    collectReferencedAnchorEvents(composition);
   const result = AutoMovieEngineSchedule.resolveResult(composition, {
     timing: (
       intent: IAutoMovieIntent,
@@ -92,8 +95,13 @@ export function resolveHumanPerformanceSchedule(
               false,
               meetings,
               prefixes,
+              fallbackEvents,
             )(context.start),
         );
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error.locate(where));
+        return { duration: 0.5, events: [] };
       } finally {
         self.demand = outer;
         self.horizon = outerHorizon;
@@ -107,35 +115,48 @@ export function resolveHumanPerformanceSchedule(
     ): number | undefined => {
       if (self.placement?.recorded !== undefined)
         self.placement.unrecordedSubjects?.add(intent.subject);
-      return readHumanScheduleProximity(
-        self,
-        intent,
-        placed,
-        additionalDisplay,
-        certifiedStops,
-      );
+      try {
+        return readHumanScheduleProximity(
+          self,
+          intent,
+          placed,
+          additionalDisplay,
+          certifiedStops,
+        );
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(
+          error.locate(readHumanPerformanceWhere(self, intent)),
+        );
+        return undefined;
+      }
     },
     state: (entry: IAutoMovieScheduleEntry): void => {
-      const stopped: IAutoMovieMotionHumanSegment | undefined =
-        certifiedStops.get(entry.intent);
-      if (stopped !== undefined) {
-        certifiedStops.delete(entry.intent);
-        // Later candidates read the cut display, including the hold after
-        // its closing second, while the rest of the schedule is placed.
-        stopped.end = entry.end;
+      try {
+        const stopped: IAutoMovieMotionHumanSegment | undefined =
+          certifiedStops.get(entry.intent);
+        if (stopped !== undefined) {
+          certifiedStops.delete(entry.intent);
+          // Later candidates read the cut display, including the hold after
+          // its closing second, while the rest of the schedule is placed.
+          stopped.end = entry.end;
+        }
+        const overlay: boolean = self.riding[entry.index] === true;
+        const recordsLayerEvents: boolean =
+          !overlay && (input.layers?.[entry.subject]?.length ?? 0) > 0;
+        if (!overlay && !recordsLayerEvents && entry.cut === undefined) return;
+        const person: IAutoMovieMotionHumanSegment.IPerson =
+          readHumanPerformancePerson(self, entry.subject);
+        if (recordsLayerEvents)
+          recordPlacedHumanActionEvents(self, person, entry);
+        if (!overlay && entry.cut === undefined) return;
+        if (overlay) humanPerformanceOverlaysFinish(person, entry);
+        if (entry.cut !== undefined)
+          humanPerformanceContactsCutHolds(person, entry.index, entry.end);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
       }
-      const overlay: boolean = self.riding[entry.index] === true;
-      const recordsLayerEvents: boolean =
-        !overlay && (input.layers?.[entry.subject]?.length ?? 0) > 0;
-      if (!overlay && !recordsLayerEvents && entry.cut === undefined) return;
-      const person: IAutoMovieMotionHumanSegment.IPerson =
-        readHumanPerformancePerson(self, entry.subject);
-      if (recordsLayerEvents)
-        recordPlacedHumanActionEvents(self, person, entry);
-      if (!overlay && entry.cut === undefined) return;
-      if (overlay) humanPerformanceOverlaysFinish(person, entry);
-      if (entry.cut !== undefined)
-        humanPerformanceContactsCutHolds(person, entry.index, entry.end);
     },
     realizedEnd: (entry: IAutoMovieScheduleEntry): number | undefined =>
       self.clipped[entry.index],
@@ -154,24 +175,36 @@ export function resolveHumanPerformanceSchedule(
     ): number => {
       const where: IAutoMovieMotionHumanRefusal.IWhere =
         readHumanPerformanceWhere(self, intent);
-      return AutoMovieMotionHumanRefusal.located(where, (): number =>
-        prepareHumanScheduleAlignment(
-          self,
-          intent,
-          instant,
-          context,
-          meetings,
-          prefixes,
-        )(
-          target +
-            readHumanScheduleLatency(self, intent, context, where),
-        ),
-      );
+      try {
+        return AutoMovieMotionHumanRefusal.located(where, (): number =>
+          prepareHumanScheduleAlignment(
+            self,
+            intent,
+            instant,
+            context,
+            meetings,
+            prefixes,
+          )(
+            target +
+              readHumanScheduleLatency(self, intent, context, where),
+          ),
+        );
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error.locate(where));
+        return Math.max(0, target);
+      }
     },
   });
   if (result.success) return result.value;
-  if (result.type === "callback") throw result.error;
-  throw createHumanScheduleRefusal(
+  if (result.type === "callback") {
+    if (result.error instanceof AutoMovieMotionHumanRefusal) {
+      warnHumanRefusal(result.error);
+      return buildFallbackSchedule(self);
+    }
+    throw result.error;
+  }
+  const refusal: Error = createHumanScheduleRefusal(
     result.error,
     (subject: string, capability: string): number =>
       readHumanPerformanceWhere(self, { subject, capability })
@@ -193,4 +226,82 @@ export function resolveHumanPerformanceSchedule(
         : describeUnplayedHumanActionEvent(of, lost, placed.end);
     },
   );
+  if (refusal instanceof AutoMovieMotionHumanRefusal) {
+    warnHumanRefusal(refusal);
+    return buildFallbackSchedule(self);
+  }
+  throw refusal;
+}
+
+/** Collect every event name referenced on each anchor so fallback segments satisfy downstream sync/cut lookups. */
+function collectReferencedAnchorEvents(
+  composition: IAutoMovieComposition,
+): Map<string, string[]> {
+  const byAnchor: Map<string, Set<string>> = new Map();
+  function record(anchor: string, event: string | undefined): void {
+    if (event === undefined || event === "" || event === "start" || event === "end")
+      return;
+    let events: Set<string> | undefined = byAnchor.get(anchor);
+    if (events === undefined) {
+      events = new Set<string>();
+      byAnchor.set(anchor, events);
+    }
+    events.add(event);
+  }
+  function walk(node: IAutoMovieComposition): void {
+    if (node.type === "at") {
+      record(node.anchor, node.event);
+      walk(node.part);
+    } else if (node.type === "intent") {
+      if (node.intent.until?.type === "anchor-event")
+        record(node.intent.until.of, node.intent.until.event);
+    } else {
+      for (const part of node.parts) walk(part);
+    }
+  }
+  walk(composition);
+  return new Map(
+    [...byAnchor.entries()].map(
+      ([anchor, events]: [string, Set<string>]): [string, string[]] => [
+        anchor,
+        [...events],
+      ],
+    ),
+  );
+}
+
+/** Build a valid schedule from already-placed segments if the scheduler refused a node. */
+function buildFallbackSchedule(
+  self: IHumanPerformanceState,
+): IAutoMovieSchedule {
+  const entries: IAutoMovieScheduleEntry[] = [];
+  let end: number = 0;
+  for (const person of self.people) {
+    for (const segment of [...person.segments, ...person.overlays]) {
+      const segmentEnd: number = Number.isFinite(segment.end)
+        ? segment.end
+        : segment.entryTime + segment.motion.end;
+      if (segmentEnd > end) end = segmentEnd;
+      entries.push({
+        index: segment.entry,
+        subject: person.performer.subject,
+        intent: {
+          subject: person.performer.subject,
+          capability: segment.name,
+          ...(segment.id !== segment.name ? { anchor: segment.id } : {}),
+        },
+        start: segment.entryTime,
+        end: segmentEnd,
+        events: segment.motion.events.map((event) => ({
+          name: event.name,
+          time: segment.offset + event.time,
+        })),
+      });
+    }
+  }
+  entries.sort(
+    (a: IAutoMovieScheduleEntry, b: IAutoMovieScheduleEntry): number =>
+      a.index - b.index,
+  );
+  return { entries, end };
 }

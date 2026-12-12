@@ -18,21 +18,19 @@ Resolve paths and run commands from `PROJECT.md`'s directory.
 
 For commissioned performance, stage the screenplay in code with simple forms.
 
-- Stage people with the polygon man from `@automovie/human`.
-- Stage objects with `@automovie/archetypes` or a coarse form.
-- Compose installed actions from `@automovie/motions` first.
-  - Read JSDoc for what each input and default performs.
 - Develop [staging](.agents/skills/motion/staging.md#reading-the-scene) from screenplay decisions.
-- [Trace authored values and choices](.agents/skills/development/modules.md#documenting-source).
+- Stage people as [polygon men](.agents/skills/development/entities.md#people).
+- Use [archetypes](.agents/skills/development/entities.md#objects) and [installed motions](.agents/skills/motion/compose/composition.md#selecting-an-implementation). Author a custom form or action only when none fits.
 - [Prepare motion once](.agents/skills/motion/frame-evaluation.md#sampling) and sample it by time.
 - Compute physics only for the response, parts and time the scene needs.
+- [Trace authored values and choices](.agents/skills/development/modules.md#documenting-source).
 
 Work from evidence and verify the result.
 
 - [Study skilled performance](.agents/skills/story/planning/research.md#performance-study) even when using installed motions.
   - Research other uncertainties and refer unresolved choices to the user.
 - Follow the [workflow](.agents/skills/development/workflow.md) for code: research, develop, then test the whole scope.
-- Keep at most one `ttsc --watch` (`pnpm run watch`) per repository or workspace; in a workspace, run it at the root.
+- Keep at most [one `ttsc --watch`](.agents/skills/development/testing.md#type-checking) (`pnpm run watch`) per repository or workspace; in a workspace, run it at the root.
 - Finish each inspection round before repairing its findings together by cause.
 - Inspect spatial detail on frames. Judge pace in continuous playback.
   - [Record the observers](.agents/skills/review/delivery-review.md#acceptance-record).

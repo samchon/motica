@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanSubcutaneousFat } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Ten regional subcutaneous fat thicknesses for typia validation, in
@@ -7,33 +6,83 @@ import type { tags } from "typia";
  */
 export type IAutoMovieHumanSubcutaneousFatSchema =
   IAutoMovieHumanSubcutaneousFat & {
-    /** Over the rectus abdominis, beside and below the navel. */
-    abdomen: number & tags.Minimum<0> & tags.Maximum<150>;
+    /**
+     * Over the rectus abdominis, beside and below the navel.
+     *
+     * @minimum 0
+     * @maximum 150
+     */
+    abdomen: number;
 
-    /** Over the external oblique, above the iliac crest at the side. */
-    flank: number & tags.Minimum<0> & tags.Maximum<150>;
+    /**
+     * Over the external oblique, above the iliac crest at the side.
+     *
+     * @minimum 0
+     * @maximum 150
+     */
+    flank: number;
 
-    /** Over the pectoralis major, above any breast. */
-    chest: number & tags.Minimum<0> & tags.Maximum<150>;
+    /**
+     * Over the pectoralis major, above any breast.
+     *
+     * @minimum 0
+     * @maximum 150
+     */
+    chest: number;
 
-    /** Over the back below the scapula. */
-    back: number & tags.Minimum<0> & tags.Maximum<150>;
+    /**
+     * Over the back below the scapula.
+     *
+     * @minimum 0
+     * @maximum 150
+     */
+    back: number;
 
-    /** Over the biceps brachii at mid upper arm. */
-    upperArmFront: number & tags.Minimum<0> & tags.Maximum<100>;
+    /**
+     * Over the biceps brachii at mid upper arm.
+     *
+     * @minimum 0
+     * @maximum 100
+     */
+    upperArmFront: number;
 
-    /** Over the triceps brachii at mid upper arm. */
-    upperArmBack: number & tags.Minimum<0> & tags.Maximum<100>;
+    /**
+     * Over the triceps brachii at mid upper arm.
+     *
+     * @minimum 0
+     * @maximum 100
+     */
+    upperArmBack: number;
 
-    /** Over the forearm's muscle bellies below the elbow. */
-    forearm: number & tags.Minimum<0> & tags.Maximum<100>;
+    /**
+     * Over the forearm's muscle bellies below the elbow.
+     *
+     * @minimum 0
+     * @maximum 100
+     */
+    forearm: number;
 
-    /** Over the quadriceps at mid thigh. */
-    thighFront: number & tags.Minimum<0> & tags.Maximum<150>;
+    /**
+     * Over the quadriceps at mid thigh.
+     *
+     * @minimum 0
+     * @maximum 150
+     */
+    thighFront: number;
 
-    /** Over the hamstrings at mid thigh. */
-    thighBack: number & tags.Minimum<0> & tags.Maximum<150>;
+    /**
+     * Over the hamstrings at mid thigh.
+     *
+     * @minimum 0
+     * @maximum 150
+     */
+    thighBack: number;
 
-    /** Over the gastrocnemius at the calf's greatest girth. */
-    calf: number & tags.Minimum<0> & tags.Maximum<100>;
+    /**
+     * Over the gastrocnemius at the calf's greatest girth.
+     *
+     * @minimum 0
+     * @maximum 100
+     */
+    calf: number;
   };

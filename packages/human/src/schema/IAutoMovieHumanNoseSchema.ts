@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanNose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Nasal width, height and protrusion for typia validation, in millimetres.
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * protrusion from subnasale to pronasale.
  */
 export type IAutoMovieHumanNoseSchema = IAutoMovieHumanNose & {
-  /** Alare to alare. */
-  width: number & tags.Minimum<10> & tags.Maximum<70>;
+  /**
+   * Alare to alare.
+   *
+   * @minimum 10
+   * @maximum 70
+   */
+  width: number;
 
-  /** Nasion to subnasale. */
-  height: number & tags.Minimum<15> & tags.Maximum<90>;
+  /**
+   * Nasion to subnasale.
+   *
+   * @minimum 15
+   * @maximum 90
+   */
+  height: number;
 
-  /** Subnasale to pronasale. */
-  protrusion: number & tags.Minimum<4> & tags.Maximum<45>;
+  /**
+   * Subnasale to pronasale.
+   *
+   * @minimum 4
+   * @maximum 45
+   */
+  protrusion: number;
 };

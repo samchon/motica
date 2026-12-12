@@ -6,7 +6,7 @@ The vocabulary refuses an unsupported composition when it builds the performance
 
 Change the axis the refusal names and rebuild. When the refusal gives a `feasible` range or a `fix` value, choose the repair within it. Adjust the preceding action when its exit pose, support or custody causes the refusal. For an infeasible force, use a studied force or return the outcome to the screenplay.
 
-Of the feasible repairs, choose the one that realizes the beat. Keep the refusal visible until its cause is fixed.
+Of the feasible repairs, choose the one that realizes the beat. Do not distort staging into unnatural spacing or stiff poses solely to clear a refusal, because those workarounds break the beat's geography and acting. Fix the cause in entry posture, timing, carrier choice or a custom command. Keep the refusal visible when no faithful repair holds.
 
 ## When no repair holds
 

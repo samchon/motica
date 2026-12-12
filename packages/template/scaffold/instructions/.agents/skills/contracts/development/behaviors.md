@@ -19,7 +19,7 @@ What facts or observations support the behavior's choices, timing and outcomes?
 
 Identify the screenplay facts, installed actions and operators the relation uses. For skilled practice, cite the [study](../../story/planning/research.md#performance-study) passage that supports their coordination.
 
-Follow [action authoring](../../motion/laws/declaring.md) when a needed interval requires a custom action. If changing body or pace changes its timing, compare the performed timing with the practice observed. Explain deliberate stylization.
+For a custom action, state why no installed `@automovie/motions` template fits. Follow [action authoring](../../motion/laws/declaring.md). If changing body or pace changes its timing, compare the performed timing with the practice observed. Explain deliberate stylization.
 
 Trace a rule or table to the fact, observation or requirement it represents.
 

@@ -4,6 +4,8 @@ import type {
   IAutoMoviePerformanceMode,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { IHumanSimulationReading } from "../simulation-playback/IHumanSimulationReading";
 import { bakeHumanSimulationWindow } from "../simulation-playback/bakeHumanSimulationWindow";
@@ -29,7 +31,13 @@ export async function bakeHumanPlayback<Performance>(
     resolved: IHumanPerformanceState,
   ) => Performance,
 ): Promise<Performance> {
-  const reading: IHumanSimulationReading =
-    await bakeHumanSimulationWindow(performance, state, window, mode);
-  return new create(input, [...windows, reading], state);
+  try {
+    const reading: IHumanSimulationReading =
+      await bakeHumanSimulationWindow(performance, state, window, mode);
+    return new create(input, [...windows, reading], state);
+  } catch (error) {
+    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+    warnHumanRefusal(error);
+    return new create(input, windows, state);
+  }
 }

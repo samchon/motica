@@ -71,7 +71,6 @@
   "dependencies": {
     "@automovie/engine": "workspace:^",
     "@automovie/interface": "workspace:^",
-    "tstl": "catalog:samchon",
-    "typia": "catalog:samchon"
+    "tstl": "catalog:samchon"
   }
 }

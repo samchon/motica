@@ -4,6 +4,8 @@ import type {
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { warnHumanRefusal } from "../../human-refusal-diagnostics/warnHumanRefusal";
 import { humanMotionDrives } from "../../held-stroke/humanMotionDrives";
 import { refuseHumanOccupiedHand } from "../../law/refuseHumanOccupiedHand";
 
@@ -44,16 +46,22 @@ export function hold(
       // A closed hold names the action that took it over, for cut rollback.
       held.takenBy = segment.entry;
       if (riding) held.riding = true;
-    } else if (humanMotionDrives(motion, held.side))
-      refuseHumanOccupiedHand(
-        segment.name,
-        held.side,
-        held.prop,
-        person.holds.some((h) => h.end === Infinity && h.side !== held.side),
-        held.source === undefined
-          ? "the film's start"
-          : `${held.source.name} (${held.source.id})`,
-      );
+    } else if (humanMotionDrives(motion, held.side)) {
+      try {
+        refuseHumanOccupiedHand(
+          segment.name,
+          held.side,
+          held.prop,
+          person.holds.some((h) => h.end === Infinity && h.side !== held.side),
+          held.source === undefined
+            ? "the film's start"
+            : `${held.source.name} (${held.source.id})`,
+        );
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+    }
   }
   for (const hold of motion.holds) {
     // Use the admitted film second of a pinned catch: reconstructing it

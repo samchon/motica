@@ -60,12 +60,12 @@ const composition = AutoMovieMotionHumanChain.subject("mara")
 
 Does the scene use accepted module capabilities and installed operators for its realization choices?
 
-Follow [composition rules](../../development/modules.md#how-the-parts-work-together) and [frame evaluation](../../motion/frame-evaluation.md#output-time-and-performance). [Retarget clips](../../motion/retargeting.md) to their performers and fix [refusals](../../motion/compose/refusals.md) at the named axis.
+Follow [composition rules](../../development/modules.md#how-the-parts-work-together), [combining actions](../../motion/compose/composition.md#combining-actions), [props and custody](../../motion/compose/composition.md#props-and-custody) and [frame evaluation](../../motion/frame-evaluation.md#output-time-and-performance). [Retarget clips](../../motion/retargeting.md) to their performers and fix [refusals](../../motion/compose/refusals.md) at the named axis.
 
-Identify the accepted capabilities the scene relies on for its body, load, support and partner conditions. Use [catalog cases](../../motion/catalog-cases.md) for separate capability checks.
+Identify the accepted capabilities, continuous joins and custody bindings the scene relies on for its body, load, support and partner conditions. Use [catalog cases](../../motion/catalog-cases.md) for separate capability checks.
 
 ## Living scene
 
 Does the composition give each participant the actions and framing their part requires throughout the interval?
 
-Account for each participant's cues, responses and purposeful holds. Locate the study's timing and responses for skilled practice. Follow [staging](../../motion/staging.md) for action and framing.
+Account for each participant's cues, responses and purposeful holds across the interval, including visible background actors and physical or facial acting for spoken beats in a silent 3D pass. Locate the study's timing and responses for skilled practice. Follow [staging](../../motion/staging.md) for action and framing.

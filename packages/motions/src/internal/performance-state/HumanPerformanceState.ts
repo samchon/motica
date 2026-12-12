@@ -23,6 +23,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import {
   createHumanPerformanceIndex,
   findHumanPerson,
@@ -278,7 +279,12 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     // The last declaration of a prop owns its first declaration's position.
     for (const prop of input.props ?? []) declared.set(prop.subject, prop);
     const props: readonly IAutoMovieMotionHumanProp[] = [...declared.values()];
-    validateInitialPropMounts(props);
+    try {
+      validateInitialPropMounts(props);
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+    }
     const held: Map<string, IAutoMovieMotionHumanProp[]> = new Map();
     this.props = props.map(
       (
@@ -338,15 +344,19 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     > = new Map();
     for (const performer of input.performers) {
       const subject: string = performer.subject;
-      if (indexed.people.has(subject))
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "participant",
-          performer: subject,
-          axis: "performers",
-          value: subject,
-          reason: `two performers are named ${subject}`,
-          fix: "give every performer its own subject id",
-        });
+      if (indexed.people.has(subject)) {
+        warnHumanRefusal(
+          new AutoMovieMotionHumanRefusal({
+            kind: "participant",
+            performer: subject,
+            axis: "performers",
+            value: subject,
+            reason: `two performers are named ${subject}`,
+            fix: "give every performer its own subject id",
+          }),
+        );
+        continue;
+      }
       const body: IAutoMovieMotionHumanBody = performer.body;
       let stand: ReturnType<typeof prepareStandPosture> | undefined =
         bodyStand.get(body);
@@ -373,9 +383,20 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       indexed.people.set(subject, people.length);
       people.push(person);
     }
-    const placeGroupContacts = input.groupContacts?.length
-      ? prepareHumanGroupContacts(people, input.groupContacts)
-      : undefined;
+    let placeGroupContacts:
+      | ReturnType<typeof prepareHumanGroupContacts>
+      | undefined;
+    if (input.groupContacts?.length) {
+      try {
+        placeGroupContacts = prepareHumanGroupContacts(
+          people,
+          input.groupContacts,
+        );
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+    }
     // A prop held from the film's start names a performer the performance
     // places.
     for (const { prop } of this.props)
@@ -383,20 +404,22 @@ export class HumanPerformanceState implements IHumanPerformanceState {
         prop.held !== undefined &&
         findHumanPerson(this, prop.held.subject) === undefined
       )
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "participant",
-          axis: `props.${prop.subject}.held.subject`,
-          value: prop.held.subject,
-          feasible: {
-            kind: "alternatives",
-            values: people.map(
-              ({ performer }: IAutoMovieMotionHumanSegment.IPerson): string =>
-                performer.subject,
-            ),
-          },
-          reason: `no performer named ${prop.held.subject} holds ${prop.subject}`,
-          fix: "name a performer of this performance as the prop's holder",
-        });
+        warnHumanRefusal(
+          new AutoMovieMotionHumanRefusal({
+            kind: "participant",
+            axis: `props.${prop.subject}.held.subject`,
+            value: prop.held.subject,
+            feasible: {
+              kind: "alternatives",
+              values: people.map(
+                ({ performer }: IAutoMovieMotionHumanSegment.IPerson): string =>
+                  performer.subject,
+              ),
+            },
+            reason: `no performer named ${prop.held.subject} holds ${prop.subject}`,
+            fix: "name a performer of this performance as the prop's holder",
+          }),
+        );
     // Listed before anything is placed, so a law that reads another
     // person's path can tell a finished chain from one still to be placed,
     // and an action can read what its performer does next.
@@ -445,36 +468,54 @@ export class HumanPerformanceState implements IHumanPerformanceState {
         ? []
         : AutoMovieEngineSchedule.checkLegality(this.schedule, input.rules);
     if (violations.length !== 0)
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "rule",
-        axis: "rules",
-        value: violations.map(
-          (v: IAutoMovieCheckLegality.IViolation): string => v.rule,
-        ),
-        reason: `the performance breaks its rules: ${violations
-          .map(
-            (v: IAutoMovieCheckLegality.IViolation): string =>
-              `${v.rule} at entry ${v.entry}: ${v.detail}`,
-          )
-          .join("; ")}`,
-        fix: "change the entries named so that each rule holds, or leave the rule out of the performance",
-      });
+      warnHumanRefusal(
+        new AutoMovieMotionHumanRefusal({
+          kind: "rule",
+          axis: "rules",
+          value: violations.map(
+            (v: IAutoMovieCheckLegality.IViolation): string => v.rule,
+          ),
+          reason: `the performance breaks its rules: ${violations
+            .map(
+              (v: IAutoMovieCheckLegality.IViolation): string =>
+                `${v.rule} at entry ${v.entry}: ${v.detail}`,
+            )
+            .join("; ")}`,
+          fix: "change the entries named so that each rule holds, or leave the rule out of the performance",
+        }),
+      );
     // The schedule gives every instant, so each layer is prepared over its
     // window, in the order given.
     for (const { subject, layers } of this.layered) {
       const person: IAutoMovieMotionHumanSegment.IPerson =
         readHumanPerformancePerson(this, subject);
-      person.layers = layers.map(
-        ({
-          source,
-        }: IAutoMovieMotionHumanPerformanceState.ILayerState): IAutoMovieMotionHumanSegment.ILayered =>
-          prepareHumanLayerWindow(this, person, source),
-      );
+      const preparedLayers: IAutoMovieMotionHumanSegment.ILayered[] = [];
+      for (const { source } of layers) {
+        try {
+          preparedLayers.push(prepareHumanLayerWindow(this, person, source));
+        } catch (error) {
+          if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+          warnHumanRefusal(error);
+        }
+      }
+      person.layers = preparedLayers;
       composeHumanPerson(person);
     }
     // A linked wear binds its wearer's limbs from where the schedule puts it.
-    humanPerformanceBondsAttach(this);
-    this.strikes = arrestHumanStrikes(this);
+    try {
+      humanPerformanceBondsAttach(this);
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+    }
+    let strikes: IAutoMovieMotionHumanPerformanceState.IStrike[] = [];
+    try {
+      strikes = arrestHumanStrikes(this);
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+    }
+    this.strikes = strikes;
     this.resolving = false;
     for (const entry of this.schedule.entries) {
       const person: IAutoMovieMotionHumanSegment.IPerson =
@@ -491,19 +532,59 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       person.entered = prepareFindSettledHumanSegment(person.segments);
     this.end = this.schedule.end;
     this.settle = (): void => {
-      for (const state of this.props) state.driven?.admit();
+      for (const state of this.props) {
+        try {
+          state.driven?.admit();
+        } catch (error) {
+          if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+          warnHumanRefusal(error);
+        }
+      }
       // Every action ends where it is placed, so the props' drives are known.
-      const settleWriters: () => void = prepareHumanObjectSettlement(this);
-      admitHumanSharedCarry(this);
+      let settleWriters: (() => void) | undefined;
+      try {
+        settleWriters = prepareHumanObjectSettlement(this);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+      try {
+        admitHumanSharedCarry(this);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
       for (const { prop } of this.props)
-        if (prop.soft !== undefined)
-          HumanPerformanceSoftBudget(prop.subject, prop.soft, this.end);
+        if (prop.soft !== undefined) {
+          try {
+            HumanPerformanceSoftBudget(prop.subject, prop.soft, this.end);
+          } catch (error) {
+            if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+            warnHumanRefusal(error);
+          }
+        }
 
       // Everything is resolved: every record a read evaluates is solved once
       // here, so every later read is a pure function of its film second.
-      settleWriters();
-      this.hits = prepareHumanPerformance(this);
-      this.groupContacts = placeGroupContacts?.();
+      try {
+        settleWriters?.();
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+      try {
+        this.hits = prepareHumanPerformance(this);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+        this.hits = [];
+      }
+      try {
+        this.groupContacts = placeGroupContacts?.();
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
     };
     if (options?.provisional !== true) this.finalize();
   }

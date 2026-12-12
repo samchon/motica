@@ -40,4 +40,4 @@ Does the entity preserve its controls and identity across its forms and reproduc
 
 Expose the controls the scenes need. Keep placement, pivots and [affordances](../../development/entities.md#objects) shared across coarse and detailed forms. Give the detailed form the deformations its actions require.
 
-Trace an installed producer's actual output and connection frames through drawing and interaction. Rebuild from fixed inputs with usage rights. For adopted assets, name the channels and deformations that conversion and runtime preserve.
+For each object or worn item, name its `@automovie/archetypes` producer or state that none fits. Trace an installed producer's actual output and connection frames through drawing and interaction. Rebuild from fixed inputs with usage rights. For adopted assets, name the channels and deformations that conversion and runtime preserve.

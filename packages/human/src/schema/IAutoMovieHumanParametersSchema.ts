@@ -12,7 +12,8 @@ import type { IAutoMovieHumanPoseSchema } from "./IAutoMovieHumanPoseSchema";
  * head measurements are required. Extremities, appearance, pigmentation and
  * pose carry their own units and constraints when supplied.
  */
-export type IAutoMovieHumanParametersSchema = IAutoMovieHumanParameters & {
+export interface IAutoMovieHumanParametersSchema
+  extends IAutoMovieHumanParameters {
   /** Body tapes, lengths, skeletal breadths, landmark heights and composition. */
   body: IAutoMovieHumanBodyParametersSchema;
 
@@ -30,4 +31,4 @@ export type IAutoMovieHumanParametersSchema = IAutoMovieHumanParameters & {
 
   /** Clinical pose channels in degrees, except jaw distances in millimetres; omitted channels use the evaluator's neutral defaults. */
   pose?: IAutoMovieHumanPoseSchema;
-};
+}

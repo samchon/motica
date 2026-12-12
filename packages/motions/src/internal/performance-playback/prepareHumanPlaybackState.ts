@@ -6,6 +6,8 @@ import type {
   IAutoMovieMotionHumanSustainedForce,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import { HumanPerformanceState } from "../performance-state/HumanPerformanceState";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { IHumanPlacementSession } from "../performance-state/IHumanPlacementSession";
@@ -79,7 +81,7 @@ export function prepareHumanPlaybackState(
       { placement: { reuse, reusedEntries: new Set() } },
     );
     if (!sameForces(exerted(input, second), givenForces))
-      throw refuseShiftingForces(givenForces);
+      warnHumanRefusal(refuseShiftingForces(givenForces));
     return second;
   }
 
@@ -151,46 +153,58 @@ export function prepareHumanPlaybackState(
   let resolved: IHumanPerformanceState = second;
   let finalTracks: ITracks = tracks2;
   if (!forcesMatch) {
-    if (!hasAheadCue) throw refuseShiftingForces(forces1);
-    if (forces1.length !== 0) {
-      const check: HumanPerformanceState = new HumanPerformanceState(
+    if (!hasAheadCue) {
+      warnHumanRefusal(refuseShiftingForces(forces1));
+      resolved = second;
+      finalTracks = tracks2;
+    } else {
+      if (forces1.length !== 0) {
+        const check: HumanPerformanceState = new HumanPerformanceState(
+          input,
+          firstEntities,
+          forces1,
+          { provisional: true },
+        );
+        if (!sameForces(exerted(input, check), forces1))
+          warnHumanRefusal(refuseShiftingForces(forces1));
+      }
+      const third: HumanPerformanceState = new HumanPerformanceState(
         input,
-        firstEntities,
-        forces1,
-        { provisional: true },
+        nextEntities,
+        forces2,
       );
-      if (!sameForces(exerted(input, check), forces1))
-        throw refuseShiftingForces(forces1);
+      if (!sameForces(exerted(input, third), forces2))
+        warnHumanRefusal(refuseShiftingForces(forces2));
+      const cues3: readonly IGiven[] = given(input, third, rawEntities);
+      const tracks3: ITracks = track(cues3);
+      if (!sameTracks(cues1, tracks1, cues3, tracks3))
+        warnHumanRefusal(refuseShiftingCues(cues1));
+      resolved = third;
+      finalTracks = tracks3;
     }
-    const third: HumanPerformanceState = new HumanPerformanceState(
-      input,
-      nextEntities,
-      forces2,
-    );
-    if (!sameForces(exerted(input, third), forces2))
-      throw refuseShiftingForces(forces2);
-    const cues3: readonly IGiven[] = given(input, third, rawEntities);
-    const tracks3: ITracks = track(cues3);
-    if (!sameTracks(cues1, tracks1, cues3, tracks3))
-      throw refuseShiftingCues(cues1);
-    resolved = third;
-    finalTracks = tracks3;
   } else if (!cuesMatch) {
-    throw refuseShiftingCues(cues1);
+    warnHumanRefusal(refuseShiftingCues(cues1));
   } else if (newAheadCue) {
     const nextAfter2: IAutoMovieMotionHumanPerformanceState.IPlannedEntity[] =
       replan(firstEntities, rawEntities, led, ahead, dirtyAfter2, tracks2);
-    const third: IHumanPerformanceState = humanPerformanceForcesResolve(
-      input,
-      (
-        exertedForces: readonly IAutoMovieMotionHumanForce[],
-      ): IHumanPerformanceState =>
-        new HumanPerformanceState(input, nextAfter2, exertedForces),
-    );
+    let third: IHumanPerformanceState;
+    try {
+      third = humanPerformanceForcesResolve(
+        input,
+        (
+          exertedForces: readonly IAutoMovieMotionHumanForce[],
+        ): IHumanPerformanceState =>
+          new HumanPerformanceState(input, nextAfter2, exertedForces),
+      );
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+      third = second;
+    }
     const cues3: readonly IGiven[] = given(input, third, rawEntities);
     const tracks3: ITracks = track(cues3);
     if (!sameTracks(cues2, tracks2, cues3, tracks3))
-      throw refuseShiftingCues(cues2);
+      warnHumanRefusal(refuseShiftingCues(cues2));
     resolved = third;
     finalTracks = tracks3;
   }

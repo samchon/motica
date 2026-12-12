@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanJawPose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Jaw travel from rest for typia validation. Opening at the incisors, forward
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * moves toward the person's left.
  */
 export type IAutoMovieHumanJawPoseSchema = IAutoMovieHumanJawPose & {
-  /** Interincisal opening, from 0 (closed) to 52.9 mm maximal active opening. */
-  opening?: number & tags.Minimum<0> & tags.Maximum<52.9>;
+  /**
+   * Interincisal opening, from 0 (closed) to 52.9 mm maximal active opening.
+   *
+   * @minimum 0
+   * @maximum 52.9
+   */
+  opening?: number;
 
-  /** Protrusion of the lower incisors forward from rest, 0 to 8.5 mm. */
-  protrusion?: number & tags.Minimum<0> & tags.Maximum<8.5>;
+  /**
+   * Protrusion of the lower incisors forward from rest, 0 to 8.5 mm.
+   *
+   * @minimum 0
+   * @maximum 8.5
+   */
+  protrusion?: number;
 
-  /** Lateral excursion of the lower incisors: positive toward the person's left, 10.35 mm each way. */
-  lateralExcursion?: number & tags.Minimum<-10.35> & tags.Maximum<10.35>;
+  /**
+   * Lateral excursion of the lower incisors: positive toward the person's left, 10.35 mm each way.
+   *
+   * @minimum -10.35
+   * @maximum 10.35
+   */
+  lateralExcursion?: number;
 };

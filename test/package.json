@@ -27,8 +27,7 @@
     "@automovie/viewer": "workspace:^",
     "@nestia/e2e": "catalog:samchon",
     "automovie": "workspace:^",
-    "three": "catalog:three",
-    "typia": "catalog:samchon"
+    "three": "catalog:three"
   },
   "devDependencies": {
     "@automovie/config": "workspace:^",

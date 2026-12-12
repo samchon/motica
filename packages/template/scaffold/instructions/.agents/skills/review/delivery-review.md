@@ -12,11 +12,11 @@ Where narrative passes apply, check setups, consequences, ending, promises, dura
 
 ### Video
 
-As the independent viewer, watch the exact complete cut continuously at 1×. Record audience cues and losses before reading plans or repair notes. For a disputed beat, identify what conveyed its cause and whether the picture made the action readable.
+As the independent viewer, start with only the commission, the screenplay, the delivered cut and its decoded frames. Do not read film source code, test logs, repair notes or passage observations until you record initial findings, because code and repair claims bias viewing and hide visible defects. Watch the exact complete cut continuously at 1× where available, and record audience cues and losses. For a disputed beat, identify what conveyed its cause and whether the picture made the action readable.
 
 For a narrative, record what the opening promises, what the audience knows at each choice or reveal, and what the ending delivers. Check each payoff against its setup.
 
-Ask the user or their delegate for unavailable playback observations. Use [listening](../audio/listening.md#listening-and-acceptance) for sound. Keep the cut pending until required observations and repairs are complete.
+A video reader that downsamples video, such as to 1 fps, or a sparse contact sheet is not continuous 1× playback, because downsampled frames hide movement cadence, acceleration discontinuities and brief freezes. When continuous 1× playback is unavailable, inspect decoded frames under [decoded frame review](#decoded-frame-review) and ask the user or their delegate for 1× playback rather than claiming 1× acceptance. Use [listening](../audio/listening.md#listening-and-acceptance) for sound. Keep the cut pending until required observations and repairs are complete.
 
 Check the commissioned [hint channels](../motion/control-channels.md), [direct render](../video/rendering/preview.md#beauty-checks) or generated takes. On routes with narrative passes, check their records after the independent viewing.
 

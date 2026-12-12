@@ -8,7 +8,8 @@ import type { IAutoMovieHumanParametersSchema } from "./IAutoMovieHumanParameter
  * the associated parameters. Current Human builders return body or component
  * records.
  */
-export type IAutoMovieHumanGeneratedSchema = IAutoMovieHumanGenerated & {
+export interface IAutoMovieHumanGeneratedSchema
+  extends IAutoMovieHumanGenerated {
   /** Parameters associated with the model supplied in the envelope. */
   parameters: IAutoMovieHumanParametersSchema;
-};
+}

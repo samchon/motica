@@ -4,9 +4,11 @@ import type {
   IAutoMovieMotionHumanPropFlight,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePlaced as humanPerformanceHoldPreparePlaced } from "../human-contact-windows/human-performance-hold/preparePlaced";
 import { seat as humanPerformanceHoldSeat } from "../human-contact-windows/human-performance-hold/seat";
 import { solve as humanPerformanceHitsSolve } from "../human-hit-resolution/human-performance-hits/solve";
+import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import { settleHumanSegments } from "../limb-swivel/settleHumanSegments";
 import { prepareHumanPropFrame } from "../object-grips/prepareHumanPropFrame";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
@@ -43,8 +45,14 @@ export function prepareHumanPerformance(
   self: IHumanPerformanceState,
 ): readonly IAutoMovieInteractionEvent[] {
   for (const { tethered } of self.props)
-    for (const tied of tethered)
-      tied.start = beginHumanTether(self, tied.tether);
+    for (const tied of tethered) {
+      try {
+        tied.start = beginHumanTether(self, tied.tether);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+    }
   // Every action is placed, so each carried prop's declarations are indexed
   // once before any grip is seated.
   const carried: ReadonlySet<string> = new Set(
@@ -81,7 +89,12 @@ export function prepareHumanPerformance(
           // The remainder is seated as its incoming flight ends, in the
           // same sweep that publishes the flight before the next release.
           if (grip.caught !== undefined || grip.rebound !== undefined) break;
-          grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip);
+          try {
+            grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip);
+          } catch (error) {
+            if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+            warnHumanRefusal(error);
+          }
         }
         return grips;
       },
@@ -95,19 +108,36 @@ export function prepareHumanPerformance(
           state.grips!;
         const seat: ((flight: IAutoMovieMotionHumanPropFlight.IFlight) => void) | undefined =
           prepareFlightGripSeats(self, state.prop.subject, grips);
-        const flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[] =
-          humanPropFlightPrepareSweep(self, state, seat)();
+        let flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[] = [];
+        try {
+          flights = humanPropFlightPrepareSweep(self, state, seat)();
+        } catch (error) {
+          if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+          warnHumanRefusal(error);
+        }
         state.flights =
           (): readonly IAutoMovieMotionHumanPropFlight.IFlight[] => flights;
         state.activeFlight = prepareSelectHumanFlight(flights, true);
         for (const grip of grips)
-          if (grip.offset === undefined)
-            grip.offset = humanPerformanceHoldSeat(self, state.prop.subject, grips, grip);
+          if (grip.offset === undefined) {
+            try {
+              grip.offset = humanPerformanceHoldSeat(self, state.prop.subject, grips, grip);
+            } catch (error) {
+              if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+              warnHumanRefusal(error);
+            }
+          }
         return flights;
       },
     );
-  for (const [i, { prop }] of self.props.entries())
-    placeGripArrivals(self, prop.subject, held[i]!);
+  for (const [i, { prop }] of self.props.entries()) {
+    try {
+      placeGripArrivals(self, prop.subject, held[i]!);
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+    }
+  }
   const frames: ReturnType<typeof prepareHumanPropFrame>[] = [];
   for (const [i, state] of self.props.entries()) {
     const prepared: ReturnType<typeof prepareHumanPropFrame> =
@@ -137,9 +167,20 @@ export function prepareHumanPerformance(
     const state: IAutoMovieMotionHumanPerformanceState.IPropState = self.props[index]!;
     const subject: string = state.prop.subject;
     const grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] = held[index]!;
-    for (const grip of unseated)
-      grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip);
-    placeGripArrivals(self, subject, grips);
+    for (const grip of unseated) {
+      try {
+        grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+    }
+    try {
+      placeGripArrivals(self, subject, grips);
+    } catch (error) {
+      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+      warnHumanRefusal(error);
+    }
     const prepared: ReturnType<typeof prepareHumanPropFrame> =
       prepareHumanPropFrame(self, state, grips, flown[index]!, state.custody);
     frames[index] = prepared;
@@ -150,10 +191,21 @@ export function prepareHumanPerformance(
       frames[i]!.settle;
     if (settle !== undefined) state.frame = settle();
   }
-  const hits: readonly IAutoMovieInteractionEvent[] =
-    humanPerformanceHitsSolve(self);
+  let hits: readonly IAutoMovieInteractionEvent[] = [];
+  try {
+    hits = humanPerformanceHitsSolve(self);
+  } catch (error) {
+    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+    warnHumanRefusal(error);
+  }
   for (const state of self.props)
-    if (state.prop.soft !== undefined)
-      state.soft = solveHumanPerformanceSoft(self, state);
+    if (state.prop.soft !== undefined) {
+      try {
+        state.soft = solveHumanPerformanceSoft(self, state);
+      } catch (error) {
+        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
+        warnHumanRefusal(error);
+      }
+    }
   return hits;
 }

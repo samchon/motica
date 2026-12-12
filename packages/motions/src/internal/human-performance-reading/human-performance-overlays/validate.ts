@@ -1,6 +1,7 @@
 import type { IAutoMovieMotionHumanSegment } from "@automovie/interface";
 
 import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { warnHumanRefusal } from "../../human-refusal-diagnostics/warnHumanRefusal";
 import { locate as humanPerformanceOverlaysLocate } from "./locate";
 import { requireYielded as humanPerformanceOverlaysRequireYielded } from "./requireYielded";
 
@@ -45,7 +46,7 @@ export function validate(person: IAutoMovieMotionHumanSegment.IPerson): void {
         );
       } catch (error) {
         if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        throw humanPerformanceOverlaysLocate(person, overlay, error);
+        warnHumanRefusal(humanPerformanceOverlaysLocate(person, overlay, error));
       }
     }
   }

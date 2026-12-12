@@ -1,6 +1,6 @@
 # Segment review
 
-As film author, inspect each segment as soon as it plays. Clear its windows before widening and watch the assembled draft continuously at 1× before handoff.
+As film author, inspect each segment as soon as it plays. Clear its windows before widening and watch the assembled draft continuously at 1× where available before handoff.
 
 ## Review windows
 
@@ -18,4 +18,6 @@ For a generation hint, name any required cue it leaves to generation or finishin
 
 ## Review rounds
 
-Recheck repaired windows and adjacent joins. Isolate module defects in a catalog case. Finish with [whole-cut review](../review/delivery-review.md#video).
+Verify coarse structural legality fast, then check framing, occlusion and staged movement on bounded captures of the decisive passage and affected windows before running a full-duration delivery render. Running a full render before those checks wastes an entire render pass on framing, occlusion or pose errors that bounded captures expose early. Do not repeat test-only loops over isolated margin thresholds before viewing bounded captures, because uninspected blocking, stance, action choice or framing can be the real cause and supersede those edits.
+
+Collect visual and diagnostic findings from the round and repair their causes together rather than adjusting isolated numbers. Recheck repaired windows and adjacent joins. Isolate module defects in a catalog case. Finish with [whole-cut review](../review/delivery-review.md#video).
