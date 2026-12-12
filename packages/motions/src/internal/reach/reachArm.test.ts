@@ -85,7 +85,7 @@ describe("reachArm", async () => {
   function sampled(part: IAutoMovieMotionHumanPreparedPart): (time: number) => IAutoMovieMotionHumanPosture {
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [part] }),
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [part] })),
     );
     return (time: number) => read(time, [], undefined, context.entry.posture);
   }
@@ -311,7 +311,7 @@ describe("reachArm", async () => {
       ));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(
         body,
-        AutoMovieMotionHumanAuthoring.prepare(context, { phases, base: outbound, parts: [fixed] }),
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base: outbound, parts: [fixed] })),
       );
       const palm = surface.read(
         palmDemand.map(

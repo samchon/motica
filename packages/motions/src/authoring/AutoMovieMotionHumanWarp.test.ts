@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { qclose, vclose } from "@automovie/config";
@@ -166,11 +167,11 @@ describe("warp effector", () => {
         time: "hold",
         ...props,
       }));
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const frames = motion.inputs.map(({ target, delay }) =>
         AutoMovieMotionHumanFrame.prepareSample(owner, {
@@ -576,11 +577,11 @@ describe("warp root", () => {
                 ...props,
               })),
             ];
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts,
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const frames = motion.inputs.map(({ target, delay }) =>
         AutoMovieMotionHumanFrame.prepareSample(owner, {

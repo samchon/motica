@@ -69,11 +69,11 @@ const act = (
 ): ((time: number) => IAutoMovieMotionHumanPosture) => {
   const read = AutoMovieMotionHumanEvaluator.prepareRead(
     context.body,
-    AutoMovieMotionHumanAuthoring.prepare(context, {
+    requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: parts.map((part: ReturnType<typeof footPivot>): NonNullable<typeof part.value> => requireMotionValue(part)),
-    }),
+    })),
   );
   return (time) => read(time, [], undefined, context.entry.posture);
 };

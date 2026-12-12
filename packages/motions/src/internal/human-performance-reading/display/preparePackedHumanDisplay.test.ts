@@ -110,11 +110,11 @@ describe("preparePackedHumanDisplay", () => {
         const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "held", length: 1, fixed: true, event: false }],
         }));
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
           parts: [],
-        });
+        }));
       },
     };
     const performers: IAutoMovieMotionHumanPerformer[] = [
@@ -220,11 +220,11 @@ describe("preparePackedHumanDisplay", () => {
         const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "held", length: 1, fixed: true, event: false }],
         }));
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
           parts: [],
-        });
+        }));
       },
     };
     const state = new HumanPerformanceState({

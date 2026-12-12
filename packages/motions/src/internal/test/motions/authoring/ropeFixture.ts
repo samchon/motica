@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import {
   AutoMovieEngineBoneIndex,
@@ -113,11 +114,11 @@ export async function ropeFixture() {
       ...(hands === undefined ? {} : { hands }),
     }));
     assert.equal(part.ends?.kind, "hanging");
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: part,
       parts: [],
-    });
+    }));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const read = (t: number) => posture(
       t,

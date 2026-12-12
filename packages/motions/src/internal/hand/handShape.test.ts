@@ -54,11 +54,11 @@ describe("handShape", async (): Promise<void> => {
   function read(part: IAutoMovieMotionHumanPreparedPart): (time: number) => IAutoMovieMotionHumanPosture {
     const sample: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      }),
+      })),
     );
     return (time: number): IAutoMovieMotionHumanPosture => sample(time, [], undefined, entry);
   }

@@ -73,11 +73,11 @@ export namespace proximityDisplayFixture {
                   },
                 },
         );
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: { ...entered, tracks },
           parts: [],
-        });
+        }));
       },
     });
   }

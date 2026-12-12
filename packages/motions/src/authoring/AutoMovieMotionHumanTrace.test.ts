@@ -167,11 +167,11 @@ describe("trace along", () => {
       clock: IAutoMovieMotionHumanPhases<string>,
       trace: IAutoMovieMotionHumanPreparedPart,
     ): (time: number) => IAutoMoviePose {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: clock,
         base: preparedMotion.part(),
         parts: [trace],
-      });
+      }));
       const inputs = motion.inputs.map(({ target }) =>
         AutoMovieMotionHumanFrame.prepareSample(context, { target }),
       );
@@ -673,11 +673,11 @@ describe("trace circle", () => {
         end: "after",
       },
     ));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const inputs = motion.inputs.map(({ target }) =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );
@@ -791,11 +791,11 @@ describe("trace surface", () => {
       start: "write",
       end: "after",
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const inputs = motion.inputs.map(({ target }) =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );
@@ -996,11 +996,11 @@ describe("trace swipe", () => {
       to: last.x / 0.18,
     };
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [requireMotionValue(AutoMovieMotionHumanTrace.swipe(context, request))],
-      });
+      }));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -1096,7 +1096,7 @@ describe("trace swipe", () => {
       },
     );
     const transport: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(panelContext, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(panelContext, {
         phases,
         base: AutoMovieMotionHumanBase.entered(panelContext, { phases }),
         parts: [
@@ -1105,7 +1105,7 @@ describe("trace swipe", () => {
             travel: ["approach", "withdrawn"],
           })),
         ],
-      });
+      }));
     const readTransport = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       transport,
@@ -1494,11 +1494,11 @@ describe("trace tool", () => {
     part: IAutoMovieMotionHumanPreparedPart,
   ): (time: number) => IAutoMovieRigidTransform {
     const { body }: IAutoMovieMotionHumanActionContext = context;
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const inputs = motion.inputs.map(({ target }) =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );

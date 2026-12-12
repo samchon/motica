@@ -160,11 +160,11 @@ describe("perform human water immersed", () => {
       }));
       return AutoMovieMotionHumanEvaluator.prepareRead(
         body,
-        AutoMovieMotionHumanAuthoring.prepare(context, {
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: requireMotionValue(AutoMovieMotionHumanWater.prepareImmersed(context)),
           parts: [],
-        }),
+        })),
       );
     }
 

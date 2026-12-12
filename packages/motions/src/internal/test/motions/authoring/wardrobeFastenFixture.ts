@@ -40,7 +40,7 @@ export namespace wardrobeFastenFixture {
         phases: [{ name: "ready", length: 1, fixed: true, event: false }],
       }));
     const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
@@ -68,7 +68,7 @@ export namespace wardrobeFastenFixture {
           ],
         })),
       ],
-    });
+    }));
   }
 
   /** Stage the button or pull beside the ready hand. */

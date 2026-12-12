@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -220,11 +221,11 @@ describe("group crowd contact", () => {
       start: "walk",
       end: "rest",
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(member.body, motion);
     const { bones } = motionActionContext.prepareDisplay(member.body)(
       read((duration + motion.end) / 2, [], undefined, context.entry.posture),
@@ -628,11 +629,11 @@ describe("group crowd station", () => {
       start: "walk",
       end: "rest",
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = motionActionContext.prepareDisplay(body);
     const settled: number = (duration + motion.end) / 2;

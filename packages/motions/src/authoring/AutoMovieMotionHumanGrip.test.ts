@@ -528,11 +528,11 @@ describe("grip drive hinge stop", () => {
             });
           const outside: ReturnType<typeof readMotionFinding> = readMotionFinding(drive(-initial - 0.25));
           assert.deepEqual([outside.kind, outside.axis], ["parameter", "mechanism"]);
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases,
             base: AutoMovieMotionHumanBase.entered(context, { phases }),
             parts: [requireMotionValue(drive(-initial))],
-          });
+          }));
         },
       }).node,
     });
@@ -1535,7 +1535,7 @@ describe("grip on moving", () => {
                 { name: "close", length: braking, fixed: true, event: false },
               ],
             }));
-            return AutoMovieMotionHumanAuthoring.prepare(context, {
+            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases }),
               parts: [
@@ -1547,7 +1547,7 @@ describe("grip on moving", () => {
                   arrive: "moving",
                 })),
               ],
-            });
+            }));
           },
         }).node,
       });

@@ -51,7 +51,7 @@ describe("prepareAuthoredHumanTrunkLean", async () => {
   const lean = (props: ILeanProps): ((seconds: number) => IAutoMovieMotionHumanPosture) => {
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, { phases, base: prepareHumanPart({}), parts: [requireMotionValue(part(props))] }),
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base: prepareHumanPart({}), parts: [requireMotionValue(part(props))] })),
     );
     return (seconds: number) => read(seconds, [], undefined, entry);
   };

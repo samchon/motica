@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
@@ -75,7 +76,7 @@ describe("prepareMonkeyTraverseEntry", () => {
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hang"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(setupCtx, {
       phases: [{ name: "hang", length: 1.0, fixed: true, event: false }],
     }));
-    const hangPrepared = AutoMovieMotionHumanAuthoring.prepare(setupCtx, {
+    const hangPrepared: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(setupCtx, {
       phases,
       base: {
         ...requireMotionValue(AutoMovieMotionHumanBase.hang(setupCtx, {
@@ -95,7 +96,7 @@ describe("prepareMonkeyTraverseEntry", () => {
         ends: { kind: "hanging" },
       },
       parts: [],
-    });
+    }));
 
     const endPosture = AutoMovieMotionHumanEvaluator.prepareRead(body, hangPrepared)(
       hangPrepared.end,

@@ -1828,7 +1828,7 @@ describe("handling side handle rails", () => {
                 phases: [{ name: "hold", length: context.params.hold, fixed: true }],
               }));
               const base = AutoMovieMotionHumanBase.entered(context, { phases });
-              return AutoMovieMotionHumanAuthoring.prepare(context, {
+              return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
                 phases,
                 base: {
                   ...base,
@@ -1840,7 +1840,7 @@ describe("handling side handle rails", () => {
                   contacts: base.contacts.filter(({ part }) => part !== `${hand}Hand`),
                 },
                 parts: [],
-              });
+              }));
             },
             params: { hold: 0.2 },
           }).node,

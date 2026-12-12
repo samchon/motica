@@ -60,7 +60,7 @@ describe("cut phase", () => {
           { name: "leftHeelStrike2", length: 0.5, fixed: true },
         ],
       }));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
@@ -74,7 +74,7 @@ describe("cut phase", () => {
             })),
           ],
         })),
-      });
+      }));
     }
 
     function target(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
@@ -92,11 +92,11 @@ describe("cut phase", () => {
           },
         ],
       }));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
-      });
+      }));
     }
 
     return new AutoMovieMotionHumanPerformance({

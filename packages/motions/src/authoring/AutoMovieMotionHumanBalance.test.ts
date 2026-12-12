@@ -271,11 +271,11 @@ describe("balance", () => {
     const middle: number = (on + off) / 2;
     type ReadPosture = (time: number) => IAutoMovieMotionHumanPosture;
     function act(owner: IAutoMovieMotionHumanActionContext, parts: IAutoMovieMotionHumanPreparedPart[]): ReadPosture {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(owner, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(owner, {
         phases,
         base: AutoMovieMotionHumanBase.entered(owner, { phases }),
         parts,
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time) => read(time, [], undefined, owner.entry.posture);
     }

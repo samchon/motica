@@ -370,7 +370,7 @@ describe("dressing wardrobe template plan helmet", () => {
       phases: [{ name: "ready", length: 1, fixed: true, event: false }],
     }));
     const grip: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(entry, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(entry, {
         phases,
         base: AutoMovieMotionHumanBase.entered(entry, { phases }),
         parts: [
@@ -393,7 +393,7 @@ describe("dressing wardrobe template plan helmet", () => {
             ],
           })),
         ],
-      });
+      }));
     const posture: IAutoMovieMotionHumanPosture =
       AutoMovieMotionHumanEvaluator.prepareRead(body, grip)(
         0,
@@ -481,7 +481,7 @@ describe("dressing wardrobe template plan neck loop", () => {
       requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(staged, {
         phases: [{ name: "close", length: 1, fixed: true, event: false }],
       }));
-    const grip: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const grip: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       staged,
       {
         phases,
@@ -499,7 +499,7 @@ describe("dressing wardrobe template plan neck loop", () => {
           })),
         ],
       },
-    );
+    ));
     const posture: IAutoMovieMotionHumanPosture =
       AutoMovieMotionHumanEvaluator.prepareRead(body, grip)(
         0,

@@ -59,19 +59,19 @@ describe("prepareAuthoredHumanTrunkCounterbalance", async () => {
 
     const bowedOnly = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: prepareHumanPart({}),
         parts: [bow],
-      }),
+      })),
     );
     const balanced = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: prepareHumanPart({}),
         parts: [bow, counter],
-      }),
+      })),
     );
 
     const contact: number = phases.time("contact");

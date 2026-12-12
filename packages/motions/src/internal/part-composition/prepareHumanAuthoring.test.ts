@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -7,7 +8,7 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { prepareHumanAuthoring } from "./prepareHumanAuthoring";
+import { prepareHumanAuthoringResult } from "./prepareHumanAuthoring";
 
 /** A part with nothing of its own, every list empty. */
 const EMPTY: IAutoMovieMotionHumanPreparedPart = {
@@ -35,7 +36,7 @@ function props(
   base: IAutoMovieMotionHumanPreparedPart,
   parts: readonly IAutoMovieMotionHumanPreparedPart[],
   events: readonly IAutoMovieMotionEvent[],
-): Parameters<typeof prepareHumanAuthoring>[1] {
+): Parameters<typeof prepareHumanAuthoringResult>[1] {
   return {
     base,
     parts,
@@ -45,7 +46,7 @@ function props(
 
 describe("prepareHumanAuthoring", () => {
   test("lists the phase events, then the base's unnamed ones, then the parts'", () => {
-    const prepared: IAutoMovieMotionHumanPrepared = prepareHumanAuthoring(
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(
       { subject: "a" },
       props(
         {
@@ -58,7 +59,7 @@ describe("prepareHumanAuthoring", () => {
         [{ ...EMPTY, events: [{ name: "contact", time: 0.6 }] }],
         [{ name: "contact", time: 0.5 }],
       ),
-    );
+    ));
     // A phase event shadows the base's event of its name; a part's stays.
     assert.deepEqual(prepared.events, [
       { name: "contact", time: 0.5 },
@@ -79,10 +80,10 @@ describe("prepareHumanAuthoring", () => {
         return cues;
       },
     });
-    prepareHumanAuthoring(
+    requireMotionValue(prepareHumanAuthoringResult(
       { subject: "a" },
       props(counted([]), [counted([]), counted([]), counted([])], []),
-    );
+    ));
     assert.equal(reads, 4);
   });
 });

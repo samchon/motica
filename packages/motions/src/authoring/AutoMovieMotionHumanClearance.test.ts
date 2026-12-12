@@ -145,11 +145,11 @@ describe("clearance keep", () => {
         ...props,
       });
     function act(part: IAutoMovieMotionHumanPreparedPart, owner = context) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(owner, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(owner, {
         phases,
         base,
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, standing);
     }
@@ -576,11 +576,11 @@ describe("walk arm swing clearance", () => {
     }));
     assert.ok(keep.tracks.length > 0 && keep.tracks.every(({ type }) => type === "joint"), "keep writes only prepared joint tracks");
     const held: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [keep],
-      });
+      }));
     const readHeld: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, held);
     const prepared: number = wallReads;

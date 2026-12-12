@@ -364,11 +364,11 @@ describe("custody carry upright", () => {
       start: "start",
       end: "end",
     }));
-    const plan = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, plan)(
       0.5,
       [],
@@ -434,11 +434,11 @@ describe("custody cradle", () => {
       sway: { amplitude: 0.01, period: 1 },
     } as const;
     const part: Extract<ReturnType<typeof AutoMovieMotionHumanCustody.cradle>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanCustody.cradle(context, props));
-    const action = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const action: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, action);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const gripFrame = (pose: typeof context.entry.pose): IAutoMovieRigidTransform => ({
@@ -604,7 +604,7 @@ describe("custody fixed held regrip", () => {
               { name: "settle", length: 0.25, fixed: true },
             ],
           }));
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases,
             base: AutoMovieMotionHumanBase.entered(context, { phases }),
             parts: [
@@ -617,7 +617,7 @@ describe("custody fixed held regrip", () => {
                 move: { type: "shift", site: { type: "site", site: "far" } },
               })),
             ],
-          });
+          }));
         },
       })
       .play({
@@ -1086,14 +1086,14 @@ describe("custody give receive", () => {
         meeting: shared,
         orientation: "upright",
       }));
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       giver,
       {
         phases,
         base: AutoMovieMotionHumanBase.entered(giver, { phases }),
         parts: [transfer],
       },
-    );
+    ));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
     const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = plan.inputs.map(({ target, delay }: IAutoMovieMotionHumanPrepared["inputs"][number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
@@ -1513,11 +1513,11 @@ describe("custody juggle catch", () => {
       ),
       { x: 0, y: -0.5 * AutoMovieEngineGravity.STANDARD * duration ** 2, z: 0 },
     );
-    const plan = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, plan)(
       catchTime,
       [],
@@ -1960,11 +1960,11 @@ describe("custody move recourse", () => {
       ...props,
       recourse: ["lower"],
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const dropped = read(phases.time("low"), [], ["root"], context.entry.posture);
     const returned = read(
@@ -2220,14 +2220,14 @@ describe("custody place rest", () => {
     };
     const part: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanCustody.place(context, placement));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
       },
-    );
+    ));
     const contact: number = phases.time("contact");
     const release: number = phases.time("release");
     const finger = part.tracks.find(
@@ -2459,10 +2459,10 @@ describe("custody push", () => {
     };
     const part: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanCustody.push(over, props));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       { phases, base, parts: [part] },
-    );
+    ));
     const from: number = phases.time("contact");
     const stop: number = phases.time("release");
     const middle: number = (from + stop) / 2;
@@ -2544,14 +2544,14 @@ describe("custody push", () => {
     assert.ok(refused?.axis === "end", "reversed travel refuses on end");
 
     // A set at the act's start: the hands leave where the entry holds them.
-    const setting: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const setting: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base,
         parts: [requireMotionValue(AutoMovieMotionHumanCustody.push(over, { ...props, set: "start" }))],
       },
-    );
+    ));
     const entered: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
     );
@@ -2990,11 +2990,11 @@ describe("custody share", () => {
               path: authored.path.map(({ time, pose }) => ({ time, pose: convert(world(pose)) })),
             },
           ));
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases: authored.phases,
             base,
             parts: [sharing],
-          });
+          }));
         },
       });
     const take: AutoMovieMotionHumanPerformance = new AutoMovieMotionHumanPerformance(
@@ -3318,11 +3318,11 @@ describe("custody share", () => {
     ));
     return {
       part,
-      motion: AutoMovieMotionHumanAuthoring.prepare(context, {
+      motion: requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: props.phases,
         base,
         parts: [part],
-      }),
+      })),
     };
   }
 
@@ -3705,11 +3705,11 @@ describe("custody share composed grip", () => {
           path: [{ time: "start", pose: prop.frame }],
         },
       ));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
     }
     const film = new AutoMovieMotionHumanPerformance({
       seed: "stationary two-handed ribbon",
@@ -4092,12 +4092,12 @@ describe("custody toss", () => {
       AutoMovieMotionHumanAuthoring.over(context, [base]),
       props,
     ));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: props.phases,
       base,
       parts: [toss],
       decisive: "release",
-    });
+    }));
   }
 
   /** Keep an entry hold and a tail on the same clock as the toss. */
@@ -4572,7 +4572,7 @@ describe("sport defender possession playback", () => {
           )),
         ]
       : [];
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [
@@ -4591,7 +4591,7 @@ describe("sport defender possession playback", () => {
         )),
       ],
       decisive: "released",
-    });
+    }));
   }
 
   test("A defender's loose ball and completed rebound have distinct played custody", async () => {
@@ -4795,7 +4795,7 @@ describe("sport defender possession playback chained", () => {
             }));
           const acted: IAutoMovieMotionHumanActionContext =
             AutoMovieMotionHumanAuthoring.over(under, [moving]);
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases,
             base,
             parts: [
@@ -4819,7 +4819,7 @@ describe("sport defender possession playback chained", () => {
                 },
               })),
             ],
-          });
+          }));
         },
       });
     const performance: AutoMovieMotionHumanPerformance = new AutoMovieMotionHumanPerformance(

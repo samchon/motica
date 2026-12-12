@@ -273,7 +273,7 @@ describe("perform prepared kept legs", () => {
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
       phases: [{ name: "hold", length: end, fixed: true, event: false }],
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(standing, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(standing, {
       phases,
       base: {
         ...base,
@@ -282,7 +282,7 @@ describe("perform prepared kept legs", () => {
         ),
       },
       parts: [],
-    });
+    }));
     const replay = AutoMovieMotionHumanEvaluator.prepareSample(
       body,
       motion,

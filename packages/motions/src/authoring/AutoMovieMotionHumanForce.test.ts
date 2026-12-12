@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -219,11 +220,11 @@ describe("force", () => {
       clock: IAutoMovieMotionHumanPhases<string>,
       part: IAutoMovieMotionHumanPreparedPart,
     ) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: clock,
         base: AutoMovieMotionHumanBase.entered(context, { phases: clock }),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, context.entry.posture);
     }

@@ -30,7 +30,7 @@ import {
 } from "../internal/test/motions/motionActionContext";
 import { preparedCurve } from "../internal/test/motions/preparedCurve";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
@@ -81,11 +81,11 @@ describe("act influence", () => {
         peak,
         angles: { neck: [10, 0, 0] },
       }));
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [added],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, []).joints.neck![0];
     }
@@ -269,8 +269,8 @@ describe("act report", () => {
       decisive: "taken",
       physicalWindow: { start: 1.2, end: 1.6 },
     };
-    const plan =
-      AutoMovieMotionHumanAuthoring.prepare(context, act);
+    const plan: IAutoMovieMotionHumanPrepared =
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, act));
     assert.deepEqual({
         events: plan.events,
         contact: plan.decisive,
@@ -570,11 +570,11 @@ describe("act stack", () => {
     const add = joint("neck", 10, "add");
     const elbow = joint("leftLowerArm", 15, "replace");
     function sample(parts: IAutoMovieMotionHumanPreparedPart[]) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts,
-      });
+      }));
       return AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(1, []);
     }
     const neck = (parts: IAutoMovieMotionHumanPreparedPart[]) => sample(
@@ -630,13 +630,13 @@ describe("act stack", () => {
         },
       ],
     });
-    const composed = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const composed: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: travelling,
       parts: [driven],
       yields: ["leftArm"],
       decisive: "leftHeelStrike1",
-    });
+    }));
     assert.deepEqual(composed.contacts, [{ ...plant, end: 0.25 }, { ...plant, start: 0.5 }, seat, grip], "the planted foot is released only while driven");
     assert.deepEqual(JSON.stringify(travelling), snapshot, "preparation preserves the base");
     assert.deepEqual(composed.events, [
@@ -647,7 +647,7 @@ describe("act stack", () => {
     assert.deepEqual(composed.yields, [
       "leftArm",
     ], "the explicit yield is retained");
-    assert.ok(AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [] }).yields === undefined, "a motion without a yield leaves it absent");
+    assert.ok(requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [] })).yields === undefined, "a motion without a yield leaves it absent");
   });
 });
 
@@ -668,15 +668,10 @@ describe("act stack", () => {
  * @evidence contracts/development/testing.md#independent-expectations Takes the expected capsule and record values from the authored probes and the refusal axes from the probes' list positions.
  */
 describe("act weapon", () => {
-  /** Read the typed refusal a call throws. */
-  function refusal(run: () => unknown): HumanMotionAbort | null {
-    try {
-      run();
-    } catch (error: unknown) {
-      if (isHumanMotionAbort(error)) return error;
-      throw error;
-    }
-    return null;
+  function refusal(result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult>): IAutoMovieMotionError {
+    assert.ok(result.value !== null);
+    assert.deepEqual(result.value.weapons, []);
+    return readMotionFinding(result);
   }
 
   test("Preparing an act assembles its bone-local weapon capsules and strike record", async () => {
@@ -718,8 +713,8 @@ describe("act weapon", () => {
     };
     function act(
       ...weapons: IAutoMovieMotionHumanPreparedWeapon[]
-    ): IAutoMovieMotionHumanPrepared {
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+    ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
@@ -729,7 +724,7 @@ describe("act weapon", () => {
       });
     }
 
-    const motion: IAutoMovieMotionHumanPrepared = act(kick, fist);
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(act(kick, fist));
     assert.deepEqual(motion.weapons.map(({ id }): string => id), ["kick", "fist"], "the weapons are published in authored order");
     const carried: IAutoMovieMotionHumanPreparedWeapon = motion.weapons[1]!;
     assert.ok(carried.bone === "rightHand" &&
@@ -748,9 +743,9 @@ describe("act weapon", () => {
         vclose(strike.planned, { x: 0.4, y: 1.5, z: 0.8 }, 1e-12) &&
         strike.stop(2) === undefined, "only the fist publishes the authored strike record");
 
-    const stray = refusal(() => act({ ...fist, rides: ["sway"] }));
-    const doubled = refusal(() => act(fist, { ...fist, id: "other" }));
-    const repeated = refusal(() => act(fist, { ...kick, id: "fist" }));
+    const stray: IAutoMovieMotionError = refusal(act({ ...fist, rides: ["sway"] }));
+    const doubled: IAutoMovieMotionError = refusal(act(fist, { ...fist, id: "other" }));
+    const repeated: IAutoMovieMotionError = refusal(act(fist, { ...kick, id: "fist" }));
     assert.ok(stray?.kind === "parameter" &&
         stray.axis === "parts[1].weapons[0].rides" &&
         doubled?.kind === "affordance" &&

@@ -217,7 +217,7 @@ describe("motionHumanGripChoice", () => {
                   { name: "carry", length: 0.4, fixed: true, event: false },
                 ],
               }));
-              return AutoMovieMotionHumanAuthoring.prepare(action, {
+              return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(action, {
                 phases,
                 base: AutoMovieMotionHumanBase.entered(action, { phases }),
                 parts: [
@@ -246,7 +246,7 @@ describe("motionHumanGripChoice", () => {
                           ],
                   })),
                 ],
-              });
+              }));
             },
           }).node,
         });

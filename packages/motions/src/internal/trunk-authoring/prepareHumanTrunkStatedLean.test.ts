@@ -56,11 +56,11 @@ describe("prepareHumanTrunkStatedLean", async () => {
     assert.ok(tracks.length > 0);
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: prepareHumanPart({}),
         parts: [prepareHumanPart({ tracks })],
-      }),
+      })),
     );
     const mid = read(0.6, [], undefined, entry);
     const restHips = body.rest[AutoMovieEngineBoneIndex.hips]!;

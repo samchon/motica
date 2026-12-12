@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type {
@@ -19,7 +21,7 @@ import { composeHumanSegment } from "./composeHumanSegment";
 import type { IPerson } from "./compose-human-segment/IPerson";
 import type { ISegment } from "./compose-human-segment/ISegment";
 import { prepareComposeHumanSegment } from "./prepareComposeHumanSegment";
-import { prepareHumanAuthoring } from "./prepareHumanAuthoring";
+import { prepareHumanAuthoringResult } from "./prepareHumanAuthoring";
 
 const TIMES: readonly number[] = [1, 1.25, 1.5, 2, 2.75, 3, 4];
 
@@ -217,7 +219,7 @@ function segment(body: IAutoMovieMotionHumanBody, bindings: string[]): ISegment 
       return entry.prop(name);
     },
   };
-  const motion = prepareHumanAuthoring(context, {
+  const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(context, {
     phases: { end: 2, events: () => [] },
     base: prepareHumanPart({
       inputs: [input],
@@ -231,7 +233,7 @@ function segment(body: IAutoMovieMotionHumanBody, bindings: string[]): ISegment 
       }],
     }),
     parts: [],
-  });
+  }));
   return {
     index: 0,
     entry: 0,

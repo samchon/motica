@@ -62,11 +62,11 @@ describe("prepareAuthoredHumanTrunkCrouch", async () => {
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(
         body,
-        AutoMovieMotionHumanAuthoring.prepare(context, {
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
           parts: [part],
-        }),
+        })),
       );
     function hipHeight(seconds: number): number {
       const posture: ReturnType<typeof read> = read(seconds, [], undefined, context.entry.posture);

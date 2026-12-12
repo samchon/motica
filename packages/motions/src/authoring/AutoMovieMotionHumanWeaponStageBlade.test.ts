@@ -54,10 +54,10 @@ function staged(
   context: IAutoMovieMotionHumanActionContext,
   staging: AutoMovieMotionHumanWeapon.StagedBlade,
 ): IAutoMovieMotionHumanPrepared {
-  return AutoMovieMotionHumanAuthoring.prepare(
+  return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
     context,
     requireMotionValue(AutoMovieMotionHumanWeapon.stageBlade(context, staging)),
-  );
+  ));
 }
 
 /** A plan's world bones at an action second. */

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -51,11 +52,11 @@ describe("motionHumanGetUp", async () => {
     motionHumanGetUp(on, { phases, start: "rising", route: stages });
 
   test("rises through sitting and a squat over the phases and ends standing", () => {
-    const risen = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const risen: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: prepareHumanPlan(requireMotionValue(rise(context, route))),
       parts: [],
-    });
+    }));
     assert.ok(nclose(risen.end, phases.end, 1e-9));
     assert.equal(risen.ends?.kind, "standing");
     // The postures read forward and shuffled agree.

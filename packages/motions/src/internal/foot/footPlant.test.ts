@@ -72,11 +72,11 @@ beforeAll(async () => {
 const act = (parts: IAutoMovieMotionHumanPreparedPart[]): ((time: number) => IAutoMovieMotionHumanPosture) => {
   const read = AutoMovieMotionHumanEvaluator.prepareRead(
     context.body,
-    AutoMovieMotionHumanAuthoring.prepare(context, {
+    requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts,
-    }),
+    })),
   );
   return (time) => read(time, [], undefined, context.entry.posture);
 };

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -73,7 +74,7 @@ describe("guard hold", () => {
       props: Pick<IAutoMovieMotionHumanGuard.IHold, "lead" | "style" | "sides"> = {},
     ) {
       const phases = clock(context);
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
@@ -85,7 +86,7 @@ describe("guard hold", () => {
             ...props,
           })),
         ],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const posture = read(0.25, [], undefined, context.entry.posture);
       return { motion, posture, shown: bones.map(display(posture)) };
@@ -183,7 +184,7 @@ describe("guard take", () => {
       ],
     }));
     function compose() {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
@@ -194,7 +195,7 @@ describe("guard take", () => {
             lead: "left",
           })),
         ],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return {
         motion,

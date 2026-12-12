@@ -52,11 +52,11 @@ export namespace GripGeometryFixture {
   ): (time: number) => IAutoMovieResolvedBones {
     const phases = phasesOf(context);
     const prepared: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [grip],
-      });
+      }));
     const sample = AutoMovieMotionHumanEvaluator.prepareRead(
       context.body,
       prepared,

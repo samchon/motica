@@ -193,11 +193,11 @@ describe("repeat arm", () => {
     }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     function act(part: IAutoMovieMotionHumanPreparedPart) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, held);
     }
@@ -367,11 +367,11 @@ describe("repeat joint", () => {
       end: "rest",
       events: "nod",
     }));
-    const plan = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [part],
-    });
+    }));
     const clock: IHumanStrokeClock = requireMotionValue(humanStrokeClock(context, {
       count: 3,
       start: 0.4,
@@ -535,11 +535,11 @@ describe("repeat joint orbit", () => {
       },
     ));
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
     const evaluate: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
     const read = (t: number): readonly number[] => {

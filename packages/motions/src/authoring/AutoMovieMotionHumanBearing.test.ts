@@ -179,11 +179,11 @@ describe("bearing compress", () => {
     ): ICompressed {
       const part: IAutoMovieMotionHumanPreparedPart =
         requireMotionValue(AutoMovieMotionHumanBearing.compress(context, { ...props(by), site }));
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = motion.inputs.map(
         (input: typeof motion.inputs[number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
@@ -224,11 +224,11 @@ describe("bearing compress", () => {
     // 2. Nothing else moves.
     const baseline = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [],
-      }),
+      })),
     )(at, [], undefined, rest);
     assert.deepEqual({ ...display(written), compression: undefined }, { ...display(baseline), compression: undefined }, "the posture is unchanged but for the compression");
 
@@ -542,11 +542,11 @@ describe("bearing couple", () => {
     clock: IAutoMovieMotionHumanPhases<string>,
     part: IAutoMovieMotionHumanPreparedPart,
   ): IAutoMovieMotionHumanPrepared {
-    return AutoMovieMotionHumanAuthoring.prepare(c, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(c, {
       phases: clock,
       base: AutoMovieMotionHumanBase.entered(c, { phases: clock }),
       parts: [part],
-    });
+    }));
   }
 
   /** How far apart two locking palms may lie, metres: a hand's thickness. */

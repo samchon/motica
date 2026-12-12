@@ -830,7 +830,7 @@ describe("sport aquatic triathlon closeout", () => {
       },
     ));
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [] });
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [] }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const last: number = outgoingSecond(motion.end);
     return {

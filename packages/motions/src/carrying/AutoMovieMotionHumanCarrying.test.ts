@@ -75,11 +75,11 @@ describe("carrying rigid load", () => {
         ],
       }));
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [grips],
-      });
+      }));
     const frame: IAutoMovieMotionFrameSample = {
       transform: prop.frame,
       velocity: ZERO,

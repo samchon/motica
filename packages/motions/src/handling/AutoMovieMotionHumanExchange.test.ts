@@ -368,7 +368,7 @@ describe("handling handshake offer entry", () => {
           { name: "touch", length: 0.5, fixed: true },
         ],
       }));
-    const palms: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const palms: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       standing,
       {
         phases,
@@ -392,7 +392,7 @@ describe("handling handshake offer entry", () => {
           })),
         ],
       },
-    );
+    ));
     const entering: IAutoMovieMotionHumanPosture = AutoMovieMotionHumanEvaluator
       .prepareRead(body, palms)(phases.time("touch") / 2, [], undefined, standing.entry.posture);
     const site: IAutoMovieVector3 = {

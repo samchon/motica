@@ -207,11 +207,11 @@ describe("pose", () => {
       { approach: 0.6, hold: 0.5, release: 0.4 },
     ));
     function reader(part: IAutoMovieMotionHumanPreparedPart) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, entry);
     }
@@ -541,14 +541,14 @@ describe("pose exercise", () => {
         support,
       },
     ));
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base,
         parts: [],
       },
-    );
+    ));
     assert.deepEqual(plan.contacts.map((contact) =>
       [contact.part, contact.kind, contact.socket]), [
       ["leftHand", "bear", undefined],
@@ -615,7 +615,7 @@ describe("pose exercise", () => {
         params: {},
         template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared => {
           const phases = curlPhases(context);
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases,
             base: requireMotionValue(AutoMovieMotionHumanPose.exercise(context, {
               phases,
@@ -623,7 +623,7 @@ describe("pose exercise", () => {
               load: { prop: prop.subject },
             })),
             parts: [],
-          });
+          }));
         },
       }).node,
     });
@@ -784,11 +784,11 @@ describe("pose support", () => {
       { approach: 0.8, hold: 0.2, release: 0.4 },
     ));
     function reader(part: IAutoMovieMotionHumanPreparedPart) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, entry);
     }

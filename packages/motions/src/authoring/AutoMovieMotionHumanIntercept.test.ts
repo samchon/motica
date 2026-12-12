@@ -776,11 +776,11 @@ describe("intercept take", () => {
     assert.ok(secured !== undefined && nclose(secured.time, peak, 1e-12));
 
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
-      });
+      }));
     assert.ok(work.some(({ kind }) => kind === "fit"));
     const completed: number = work.length;
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);

@@ -127,14 +127,14 @@ describe("AutoMovieMotionHumanReach.openPalmReturn clasp", () => {
     }
     const amplitude: number = 0.025;
     const prepared: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, {
           phases,
           releaseArm: "right",
         }),
         parts: [requireMotionValue(part({ fingers: FINGERS, pump: { count: 2, amplitude } }))],
-      });
+      }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, prepared);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const posture = (t: number): IAutoMovieMotionHumanPosture =>

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
@@ -32,7 +33,7 @@ export function footwearEntryFixture(body: IAutoMovieMotionHumanBody): {
       { name: "settle", length: 1, fixed: true, event: false },
     ],
   }));
-  const sit = AutoMovieMotionHumanAuthoring.prepare(standing, {
+  const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(standing, {
     phases: down,
     base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(standing, {
       phases: down,
@@ -51,7 +52,7 @@ export function footwearEntryFixture(body: IAutoMovieMotionHumanBody): {
       },
     })),
     parts: [],
-  });
+  }));
   assert.ok(sit.ends);
   const posture: IAutoMovieMotionHumanPosture =
     AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(

@@ -348,7 +348,7 @@ describe("hand closed", () => {
       context,
       { approach: { type: "at", time: CLOSE_TIME }, hold: 0.5, release: 0.4 },
     ));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
@@ -364,7 +364,7 @@ describe("hand closed", () => {
           })),
         ],
       },
-    );
+    ));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     return (t: number): IAutoMovieMotionHumanPosture =>
       read(t, [], undefined, POSTURE);
@@ -705,11 +705,11 @@ describe("hand drive held", () => {
     ], "writes only the index digit");
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      }),
+      })),
     );
     const at = (t: number): IAutoMovieVector3 =>
       pad(display(read(t, [], undefined, posture))).point;
@@ -1606,14 +1606,14 @@ describe("hand fasten turning button", () => {
       context: IAutoMovieMotionHumanActionContext,
       part: IAutoMovieMotionHumanPreparedPart,
     ): AutoMovieMotionHumanPerformance {
-      const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
         context,
         {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
           parts: [part],
         },
-      );
+      ));
       return new AutoMovieMotionHumanPerformance({
         seed: "turning button",
         performers: [{
@@ -2488,11 +2488,11 @@ describe("hand instrument", () => {
     phases: IAutoMovieMotionHumanPhases<Instant>,
     part: IAutoMovieMotionHumanPreparedPart,
   ): (time: number) => IAutoMoviePose {
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const sample = AutoMovieMotionHumanEvaluator.prepareRead(
       context.body,
       motion,
@@ -2726,11 +2726,11 @@ describe("hand press", () => {
 
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      }),
+      })),
     );
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     function below(seconds: number, depth: number): boolean {
@@ -3322,14 +3322,14 @@ describe("hand sequence", () => {
       nclose(part.events[0]!.time, 0.4, 1e-12) &&
       part.contacts.length === 1 && part.contacts[0]!.region === "indexTipLeft" &&
       nclose(part.contacts[0]!.start, 0.25, 1e-12) && nclose(part.contacts[0]!.end, 0.5, 1e-12), "contact and event retain the authored clocks");
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
       },
-    );
+    ));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -3870,11 +3870,11 @@ describe("instrument guitar contact", () => {
           ],
         },
       ));
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
-      });
+      }));
       const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const show = AutoMovieMotionHumanPosture.prepareDisplay(
         body,
@@ -4164,11 +4164,11 @@ describe("instrument pedal timing", () => {
       ],
     } as const;
     const part = requireMotionValue(AutoMovieMotionHumanFoot.pedal(context, request));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const show = (t: number): IAutoMovieMotionHumanFoot.ISocket[] =>
       sockets(read(t, [], undefined, context.entry.posture));
@@ -4345,11 +4345,11 @@ describe("instrument piano contact", () => {
         ],
       },
     ));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const show = AutoMovieMotionHumanPosture.prepareDisplay(
       body,
@@ -4474,11 +4474,11 @@ describe("instrument voice timing guitar", () => {
       notes,
     } as const;
     const part = requireMotionValue(AutoMovieMotionHumanHand.voice(context, request));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const show = AutoMovieMotionHumanPosture.prepareDisplay(
       body,
@@ -4607,11 +4607,11 @@ describe("instrument voice timing piano", () => {
       instrument,
       notes: [note],
     }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [part],
-    });
+    }));
     const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const show = AutoMovieMotionHumanPosture.prepareDisplay(
       body,

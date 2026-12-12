@@ -41,11 +41,11 @@ async function stroke(
     readHumanValidation(paced, (): IAutoMovieMotionHumanPrepared => {
       const prepared: IAutoMovieMotionHumanGesture.IPreparedStroke =
         requireMotionValue(gesturePrepareStroke(paced, params));
-      return AutoMovieMotionHumanAuthoring.prepare(paced, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(paced, {
         phases: { ...prepared.phases, events: () => [] },
         base: requireMotionValue(prepared.bind(prepared.phases)).part,
         parts: [],
-      });
+      }));
     }),
   )(context);
   const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(outcome);

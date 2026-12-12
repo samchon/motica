@@ -59,11 +59,11 @@ describe("prepareAuthoredHumanTrunkBow", async () => {
 
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: prepareHumanPart({}),
         parts: [part],
-      }),
+      })),
     );
     const bowed = read(contact, [], undefined, entry);
     assert.ok(nclose(bowed.pitch - entry.pitch, 15, 1e-6));

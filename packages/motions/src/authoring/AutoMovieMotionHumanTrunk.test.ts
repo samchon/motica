@@ -146,11 +146,11 @@ describe("trunk clearance prepared work", () => {
     function readPart(
       part: IAutoMovieMotionHumanPreparedPart,
     ): (seconds: number) => IAutoMovieMotionHumanPosture {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (seconds: number): IAutoMovieMotionHumanPosture =>
         evaluate(seconds, [], undefined, entry);
@@ -275,11 +275,11 @@ describe("trunk head", () => {
       part: IAutoMovieMotionHumanPreparedPart,
       placement: IAutoMovieMotionHumanActionContext = context,
     ): (time: number) => IAutoMovieMotionHumanPosture {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(placement, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(placement, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(
         placement.body,
         motion,
@@ -620,11 +620,11 @@ describe("trunk head partner clearance", () => {
     bindings.length = 0;
     demands.length = 0;
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanTrunk.head(liveContext, { ...window, goal }));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(liveContext, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(liveContext, {
       phases: hold,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(rigid, motion);
     for (const seconds of [release, contact, (contact + release) / 2, contact])
       evaluate(seconds, [], undefined, posture);
@@ -747,11 +747,11 @@ describe("trunk head rise", () => {
     }
     const standing: IAutoMovieMotionError = readMotionFinding(headAt());
     assert.ok(raise.y > 0.025 && standing?.kind === "reach" && standing.axis === "goal.target", "standing cannot reach the raised forehead goal");
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [requireMotionValue(headAt(["rise"]))],
-    });
+    }));
     const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(rigid, motion);
     const at: number = (phases.time("contact") + phases.time("release")) / 2;
     const shown: IAutoMovieResolvedBones = bones.map(
@@ -1084,11 +1084,11 @@ describe("trunk shape", () => {
       "hips",
     );
     function reader(part: IAutoMovieMotionHumanPreparedPart, beneath = entry) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, beneath);
     }
@@ -1249,7 +1249,7 @@ describe("trunk shape", () => {
         ...window,
         time: "contact",
       }));
-    const counterMotion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const counterMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part({
         contacts: context.entry.supports.map((support) => ({
@@ -1259,7 +1259,7 @@ describe("trunk shape", () => {
         })),
       }),
       parts: [counter],
-    });
+    }));
     const readCounter = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       counterMotion,
@@ -1284,7 +1284,7 @@ describe("trunk shape", () => {
     // entered plants over the span they write, so the stand's plants that
     // their leg tracks release return as theirs.
     const based = (part: IAutoMovieMotionHumanPreparedPart) =>
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part({
           contacts: context.entry.supports.map((support) => ({
@@ -1294,7 +1294,7 @@ describe("trunk shape", () => {
           })),
         }),
         parts: [part],
-      });
+      }));
     for (const [name, part] of [
       [
         "lean",
@@ -1444,11 +1444,11 @@ describe("trunk within", () => {
             }),
           ),
         }));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
     }
     function sample(
       motion: IAutoMovieMotionHumanPrepared,
@@ -1668,11 +1668,11 @@ describe("trunk within head", () => {
           AutoMovieEngineVector3.subtract(surface(entry, site), centre),
         ),
       );
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [requireMotionValue(within(goal(target, { type: name })))],
-      });
+      }));
       const pose = AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(
         0.8,
         [],
@@ -1685,11 +1685,11 @@ describe("trunk within head", () => {
 
     const peek: IAutoMovieVector3 = turned(20);
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(within(goal(peek)));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const held = AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(
       0.8,
       [],
@@ -1846,11 +1846,11 @@ describe("trunk within read", () => {
       const result: ReturnType<typeof AutoMovieMotionHumanTrunk.within> = AutoMovieMotionHumanTrunk.within(owner, { leans: [one] });
       if (!result.success) return result;
       const part: IAutoMovieMotionHumanPreparedPart = result.value;
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       reads.length = 0;
       return { ...result, value: {

@@ -134,7 +134,7 @@ describe("riding rows", () => {
       phases: [{ name: "bank", length: 2, fixed: true }],
     }));
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(banking, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(banking, {
         phases,
         base: requireMotionValue(AutoMovieMotionHumanBase.ride(banking, {
           phases,
@@ -143,7 +143,7 @@ describe("riding rows", () => {
           feet: params.feet,
         })),
         parts: [],
-      });
+      }));
     checkContacts(
       plan,
       ["seat", "leftUpperLeg", "rightUpperLeg", "leftFoot", "rightFoot"],

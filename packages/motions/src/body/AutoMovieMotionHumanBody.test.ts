@@ -398,11 +398,11 @@ function motionHandShape(
       end: "end",
     }));
   const motion: IAutoMovieMotionHumanPrepared =
-    AutoMovieMotionHumanAuthoring.prepare(context, {
+    requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
   const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
     AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
   const written: IAutoMovieMotionHumanPosture = read(

@@ -31,7 +31,7 @@ test("simultaneous fits see the other carrier through their shared window in eit
             { name: "hold", length: interval, fixed: true },
           ] }));
           const base = AutoMovieMotionHumanBase.entered(context, { phases });
-          return AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [] });
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [] }));
         },
       };
       return AutoMovieMotionHumanChain.subject(subject).play(stand).play({
@@ -50,7 +50,7 @@ test("simultaneous fits see the other carrier through their shared window in eit
           const carrier = AutoMovieMotionHumanAuthoring.over(context, [base, turn]);
           return context[HUMAN_PLACEMENT_BASIS]!(carrier, phases.end, () => {
             observations.set(other, samples.map((time) => reader(context.offset + time)[head]!.worldRotation));
-            return AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [turn] });
+            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [turn] }));
           });
         },
       });

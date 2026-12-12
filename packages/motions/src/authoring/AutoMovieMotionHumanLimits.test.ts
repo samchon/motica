@@ -108,11 +108,11 @@ describe("limits narrow", () => {
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
     assert.deepEqual(motion.limits, part.limits, "the prepared motion carries the same limit");
 
     function refused(result: ReturnType<typeof narrow>): IAutoMovieMotionError {

@@ -767,10 +767,10 @@ describe("meeting link", () => {
     )!.time;
     const footfallRadius: number =
       Math.min(footfall - open, close - footfall, Math.abs(footfall - middle)) / 2;
-    const walk: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const walk: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       entry,
       { phases, base, parts: [steps] },
-    );
+    ));
     const walkRead: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, walk);
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -905,11 +905,11 @@ describe("meeting link", () => {
       assert.ok(linked.success);
       const part: IAutoMovieMotionHumanPreparedPart = linked.value;
       const motion: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanAuthoring.prepare(context, {
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base,
           parts: [steps, part],
-        });
+        }));
       const sample: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
         AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const inputs = motion.inputs.map(({ target }) =>
@@ -1369,11 +1369,11 @@ describe("meeting link two hands", () => {
       reads.every((value, index): boolean => nclose(value, expectedReads[index]!, 1e-9)), "both hands share each prepared partner pose");
 
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [part],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const frames = motion.inputs.map(({ target }) =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
@@ -1793,11 +1793,11 @@ describe("meeting mixed rig link", () => {
         { time: "end", posture: raised },
       ],
     }));
-    const plainLeader = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    const plainLeader: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leadingClock,
       base: leadingWalk,
       parts: [leadingArm],
-    });
+    }));
     const plainLeaderAt = prepareMotion(leader, plainLeader);
     const leadDisplay = motionActionContext.prepareDisplay(leaderBody);
     const followDisplay = motionActionContext.prepareDisplay(followerBody);
@@ -1905,11 +1905,11 @@ describe("meeting mixed rig link", () => {
     const pair = preparedPair.value;
     const leaderPart: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(leader, { pair });
     assert.ok(leaderPart.success);
-    const leaderMotion = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    const leaderMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leadingClock,
       base: leaderPart.value,
       parts: [],
-    });
+    }));
     const leaderAt = prepareMotion(leader, leaderMotion);
     const placedFollower = motionActionContext(
       followerBody,
@@ -1936,17 +1936,17 @@ describe("meeting mixed rig link", () => {
     );
     const followerPart: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(placedFollower, { pair });
     assert.ok(followerPart.success);
-    const followerMotion = AutoMovieMotionHumanAuthoring.prepare(placedFollower, {
+    const followerMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(placedFollower, {
       phases: followingClock,
       base: followerPart.value,
       parts: [],
-    });
+    }));
     const followerAt = prepareMotion(placedFollower, followerMotion);
-    const plainFollower = AutoMovieMotionHumanAuthoring.prepare(follower, {
+    const plainFollower: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(follower, {
       phases: followingClock,
       base: followingWalk,
       parts: [],
-    });
+    }));
     const plainFollowerAt = prepareMotion(follower, plainFollower);
     const leadingEvents = leaderMotion.events.filter(({ name }) =>
       /(?:ToeOff|HeelStrike)\d+$/.test(name),

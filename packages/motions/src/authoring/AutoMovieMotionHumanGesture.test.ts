@@ -187,7 +187,7 @@ describe("everyday gesture chin lift tracks", () => {
       requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "carry", length: CARRIER_DURATION, fixed: true }],
       }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
@@ -201,7 +201,7 @@ describe("everyday gesture chin lift tracks", () => {
         })),
       ],
       yields: ["head"],
-    });
+    }));
   }
 
   /* Bind a step at entry and carry the plateau through a zero-length return. */
@@ -243,11 +243,11 @@ describe("everyday gesture chin lift tracks", () => {
       ));
     checkHeadTrack(bound.part);
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: bound.part,
         parts: [],
-      });
+      }));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -478,7 +478,7 @@ describe("everyday gesture standalone chin lift", () => {
           sway: 0,
           ...(deck === undefined ? {} : { on: deck.subject }),
         }));
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: { ...base, holds: [{ side: "left", prop: cup.subject, start: 0 }] },
         parts: [],
@@ -492,7 +492,7 @@ describe("everyday gesture standalone chin lift", () => {
             },
           ],
         })),
-      });
+      }));
     }
     return new AutoMovieMotionHumanPerformance({
       seed: "standalone-chin-lift",
@@ -516,7 +516,7 @@ describe("everyday gesture standalone chin lift", () => {
   function keyedLift(context: GestureContext): IAutoMovieMotionHumanPrepared {
     const { phases }: IAutoMovieMotionHumanGesture.IPreparedStroke =
       requireMotionValue(AutoMovieMotionHumanGesture.prepareStroke(context, context.params));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: passiveJoints(requireMotionValue(AutoMovieMotionHumanBase.stand(context, { phases }))),
       parts: [
@@ -532,7 +532,7 @@ describe("everyday gesture standalone chin lift", () => {
       interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
         rows: [{ target: "stand", window: "anytime", blend: 0 }],
       })),
-    });
+    }));
   }
 
   /* Consume the state handed off by the cut. */
@@ -542,11 +542,11 @@ describe("everyday gesture standalone chin lift", () => {
     const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 0.5, fixed: true }],
     }));
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: passiveJoints(AutoMovieMotionHumanBase.entered(context, { phases })),
       parts: [],
-    });
+    }));
   }
 
   /* Keep the test's base joints available to the existing cup hold. */
@@ -582,11 +582,11 @@ describe("everyday gesture standalone chin lift", () => {
         phases,
       ));
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: { ...phases, events: () => [] },
         base: bound.part,
         parts: [],
-      });
+      }));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const raised: number = (body.upright.joints.head?.[0] ?? 0) + EXTENSION;
@@ -735,14 +735,14 @@ describe("gesture stroke over parts beneath", () => {
     for (const channel of ["root", "leftLeg", "rightLeg"])
       assert.ok(!written.includes(channel), `the stroke leaves ${channel} to the shuffle`);
 
-    const together: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const together: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       { phases: { ...phases, events: () => [] }, base, parts: [bound] },
-    );
-    const alone: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    ));
+    const alone: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       { phases, base, parts: [] },
-    );
+    ));
     const readTogether = AutoMovieMotionHumanEvaluator.prepareRead(body, together);
     const readAlone = AutoMovieMotionHumanEvaluator.prepareRead(body, alone);
     const hold: number = phases.time("strokeEnd");

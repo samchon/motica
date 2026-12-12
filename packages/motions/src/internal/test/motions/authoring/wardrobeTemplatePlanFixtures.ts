@@ -123,7 +123,7 @@ export namespace wardrobeTemplatePlanFixtures {
       phases: [{ name: "ready", length: 1, fixed: true, event: false }],
     }));
     const closure: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
@@ -135,7 +135,7 @@ export namespace wardrobeTemplatePlanFixtures {
             target: { type: "site", entity: shoe.subject, site: "hold" },
           })),
         ],
-      });
+      }));
     const { joints } = AutoMovieMotionHumanEvaluator.prepareRead(body, closure)(
       phases.end / 2,
       [],

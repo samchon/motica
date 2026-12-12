@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 import { requireMotionValue } from "../requireMotionValue";
 import { AutoMovieArchetypeGuitar } from "@automovie/archetypes";
 import {
@@ -142,11 +143,11 @@ export function instrumentGuitarVoiceFixture(
       );
     },
     display(part: IAutoMovieMotionHumanPreparedPart): (t: number) => IAutoMoviePose {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
-      });
+      }));
       const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const show = AutoMovieMotionHumanPosture.prepareDisplay(
         body,

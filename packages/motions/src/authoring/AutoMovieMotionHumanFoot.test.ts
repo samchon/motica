@@ -482,14 +482,14 @@ describe("foot bounce slide", () => {
     } as const;
     const part: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanFoot.bounce(context, props));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
-    );
+    ));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const sockets = AutoMovieMotionHumanFoot.prepareSockets(context, {
       side: "left",
@@ -583,11 +583,11 @@ describe("foot bounce slide", () => {
     } as const;
     const counted: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanFoot.bounce(context, countedProps));
-    const countedMotion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const countedMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: countedPhases,
       base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases: countedPhases })),
       parts: [counted],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, countedMotion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const bones = body.poseResolution.prepareBones(["leftFoot"]);
@@ -670,11 +670,11 @@ describe("foot bounce slide", () => {
     }
     function template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
       const props = prepare(context);
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: props.phases,
         base: AutoMovieMotionHumanBase.entered(context, props),
         parts: [requireMotionValue(AutoMovieMotionHumanFoot.slide(context, props))],
-      });
+      }));
     }
     const take: AutoMovieMotionHumanPerformance = new AutoMovieMotionHumanPerformance({
       seed: "foot-slide",
@@ -843,14 +843,14 @@ describe("foot bounce slide", () => {
       context,
       props,
     ));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
-    );
+    ));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const beneath: IAutoMovieMotionHumanPosture = context.entry.posture;
     const show = (t: number): IAutoMovieMotionHumanFoot.ISocket[] =>
@@ -1036,14 +1036,14 @@ describe("foot bounce slide", () => {
         presses: [{ start: 0.5, end: 0.5 }],
       },
     ));
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
-    );
+    ));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(
       body,
