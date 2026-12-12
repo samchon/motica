@@ -1,5 +1,4 @@
 import type {
-  AutoMovieHumanSide,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanTouchEffector,
@@ -16,8 +15,7 @@ import { readHeldPropRimTurns } from "./readHeldPropRimTurns";
  * Parameter context: The action's context; the prop is read in the hand at the
  * action's entry.
  * Parameter row: The act's use of the prop.
- * Parameter side: The holding hand.
- * Parameter subject: The prop's subject id.
+ * Parameter held: The prop and the entry grip already fitted for this action.
  * Parameter point: The prop's point; the row's own when absent.
  * Returns: One effector per side, in `SIDES`' order for the right hand and in
  * its mirror's for the left.
@@ -26,18 +24,16 @@ import { readHeldPropRimTurns } from "./readHeldPropRimTurns";
 export function readHumanHeldContactSides(
   context: Parameters<typeof prepareHeldPropEffector>[0],
   row: IAutoMovieMotionHumanHeld.IUse,
-  side: AutoMovieHumanSide,
-  subject: string,
+  held: IAutoMovieMotionHumanHeld.IHeld,
   point: string | undefined,
 ): IAutoMovieResult<IAutoMovieMotionHumanTouchEffector.IEffector[], IAutoMovieMotionError, null> {
   const effect: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(
     context,
     row,
-    side,
-    subject,
+    held,
     point,
   );
   return effect.success
-    ? { ...effect, value: readHeldPropRimTurns(side).map((turn) => effect.value(turn)) }
+    ? { ...effect, value: readHeldPropRimTurns(held.side).map((turn) => effect.value(turn)) }
     : effect;
 }

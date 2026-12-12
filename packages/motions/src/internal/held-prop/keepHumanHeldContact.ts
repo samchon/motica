@@ -1,11 +1,9 @@
 import type {
-  AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanHeld,
 } from "@automovie/interface";
 
-import { motionHumanHeld } from "../compose/motionHumanHeld";
 import { humanHeldGrip } from "./humanHeldGrip";
 import { humanHeldHold } from "./humanHeldHold";
 
@@ -15,23 +13,16 @@ import { humanHeldHold } from "./humanHeldHold";
  * and the hold the act leaves.
  * Parameter context: The action's context; the fingers are read at the entry.
  * Parameter plan: The act's plan, whose arm was built with the fingers kept.
- * Parameter side: The holding hand.
- * Parameter subject: The prop's subject id.
+ * Parameter held: The prop and the entry grip already fitted for this action.
  * Returns: The plan.
  */
 export function keepHumanHeldContact(
-  context: Pick<IAutoMovieMotionHumanActionContext, KeptContext>,
+  context: Pick<IAutoMovieMotionHumanActionContext, "entry">,
   plan: IAutoMovieMotionHumanActionPlan,
-  side: AutoMovieHumanSide,
-  subject: string,
+  held: IAutoMovieMotionHumanHeld.IHeld,
 ): IAutoMovieMotionHumanActionPlan {
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
-    context,
-    side,
-    subject,
-  );
-  const grip = humanHeldGrip(held);
-  const holds = [humanHeldHold(context, held)];
+  const grip: ReturnType<typeof humanHeldGrip> = humanHeldGrip(held);
+  const holds: ReturnType<typeof humanHeldHold>[] = [humanHeldHold(context, held)];
   function keep(source: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan {
     const { prepare: _prepare, ...prepared } = source;
     return { ...prepared, contacts: [...source.contacts, grip], holds };
@@ -43,8 +34,3 @@ export function keepHumanHeldContact(
       : { prepare: () => keep(plan.prepare!()) }),
   };
 }
-
-/**
- * The alternatives of `KeptContext`'s site.
- */
-type KeptContext = "body" | "entry" | "prop";

@@ -1,6 +1,5 @@
 import { AutoMovieEngineRomTolerance } from "@automovie/engine";
 import type {
-  AutoMovieHumanSide,
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHeld,
@@ -29,8 +28,7 @@ import { humanValidationFailure } from "../human-refusal-diagnostics/humanValida
  * is.
  * Parameter context: The action's context.
  * Parameter row: The act's use of the prop.
- * Parameter side: The holding hand.
- * Parameter subject: The prop's subject id.
+ * Parameter held: The prop and the entry grip already fitted for this action.
  * Parameter point: The prop's point; the row's own when absent.
  * Parameter posture: The posture the arm is solved on at the region.
  * Parameter place: The region there.
@@ -47,18 +45,17 @@ import { humanValidationFailure } from "../human-refusal-diagnostics/humanValida
 export function selectSteadiestHeldEffector(
   context: Pick<IAutoMovieMotionHumanActionContext, SteadiestContext>,
   row: IAutoMovieMotionHumanHeld.IUse,
-  side: AutoMovieHumanSide,
-  subject: string,
+  held: IAutoMovieMotionHumanHeld.IHeld,
   point: string | undefined,
   posture: IAutoMovieMotionHumanPosture,
   place: Pick<IAutoMovieMotionHumanTarget.IPlace, SteadiestPlace>,
   leans: boolean = false,
 ): IAutoMovieResult<IAutoMovieMotionHumanTouchEffector.IEffector, IAutoMovieMotionError, null> {
+  const { side, prop: subject }: IAutoMovieMotionHumanHeld.IHeld = held;
   const prepared: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(
     context,
     row,
-    side,
-    subject,
+    held,
     point,
   );
   if (!prepared.success) return prepared;

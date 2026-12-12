@@ -11,7 +11,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import { prepareHumanTouchEffectorAxis } from "../touch-placement/prepareHumanTouchEffectorAxis";
 import { prepareHumanTouchEffectorDirection } from "../touch-placement/prepareHumanTouchEffectorDirection";
@@ -28,32 +27,22 @@ import { withContactWarnings } from "../partner-contact/withContactWarnings";
  * unchanged through the search.
  * Parameter row: The act's use: hand surface and shape, the act's directions and
  * whether the vessel stands upright.
- * Parameter side: The holding hand.
- * Parameter subject: The held prop's subject id.
+ * Parameter held: The prop and the entry grip already fitted for this action.
  * Parameter point: The contact id; the row's own when absent.
  * Parameter namedRim: Start the rim at the named material point for a grasp taken
  * to present that contact.
  * Returns: The effector at a degree turn round an upright vessel's rim; a prop
  * not upright gives the same effector at every turn.
- * When the hand does not hold the prop at the entry
- * (`motionHumanHeld`), no point is named, or the prop lacks the
- * contact.
+ * A missing contact name or an unknown material point yields an affordance finding.
  */
 export function prepareHeldPropEffector(
   context: Pick<IAutoMovieMotionHumanActionContext, HumanHeldEffectorContext>,
   row: IAutoMovieMotionHumanHeld.IUse,
-  side: AutoMovieHumanSide,
-  subject: string,
+  held: IAutoMovieMotionHumanHeld.IHeld,
   point?: string,
   namedRim: boolean = false,
 ): IAutoMovieResult<ReturnType<typeof turning>, IAutoMovieMotionError, null> {
-  const grip: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
-    context,
-    side,
-    subject,
-  );
-  if (!grip.success) return grip;
-  const held: NonNullable<typeof grip.value> = grip.value;
+  const side: AutoMovieHumanSide = held.side;
   const name: string | undefined = point ?? row.point;
   if (name === undefined)
     return humanValidationFailure(context, [{
@@ -90,7 +79,7 @@ export function prepareHeldPropEffector(
     return result.success ? result : locateHeldPropRefusal(result, context.entry.time);
   }
   const heading: ReturnType<typeof direction> = direction(row.effector.along ?? "fingers");
-  if (!heading.success) return withContactWarnings(heading, grip, pointResult);
+  if (!heading.success) return withContactWarnings(heading, pointResult);
   const at: IAutoMovieVector3 = AutoMovieEngineVector3.add(socket, named.point);
   const along: IAutoMovieVector3 = across(
     axisOf,
@@ -123,7 +112,7 @@ export function prepareHeldPropEffector(
       toward = AutoMovieEngineVector3.scale(radial, 1 / radius);
     else {
       const facing: ReturnType<typeof direction> = direction(row.effector.facing ?? "palm");
-      if (!facing.success) return withContactWarnings(facing, grip, pointResult, heading);
+      if (!facing.success) return withContactWarnings(facing, pointResult, heading);
       toward = across(axisOf, normal, facing.value);
     }
     ring = {
@@ -154,7 +143,7 @@ export function prepareHeldPropEffector(
       thumb: axisOf("thumb"),
     },
   });
-  return withContactWarnings({ success: true, value }, grip, pointResult, heading);
+  return withContactWarnings({ success: true, value }, pointResult, heading);
 }
 
 /**

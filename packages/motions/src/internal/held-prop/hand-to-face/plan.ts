@@ -4,6 +4,7 @@ import type {
   AutoMovieHumanoidRegion,
   IAutoMovieMotionClock,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionError,
   IAutoMovieResult,
@@ -56,6 +57,7 @@ import { prepareHandToFaceVessel } from "../../touch-placement/prepareHandToFace
 import { prepareHumanTouchEffectorPoint } from "../../touch-placement/prepareHumanTouchEffectorPoint";
 import { prepareHumanTouchFormPeriod } from "../../touch-placement/prepareHumanTouchFormPeriod";
 import { touchPrimitive } from "../../touch-placement/touchPrimitive";
+import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
 import { keepHumanHeldContact } from "../keepHumanHeldContact";
 import { planHumanHeldSupport } from "../planHumanHeldSupport";
 import { prepareHeldPropEffector } from "../prepareHeldPropEffector";
@@ -309,9 +311,9 @@ export function plan(
     reason: `the ${first} hand holds ${p.prop} by a grip chosen for its reach alone, not for drinking from it at the ${row.region}, so no arm brings it to the lips as a person drinks`,
     fix: `take ${p.prop} by a grip for its use: \`pickUp\` with \`use\` bringing its ${row.point ?? "lip"} to the mouth`,
   }, context.entry.time);
-  function grasped(subject: string): IAutoMovieResult<IGrasped, IAutoMovieMotionError, null> {
+  function grasped(carried: IAutoMovieMotionHumanHeld.IHeld): IAutoMovieResult<IGrasped, IAutoMovieMotionError, null> {
     if (firstName === null) {
-      const prepared: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(context, row, first, subject, p.point);
+      const prepared: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(context, row, carried, p.point);
       return prepared.success
         ? { ...prepared, value: { effector: prepared.value() } }
         : prepared;
@@ -324,14 +326,14 @@ export function plan(
     // with the way to take it, never searched for an arm it may not leave.
     if (row.upright !== true) {
       const prepared: ReturnType<typeof selectSteadiestHeldEffector> = selectSteadiestHeldEffector(
-        context, row, first, subject, p.point, atFace, firstPlace(atFace, 0), false,
+        context, row, carried, p.point, atFace, firstPlace(atFace, 0), false,
       );
       return prepared.success
         ? { ...prepared, value: { effector: prepared.value } }
         : prepared;
     }
     const sides: ReturnType<typeof readHumanHeldContactSides> = kept === null
-      ? readHumanHeldContactSides(context, row, first, subject, p.point)
+      ? readHumanHeldContactSides(context, row, carried, p.point)
       : namedSide();
     if (!sides.success) return sides;
     const vessel: ReturnType<ReturnType<typeof prepareHandToFaceVessel>> = prepareHandToFaceVessel(
@@ -350,14 +352,18 @@ export function plan(
     } }, sides);
 
     function namedSide(): ReturnType<typeof readHumanHeldContactSides> {
-      const prepared: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(context, row, first, subject, p.point, true);
+      const prepared: ReturnType<typeof prepareHeldPropEffector> = prepareHeldPropEffector(context, row, carried, p.point, true);
       return prepared.success ? { ...prepared, value: [prepared.value()] } : prepared;
     }
   }
 
   // Each hand's tool, and the transport's length: the farther hand's
   // distance to its place.
-  const held: ReturnType<typeof grasped> | undefined = p.prop === undefined ? undefined : grasped(p.prop);
+  const carried: ReturnType<typeof readMotionHumanHeld> | undefined = p.prop === undefined
+    ? undefined : readMotionHumanHeld(context, first, p.prop);
+  if (carried?.success === false) return withContactWarnings(carried, { warnings });
+  warnings.push(...(carried?.warnings ?? []));
+  const held: ReturnType<typeof grasped> | undefined = carried === undefined ? undefined : grasped(carried.value);
   warnings.push(...(held?.warnings ?? []));
   if (held?.success === false)
     return warnings.length === 0 ? held : { ...held, warnings };
@@ -611,9 +617,9 @@ export function plan(
   const plan: IAutoMovieMotionHumanActionPlan = prepareVerification(composed.value);
 
   // With a prop, the hand grips it through the whole task and keeps it after.
-  const value: IAutoMovieMotionHumanActionPlan = p.prop === undefined
+  const value: IAutoMovieMotionHumanActionPlan = carried === undefined
     ? plan
-    : keepHumanHeldContact(context, plan, first, p.prop);
+    : keepHumanHeldContact(context, plan, carried.value);
   return { ...composed, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }
 
