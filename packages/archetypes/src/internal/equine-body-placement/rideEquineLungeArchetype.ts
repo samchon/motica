@@ -20,7 +20,7 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
-import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
 import { ZERO } from "../world-axes/ZERO";
 import type { IEquineLungeSegment } from "./IEquineLungeSegment";
 import { endpointEquineLunge } from "./endpointEquineLunge";
@@ -70,9 +70,10 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
         "consecutive reins change sides",
       ));
   });
+  const record: ReturnType<typeof admitQuadrupedRecord> = admitQuadrupedRecord(animal);
+  if (!record.success) return { ...record, errors: [...errors, ...record.errors] };
   if (errors.length !== 0) return { success: false, value: null, errors };
-  const species: AutoMovieArchetypeQuadruped.ISpecies =
-    speciesQuadrupedArchetype(animal);
+  const species: AutoMovieArchetypeQuadruped.ISpecies = record.value.species;
   const withers: number | undefined = animal.dimensions.withersHeight;
   const half: number = halfTrackEquineLunge(animal.parts);
 

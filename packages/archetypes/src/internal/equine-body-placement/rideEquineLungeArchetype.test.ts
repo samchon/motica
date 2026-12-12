@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieArchetypeEquineLunge } from "../../animals/AutoMovieArchetypeEquineLunge";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
+import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { rideEquineLungeArchetype } from "./rideEquineLungeArchetype";
 import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
@@ -19,6 +20,19 @@ describe("rideEquineLungeArchetype", (): void => {
     turn: 2,
     face: 1,
   };
+
+  test("returns the animal finding before computing the circle", (): void => {
+    const cart: NonNullable<ReturnType<typeof AutoMovieArchetypeCart.create>["value"]> =
+      requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "carriage" }, 33));
+    const lunge: ReturnType<typeof rideEquineLungeArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension>> =
+      rideEquineLungeArchetype(cart, params);
+    assert.ok(!lunge.success);
+    assert.equal(lunge.value, null);
+    assert.equal(lunge.errors.length, 1);
+    assert.equal(lunge.errors[0]?.path, "$input.animal");
+    assert.equal(lunge.errors[0]?.value, cart.archetype);
+    assert.equal(lunge.errors[0]?.kind, "parameter");
+  });
 
   test("starts on the circle at the bearing and faces in between reins", (): void => {
     const lunge = requireArchetypeFixture(rideEquineLungeArchetype(horse, params));

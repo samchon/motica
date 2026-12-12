@@ -20,8 +20,8 @@ import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { EquineTeamTrajectory } from "../equine-body-placement/EquineTeamTrajectory";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
-import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
-import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGaitArchetype";
+import { admitRangeQuadrupedGaitArchetype } from "../quadruped-gait/admitRangeQuadrupedGaitArchetype";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
 import { EQUINE_HARNESS_ENDS } from "./EQUINE_HARNESS_ENDS";
 import { EQUINE_HARNESS_SIDES } from "./EQUINE_HARNESS_SIDES";
 import { EQUINE_TEAM_SAG_POINTS } from "./EQUINE_TEAM_SAG_POINTS";
@@ -30,7 +30,6 @@ import { chestEquineHarness } from "./chestEquineHarness";
 import { partEquineTeamArchetype } from "./partEquineTeamArchetype";
 import { prepareEquineDraftLink } from "./prepareEquineDraftLink";
 import { prepareSlackEquineHarness } from "./prepareSlackEquineHarness";
-import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 type IEquineTeam = AutoMovieArchetypeEquineTeamPlan.ITeam<
   AutoMovieArchetypeCart.Affordance,
@@ -63,6 +62,7 @@ export function createEquineTeamArchetype(
       kind: "parameter",
       archetype: "horse",
       axis,
+      path: `$input.${axis}`,
       value,
       feasible:
         minimum === null
@@ -109,7 +109,7 @@ export function createEquineTeamArchetype(
       return rigEquineArchetype(horse.dimensions);
     },
   );
-  if (errors.length !== 0) return refusedArchetypeConstruction(errors);
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const widest: number = Math.max(
     ...rigs.map(
       (rig: AutoMovieArchetypeEquine.IRig): number =>
@@ -171,14 +171,14 @@ export function createEquineTeamArchetype(
       params.legs.length,
       `the first and last legs must be straights longer than ${reach} m`,
     ));
+  const warnings: IAutoMovieArchetypeError[] = [];
   turns(placed);
-  if (errors.length !== 0) return refusedArchetypeConstruction(errors);
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
 
   const rides: AutoMovieArchetypeRide.IRide<
     AutoMovieArchetypeEquine.Affordance,
     AutoMovieArchetypeEquine.Dimension
   >[] = [];
-  const warnings: IAutoMovieArchetypeError[] = [];
   for (const [k, horse] of horses.entries()) {
     const planned = AutoMovieArchetypeQuadruped.ride(horse, EquineTeamTrajectory(params, placed[k]!), params.gait);
     warnings.push(...(planned.warnings ?? []));
@@ -285,7 +285,12 @@ export function createEquineTeamArchetype(
     });
   });
   if (errors.length !== 0)
-    return { ...refusedArchetypeConstruction([...(!tow.success ? tow.errors : []), ...errors]), warnings };
+    return {
+      success: false,
+      value: null,
+      errors: tow.success ? errors : [...tow.errors, ...errors],
+      warnings,
+    };
   const crossmembers = [...guides].flatMap(([z, { minimum, maximum }]) =>
     minimum === maximum
       ? []
@@ -489,13 +494,22 @@ export function createEquineTeamArchetype(
     let least: number = 0;
     layout.forEach(
       (place: AutoMovieArchetypeEquineTeamPlan.IPlace, k: number): void => {
-        const range: ReturnType<
-          typeof rangeQuadrupedGaitArchetype
-        > = rangeQuadrupedGaitArchetype(
-          speciesQuadrupedArchetype(horses[k]!),
+        const record: ReturnType<typeof admitQuadrupedRecord> = admitQuadrupedRecord(horses[k]!);
+        if (!record.success) {
+          errors.push(...record.errors);
+          return;
+        }
+        const measured: ReturnType<typeof admitRangeQuadrupedGaitArchetype> = admitRangeQuadrupedGaitArchetype(
+          record.value.species,
           params.gait,
           horses[k]!.dimensions.withersHeight!,
         );
+        warnings.push(...(measured.warnings ?? []));
+        if (!measured.success) {
+          errors.push(...measured.errors);
+          return;
+        }
+        const range: typeof measured.value = measured.value;
         const d: number = Math.abs(place.lateral);
         const inner: number =
           params.cruise > range.minimum

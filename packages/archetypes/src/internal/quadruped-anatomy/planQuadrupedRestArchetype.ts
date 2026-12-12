@@ -23,6 +23,7 @@ import type { IPrepareQuadrupedPosePrepared } from "../quadruped-placement/IPrep
 import type { IQuadrupedPosePlanSample } from "../quadruped-placement/IQuadrupedPosePlanSample";
 import type { QuadrupedPosePlanGoals } from "../quadruped-placement/QuadrupedPosePlanGoals";
 import type { QuadrupedPosePlanMutableGoals } from "../quadruped-placement/QuadrupedPosePlanMutableGoals";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
 import { prepareQuadrupedPose } from "../quadruped-placement/prepareQuadrupedPose";
 import { UP } from "../world-axes/UP";
 import { ZERO } from "../world-axes/ZERO";
@@ -82,6 +83,8 @@ export function planQuadrupedRestArchetype<Id extends string, Dimension extends 
     if (shift !== undefined && shift.lift <= 0)
       refuse(`folded.${pair}.reposition.lift`, shift.lift, "Use positive clearance for the foot transfer.");
   }
+  const record: ReturnType<typeof admitQuadrupedRecord> = admitQuadrupedRecord(animal);
+  if (!record.success) errors.push(...record.errors);
   if (errors.length !== 0) return { success: false, value: null, errors };
   const riseStart: number = lowering + resting;
   const duration: number = riseStart + rising;

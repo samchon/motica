@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { AutoMovieArchetypeDog } from "../../animals/AutoMovieArchetypeDog";
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedRestPlan } from "../../animals/AutoMovieArchetypeQuadrupedRestPlan";
+import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { ofQuadrupedCarriage } from "../quadruped-placement/ofQuadrupedCarriage";
 import { QUADRUPED_SKELETON_INDEX } from "./QUADRUPED_SKELETON_INDEX";
 import { planQuadrupedRestArchetype } from "./planQuadrupedRestArchetype";
@@ -29,6 +30,19 @@ describe("planQuadrupedRestArchetype", (): void => {
       hind: { thirdDegrees: -95, fourthDegrees: 80, support: "projected" },
     },
   };
+
+  test("reports the missing animal record before fitting limbs", (): void => {
+    const cart: NonNullable<ReturnType<typeof AutoMovieArchetypeCart.create>["value"]> =
+      requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "carriage" }, 33));
+    const plan: ReturnType<typeof planQuadrupedRestArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension>> =
+      planQuadrupedRestArchetype(cart, params);
+    assert.ok(!plan.success);
+    assert.equal(plan.value, null);
+    assert.equal(plan.errors.length, 1);
+    assert.equal(plan.errors[0]?.path, "$input.animal");
+    assert.equal(plan.errors[0]?.value, cart.archetype);
+    assert.equal(plan.errors[0]?.kind, "parameter");
+  });
 
   test("lowers, rests and rises over the stated seconds", (): void => {
     const clip = requireArchetypeFixture(planQuadrupedRestArchetype(dog, params));

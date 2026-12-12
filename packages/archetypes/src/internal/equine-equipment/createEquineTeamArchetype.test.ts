@@ -33,6 +33,30 @@ describe("createEquineTeamArchetype", (): void => {
   const right = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "harness" }, 32));
   const carriage = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "carriage" }, 33));
 
+  test("reports each horse's undeclared gait before laying the turn", (): void => {
+    const team: ReturnType<typeof createEquineTeamArchetype> = createEquineTeamArchetype([left, right], carriage, {
+      hitch: "pair",
+      spacing: 1.2,
+      length: 3,
+      start: { x: 0, z: 0, heading: 0 },
+      legs: [{ kind: "straight", length: 14 }],
+      cruise: 1.5,
+      rate: 0.8,
+      gait: "pasoCorto",
+      trace: 1.8,
+      stop: true,
+    });
+    assert.ok(!team.success);
+    assert.equal(team.value, null);
+    assert.equal(team.errors.length, 2);
+    for (const finding of team.errors) {
+      assert.equal(finding.path, "$input.gait");
+      assert.equal(finding.value, "pasoCorto");
+      assert.equal(finding.kind, "parameter");
+      assert.equal(finding.feasible?.kind, "alternatives");
+    }
+  });
+
   test("arranges a pair on opposite sides of the pole and shifts from pull to brake when stopping", (): void => {
     const team = requireArchetypeFixture(createEquineTeamArchetype([left, right], carriage, {
       hitch: "pair",
@@ -158,6 +182,7 @@ describe("createEquineTeamArchetype", (): void => {
     assert.equal(missingHorse.success, false);
     assert.equal(missingHorse.value, null);
     assert.equal(missingHorse.errors[0]?.axis, "horses");
+    assert.equal(missingHorse.errors[0]?.path, "$input.horses");
     const bare = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 34));
     const unharnessed = createEquineTeamArchetype([left, bare], carriage, {
           hitch: "pair",
@@ -174,5 +199,6 @@ describe("createEquineTeamArchetype", (): void => {
     assert.equal(unharnessed.success, false);
     assert.equal(unharnessed.value, null);
     assert.equal(unharnessed.errors[0]?.axis, "horses[1]");
+    assert.equal(unharnessed.errors[0]?.path, "$input.horses[1]");
   });
 });
