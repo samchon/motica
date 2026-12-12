@@ -15,7 +15,7 @@ export const HABIT_ROWS: Readonly<
 > = {
   photograph: {
     region: "noseBridge",
-    effector: { surface: "grip", shape: "relaxed" },
+    effector: { surface: "grip", shape: "fist" },
     kind: "hold",
     count: 1,
     hold: 0,
@@ -27,7 +27,7 @@ export const HABIT_ROWS: Readonly<
   selfie: {
     region: null,
     view: "level",
-    effector: { surface: "grip", shape: "relaxed", facing: "-palm", along: "thumb" },
+    effector: { surface: "grip", shape: "fist", facing: "-palm", along: "thumb" },
     kind: "hold",
     count: 1,
     hold: 0,
@@ -59,7 +59,7 @@ export const HABIT_ROWS: Readonly<
     // The stock implied cigarette uses the lower length of the archetype's
     // sourced 70 to 100 mm band (SMOKING_PROP_DRAW_BANDS).
     outward: 0.07,
-    effector: { surface: "grip", shape: "relaxed", facing: "fingers", along: "thumb" },
+    effector: { surface: "grip", shape: "fist", facing: "fingers", along: "thumb" },
     kind: "hold",
     count: 1,
     hold: 0,

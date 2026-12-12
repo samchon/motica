@@ -1528,26 +1528,28 @@ describe("grip on moving", () => {
         composition: AutoMovieMotionHumanChain.subject("actor").play({
           name: "grip",
           params: {},
-          template: (context) => {
+          template: (
+            context: IAutoMovieMotionHumanActionContext,
+          ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
             const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "reach", length: closure, fixed: true, event: false },
                 { name: "close", length: braking, fixed: true, event: false },
               ],
             }));
-            return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+            return AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases }),
               parts: [
-                requireMotionValue(AutoMovieMotionHumanGrip.on(context, {
+                AutoMovieMotionHumanGrip.on(context, {
                   phases,
                   target: GripGeometryFixture.BAR,
                   side: "right",
                   time: "close",
                   arrive: "moving",
-                })),
+                }),
               ],
-            }));
+            });
           },
         }).node,
       });

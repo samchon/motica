@@ -8,7 +8,9 @@ import type {
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPhasesAimed,
+  IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieResult,
   IAutoMovieVector3,
@@ -23,6 +25,7 @@ import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanT
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
+import { findHumanContactLimb } from "../action-preparation/findHumanContactLimb";
 import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
@@ -144,7 +147,25 @@ export function custodyPress(
     if (leaned?.success === false)
       return warnings.length === 0 ? leaned : { ...leaned, warnings: [...warnings, ...(leaned.warnings ?? [])] };
     warnings.push(...(leaned?.warnings ?? []));
-    const trunk: IAutoMovieMotionHumanPreparedPart[] = leaned === undefined ? [] : [leaned.value];
+    // The lean solves over the entered base. Its leg tracks replace the
+    // base tracks, so they own the same stationary plants for this press.
+    const trunk: IAutoMovieMotionHumanPreparedPart[] = leaned === undefined ? [] : [{
+      ...leaned.value,
+      contacts: [
+        ...leaned.value.contacts,
+        ...base.contacts.filter(
+          (plant: IAutoMovieMotionHumanPreparedContact): boolean =>
+            plant.kind === "plant" &&
+            leaned.value.tracks.some(
+              (track: IAutoMovieMotionHumanPreparedTrack): boolean =>
+                track.type === "limb" &&
+                track.limb === findHumanContactLimb(plant.part) &&
+                track.start <= plant.start * phases.end &&
+                track.end >= plant.end * phases.end,
+            ),
+        ),
+      ],
+    }];
     const leaning: IAutoMovieMotionHumanActionContext =
       AutoMovieMotionHumanAuthoring.over(entered, trunk);
     const parts: IAutoMovieMotionHumanPreparedPart[] = [...trunk];

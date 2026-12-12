@@ -666,6 +666,7 @@ describe("rope monkey traverse", () => {
         template: entered,
       }).node,
     });
+    assert.deepEqual(take.errors, []);
     const [, traverse, resumed, after] = take.segments(subject);
     assert.ok(
       traverse !== undefined && resumed !== undefined && after !== undefined,
