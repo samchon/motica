@@ -1,4 +1,5 @@
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -11,7 +12,7 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { wardrobeFoot } from "../footwear/wardrobeFoot";
 import { METADATA } from "./wardrobe/METADATA";
@@ -74,18 +75,26 @@ export function wardrobe(
   }
   if (!planned.success) return planned;
   const plan: IAutoMovieMotionHumanActionPlan = planned.value;
-  const motion: ReturnType<typeof planHumanAction> = planHumanAction(plan, context);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: typeof placed.value = placed.value;
   const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"wardrobe">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wardrobe", length: motion.end, fixed: true, event: false },
       ],
     });
-  if (!timing.success) return withContactWarnings(timing, planned);
-  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+  if (!timing.success) return withContactWarnings({
+    ...timing, errors: placed.success ? timing.errors : [...placed.errors, ...timing.errors],
+  }, placed);
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     ...METADATA,
     phases: timing.value,
-    base: prepareHumanPlan(motion),
+    base: {
+      ...placed,
+      value: prepareHumanPlan(motion),
+      warnings: [...(placed.warnings ?? []), ...(timing.warnings ?? [])],
+    },
     parts: [],
-    ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
-  }), planned, timing);
+    ...(!placed.success || plan.contact === undefined ? {} : { decisive: plan.contact }),
+  });
 }

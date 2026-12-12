@@ -5,9 +5,8 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
-import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { planHumanAction } from "./planHumanAction";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { placeHumanActionResult } from "./placeHumanActionResult";
 import { prepareHumanPlan } from "./prepareHumanPlan";
 import { prepareSportPhase } from "./prepareSportPhase";
 
@@ -18,16 +17,12 @@ export function prepareSportPlan(
   family: string,
   source: IAutoMovieResult<unknown, IAutoMovieMotionError>,
 ): ReturnType<typeof prepareSportPhase> {
-  const read: ReturnType<typeof readHumanValidation<ReturnType<typeof planHumanAction>>> =
-    readHumanValidation(context, (): ReturnType<typeof planHumanAction> => planHumanAction(plan, context));
-  if (!read.success)
-    return withContactWarnings({
-      ...read,
-      errors: source.success ? read.errors : [...source.errors, ...read.errors],
-    }, source);
+  const read: ReturnType<typeof placeHumanActionResult> =
+    placeHumanActionResult({ ...source, value: plan }, context);
+  if (read.value === null) return noHumanMotionValue(read);
   const motion: typeof read.value = read.value;
   return prepareSportPhase(context, {
-    ...source,
+    ...read,
     value: prepareHumanPlan(motion),
   }, motion.end, family, motion.decisive);
 }

@@ -2,7 +2,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
 } from "@automovie/interface";
 
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { handToFace } from "../held-prop/handToFace";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
@@ -30,11 +30,12 @@ export function prepareRubEyes(
         },
       },
     });
-  if (task.value === null) return noHumanMotionValue(task);
-  const motion = planHumanAction(task.value, context);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(task, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: typeof placed.value = placed.value;
   return prepareHumanAuthoringResult(context, {
     phases: { end: motion.end, events: () => [] },
-    base: { ...task, value: prepareHumanPlan(motion) },
+    base: { ...placed, value: prepareHumanPlan(motion) },
     parts: [],
     decisive: "atEyes",
     interrupts: handToFace.interrupts,

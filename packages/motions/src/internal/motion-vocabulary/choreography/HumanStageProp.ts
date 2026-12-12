@@ -24,7 +24,8 @@ import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotio
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
+import { noHumanMotionValue } from "../../human-refusal-diagnostics/noHumanMotionValue";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
 import { readHumanHeldPoint } from "../../held-prop/prepareHumanHeldPoint";
@@ -56,19 +57,22 @@ export function HumanStageProp(
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const planned: ReturnType<typeof plan> = plan(context);
   if (!planned.success) return planned;
-  const { wields: _wields, ...motion }: IHumanPlan = planHumanAction(
-    planned.value,
-    context,
-  );
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const { wields: _wields, ...motion }: IHumanPlan = placed.value;
   const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"beat">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "beat", length: motion.end, fixed: true, event: false }],
   });
-  const warnings: IAutoMovieMotionError[] = [...(planned.warnings ?? []), ...(timed.warnings ?? [])];
-  if (!timed.success) return warnings.length === 0 ? timed : { ...timed, warnings };
+  const warnings: IAutoMovieMotionError[] = [...(placed.warnings ?? []), ...(timed.warnings ?? [])];
+  if (!timed.success) return {
+    ...timed,
+    errors: placed.success ? timed.errors : [...placed.errors, ...timed.errors],
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
   const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: readStrikingHeldInterrupts("stroke"),
     phases: timed.value,
-    base: prepareHumanPlan(motion),
+    base: placed.success ? prepareHumanPlan(motion) : { success: false, value: prepareHumanPlan(motion), errors: placed.errors },
     parts: [],
   });
   warnings.push(...(prepared.warnings ?? []));

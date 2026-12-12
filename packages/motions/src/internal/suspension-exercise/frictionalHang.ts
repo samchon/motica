@@ -16,7 +16,7 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { UP } from "../reference-frames/UP";
@@ -63,7 +63,13 @@ export function frictionalHang(
               ],
       ),
   );
-  if (rubbing.length === 0) return { success: true, value: planHumanAction(plan, context) };
+  function place(warnings: readonly IAutoMovieMotionError[]): ReturnType<typeof frictionalHang> {
+    const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+    const all: readonly IAutoMovieMotionError[] = [...warnings, ...(placed.warnings ?? [])];
+    const findings: Pick<typeof placed, "warnings"> = all.length === 0 ? {} : { warnings: all };
+    return placed.success ? { ...placed, ...findings } : { ...placed, ...findings, value: null };
+  }
+  if (rubbing.length === 0) return place([]);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(context.body);
   const posed: ReturnType<typeof preparePoseBones> = preparePoseBones(
@@ -140,6 +146,6 @@ export function frictionalHang(
   const notices: Pick<ReturnType<typeof frictionalHang>, "warnings"> =
     warnings.length === 0 ? {} : { warnings };
   return errors.length === 0
-    ? { success: true, value: planHumanAction(plan, context), ...notices }
+    ? place(warnings)
     : { success: false, value: null, errors, ...notices };
 }

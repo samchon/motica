@@ -11,7 +11,7 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../../authoring/AutoMovieMotionHumanReach";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { SIDES } from "../../reference-frames/SIDES";
 import type { IMartialArtArmKey } from "../IMartialArtArmKey";
@@ -63,13 +63,14 @@ export function template(
   const planned: ReturnType<typeof martialArtPlan> = martialArtPlan(context);
   if (planned.value === null) return noHumanMotionValue(planned);
   const end: number = planned.value.plan.end;
-  const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(
-    planHumanAction(planned.value.plan, context),
-  );
-  if (!planned.success)
+  const placed: ReturnType<typeof placeHumanActionResult> =
+    placeHumanActionResult({ ...planned, value: planned.value.plan }, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(placed.value);
+  if (!placed.success || !planned.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: { end, events: () => [] },
-      base: { ...planned, value: base },
+      base: { ...placed, value: base },
       parts: [],
       family: "martialArt",
     });
@@ -103,7 +104,7 @@ export function template(
   if (!clock.success)
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: { end, events: () => [] },
-      base: { ...planned, value: base },
+      base: { ...placed, value: base },
       parts: [clock],
       family: "martialArt",
     });
@@ -148,9 +149,9 @@ export function template(
   return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases: { ...phases, events: () => [] },
     base: {
-      ...planned,
+      ...placed,
       value: base,
-      warnings: [...(planned.warnings ?? []), ...(clock.warnings ?? [])],
+      warnings: [...(placed.warnings ?? []), ...(clock.warnings ?? [])],
     },
     parts,
     interrupts: martialArtInterrupts,

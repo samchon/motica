@@ -25,7 +25,7 @@ import { readHumanPerformerBinding } from "../human-performance-reading/readHuma
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { HUMAN_ARM_CLEARANCE_DIGITS } from "../arm-clearance/HUMAN_ARM_CLEARANCE_DIGITS";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
@@ -291,10 +291,13 @@ export function prepareArmWrestleRole(
     },
     hands: ["right"],
   };
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+  if (!placed.success && placed.value === null)
+    return withContactWarnings({ ...placed, value: null }, met, clock);
   return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "armWrestle",
     phases,
-    base: prepareHumanPlan(planHumanAction(plan, context)),
+    base: { ...placed, value: prepareHumanPlan(placed.value!) },
     parts: [],
     decisive: "pin",
     interrupts: { any: [{ window: { start: "relax", end: 1 }, kind: "inertialize", entry: 0 }] },

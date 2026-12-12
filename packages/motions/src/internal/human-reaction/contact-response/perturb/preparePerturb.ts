@@ -35,7 +35,7 @@ import type {
 import {
   AutoMovieMotionHumanReaction,
 } from "../../../../reaction/AutoMovieMotionHumanReaction";
-import { planHumanAction } from "../../../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../../../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../../../action-preparation/prepareHumanPlan";
 import { preparePoseBones } from "../../../body-kinematics/preparePoseBones";
 import {
@@ -245,8 +245,12 @@ export function preparePerturb(
   warnings.push(...(planned?.warnings ?? []));
   if (planned !== null && !planned.success) {
     if (planned.value === null) return { ...planned, value: null, warnings };
-    const partial: IAutoMovieMotionHumanPrepared = preparedRecovery(planned.value).value;
-    return { ...planned, value: { ...partial, events: [], interrupts: {} }, warnings };
+    const partial: ReturnType<typeof preparedRecovery> = preparedRecovery(planned.value);
+    return {
+      ...planned, warnings,
+      errors: partial.success ? planned.errors : [...planned.errors, ...partial.errors],
+      value: partial.value === null ? null : { ...partial.value, events: [], interrupts: {} },
+    };
   }
   const caught: IAutoMovieMotionHumanActionPlan | null = planned?.value ?? null;
   const landing: IAutoMovieMotionEvent | undefined = caught?.events.find(
@@ -317,9 +321,12 @@ export function preparePerturb(
   // land support-local on a moving deck.
   function preparedRecovery(
     plan: IAutoMovieMotionHumanActionPlan,
-  ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
-    return carry({
-      ...prepareHumanPlan(planHumanAction(plan, context)),
+  ): ReturnType<typeof preparePerturb> {
+    const settled: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+    warnings.push(...(settled.warnings ?? []));
+    if (settled.value === null) return { ...noHumanMotionValue(settled), warnings };
+    const played: ReturnType<typeof carry> = carry({
+      ...prepareHumanPlan(settled.value),
       end: plan.end,
       interrupts: PERTURB_ACTION_INTERRUPTS,
       ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
@@ -330,6 +337,9 @@ export function preparePerturb(
         ? {}
         : { balanceWindow: plan.balanceWindow }),
     });
+    return settled.success ? played : {
+      ...settled, warnings, value: { ...played.value, events: [], interrupts: {} },
+    };
   }
   function carry(
     motion: IAutoMovieMotionHumanPrepared,
@@ -449,5 +459,9 @@ export function preparePerturb(
   const recovery: typeof recovered.value = recovered.value;
   if (recovery === null) return { ...noHumanMotionValue(recovered), warnings };
   const placed: ReturnType<typeof preparedRecovery> = preparedRecovery(recovery);
-  return { ...recovered, value: placed.value, warnings };
+  if (recovered.success) return placed;
+  return {
+    ...recovered, value: placed.value, warnings,
+    errors: placed.success ? recovered.errors : [...recovered.errors, ...placed.errors],
+  };
 }

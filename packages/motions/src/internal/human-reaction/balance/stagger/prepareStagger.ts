@@ -10,7 +10,7 @@ import type {
   IAutoMovieMotionHumanStagger,
 } from "@automovie/interface";
 
-import { planHumanAction } from "../../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../../../action-preparation/prepareHumanPlan";
 import { PERTURB_ACTION_ACCEPTS } from "../../contact-response/perturb/PERTURB_ACTION_ACCEPTS";
 import { PERTURB_ACTION_INTERRUPTS } from "../../contact-response/perturb/PERTURB_ACTION_INTERRUPTS";
@@ -100,16 +100,18 @@ export function prepareStagger(
   ), checked);
   if (planned.value === null) return noHumanMotionValue(planned);
   const plan: IAutoMovieMotionHumanActionPlan = planned.value;
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
   const value: IAutoMovieMotionHumanPrepared = {
-    ...prepareHumanPlan(planHumanAction(plan, context)),
+    ...prepareHumanPlan(placed.value),
     end: plan.end,
     ...(plan.physicalWindow === undefined
       ? {}
       : { physicalWindow: plan.physicalWindow }),
     physical: PERTURB_ACTION_PHYSICAL,
     accepts: PERTURB_ACTION_ACCEPTS,
-    interrupts: planned.success ? PERTURB_ACTION_INTERRUPTS : {},
-    ...(planned.success ? {} : { events: [] }),
+    interrupts: placed.success ? PERTURB_ACTION_INTERRUPTS : {},
+    ...(placed.success ? {} : { events: [] }),
   };
-  return { ...planned, value };
+  return { ...placed, value };
 }

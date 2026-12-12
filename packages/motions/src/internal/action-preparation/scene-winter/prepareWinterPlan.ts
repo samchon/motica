@@ -7,7 +7,9 @@ import type {
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import type { IHumanPlan } from "../IHumanPlan";
-import { planHumanAction } from "../planHumanAction";
+import { readHumanActionPlan } from "../readHumanActionPlan";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { noHumanMotionValue } from "../../human-refusal-diagnostics/noHumanMotionValue";
 import { prepareHumanPlan } from "../prepareHumanPlan";
 
 /** Prepare a winter travel plan as a one-phase action, with an optional event. */
@@ -17,30 +19,34 @@ export function prepareWinterPlan(
   plan: IAutoMovieMotionHumanActionPlan,
   event?: { name: string; time: number },
 ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-  const motion: IHumanPlan = planHumanAction(plan, context);
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: IHumanPlan = placed.value;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"travel">> =
     AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: motion.end, fixed: true, event: false }],
     });
-  if (!clock.success) return clock;
+  if (!clock.success) return withContactWarnings({
+    ...clock, errors: placed.success ? clock.errors : [...placed.errors, ...clock.errors],
+  }, placed);
   const yields: IAutoMovieMotionHumanActionPlan["yields"] = plan.yields ?? law.yields;
-  const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
-    AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      phases: { ...clock.value, events: (): [] => [] },
-      base: prepareHumanPlan(
-        event === undefined
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases: { ...clock.value, events: (): [] => [] },
+    base: {
+      ...placed,
+      warnings: [...(placed.warnings ?? []), ...(clock.warnings ?? [])],
+      value: prepareHumanPlan(
+        !placed.success || event === undefined
           ? motion
           : {
               ...motion,
               events: [...motion.events, { name: event.name, time: event.time }],
             },
       ),
-      parts: [],
-      interrupts: law.interrupts,
-      ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
-      ...(yields === undefined ? {} : { yields }),
-    });
-  return clock.warnings === undefined
-    ? result
-    : { ...result, warnings: [...clock.warnings, ...(result.warnings ?? [])] };
+    },
+    parts: [],
+    interrupts: law.interrupts,
+    ...(!placed.success || plan.contact === undefined ? {} : { decisive: plan.contact }),
+    ...(yields === undefined ? {} : { yields }),
+  });
 }

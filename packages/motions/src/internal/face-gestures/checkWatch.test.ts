@@ -85,7 +85,8 @@ describe("checkWatch", () => {
     );
     const pitch: number =
       (Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)) * 180) / Math.PI;
-    assert.ok(Math.abs(AutoMovieEngineVector3.length(toEyes) - 0.362) < 1e-6);
+    const viewingDistance: number = AutoMovieEngineVector3.length(toEyes);
+    assert.ok(Math.abs(viewingDistance - 0.362) < 1e-6, `expected a 0.362 m reading distance, got ${viewingDistance} m`);
     assert.ok(
       AutoMovieEngineVector3.dot(palm, AutoMovieEngineVector3.normalize(toEyes)) <
         -0.999,

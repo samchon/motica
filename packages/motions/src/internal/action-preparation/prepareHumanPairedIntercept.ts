@@ -18,13 +18,13 @@ import { motionHumanChannel } from "../action-channels/motionHumanChannel";
 import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareStageCatch } from "../prop-interception/prepareStageCatch";
 import type { IHumanPlan } from "./IHumanPlan";
 import { planHumanAction } from "./planHumanAction";
 import { prepareHumanPlan } from "./prepareHumanPlan";
+import { readPreparedHumanPlan } from "./readPreparedHumanPlan";
 
 /** Bind the staged spherical reception and the base it takes over. */
 export function prepareHumanPairedIntercept(
@@ -47,19 +47,22 @@ export function prepareHumanPairedIntercept(
     ...context,
     params: { partner, ball, intercept, hands: "two" },
   });
-  if (!staged.success) {
-    if (staged.value === null) return { ...staged, value: null };
-    const motion: IHumanPlan = planHumanAction(staged.value, context);
+  function preview(
+    refused: IAutoMovieResult.IFailure<IAutoMovieMotionHumanActionPlan | null, IAutoMovieMotionError>,
+  ): ReturnType<typeof prepareHumanPairedIntercept> {
+    if (refused.value === null) return { ...refused, value: null };
+    const motion: IHumanPlan = planHumanAction(refused.value, true);
     const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"waiting">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "waiting", length: motion.end, fixed: true, event: false }],
     });
-    if (!clock.success) return withContactWarnings({ ...clock, errors: [...staged.errors, ...clock.errors] }, staged);
+    if (!clock.success) return withContactWarnings({ ...clock, errors: [...refused.errors, ...clock.errors] }, refused);
     return withContactWarnings({
       success: false,
-      errors: staged.errors,
+      errors: refused.errors,
       value: { phases: clock.value, base: prepareHumanPlan(motion) },
-    }, staged, clock);
+    }, refused, clock);
   }
+  if (!staged.success) return preview(staged);
   const { plan, launch }: typeof staged.value = staged.value;
   if (launch.sphere === undefined)
     return withContactWarnings(refuseHumanMotion({
@@ -69,9 +72,8 @@ export function prepareHumanPairedIntercept(
       reason: "a paired catch needs a spherical launch",
       fix: "use a launch that declares the ball's sphere",
     }, context.offset), staged);
-  const fitted: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanActionPlan>> =
-    readHumanValidation(context, () => plan.prepare?.() ?? plan);
-  if (!fitted.success) return withContactWarnings(fitted, staged);
+  const fitted: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+  if (!fitted.success) return preview(withContactWarnings(fitted, staged));
   // The trajectory preparation supplies the readers. The staged plan owns
   // the hands and their capture receipts.
   const motion: IHumanPlan = planHumanAction(
@@ -80,7 +82,7 @@ export function prepareHumanPairedIntercept(
       ...(plan.hands === undefined ? {} : { hands: plan.hands }),
       ...(plan.holds === undefined ? {} : { holds: plan.holds }),
     },
-    {},
+    true,
   );
   const events: IAutoMovieMotionHumanCatchObject.IPlan["events"] = plan.events;
   const reach: number = events[0]!.time;
@@ -96,7 +98,7 @@ export function prepareHumanPairedIntercept(
         ),
       ],
     });
-  if (!clock.success) return withContactWarnings(clock, staged);
+  if (!clock.success) return withContactWarnings(clock, staged, fitted);
   const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   const channels: readonly AutoMovieMotionHumanChannel[] = [
     "leftArm",
@@ -133,5 +135,5 @@ export function prepareHumanPairedIntercept(
         { name: "stageCatch.palms", channels, start: reach, end: plan.end },
       ),
     },
-  }, staged, clock);
+  }, staged, fitted, clock);
 }

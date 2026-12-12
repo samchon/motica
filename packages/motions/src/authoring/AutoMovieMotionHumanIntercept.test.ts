@@ -962,9 +962,8 @@ describe("sport stock court receive", () => {
         }),
       }),
     };
-    const stagedPlan = stageCatch.plan(staged);
-    assert.ok(stagedPlan.success);
-    const plan: IAutoMovieMotionHumanCatchObject.IPlan = stagedPlan.value;
+    const plan: IAutoMovieMotionHumanCatchObject.IPlan =
+      requireMotionValue(stageCatch.plan(staged));
     function at(name: string): number {
       return (
         plan.events.find(

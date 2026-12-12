@@ -7,7 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IStagedBladeLaw } from "./IStagedBladeLaw";
@@ -24,16 +24,15 @@ export function prepareBlade<P extends object>(
   });
   if (!planned.success) return planned;
   const plan: IAutoMovieMotionHumanActionPlan = planned.value;
-  const motion: ReturnType<typeof planHumanAction> = planHumanAction(
-    plan,
-    context,
-  );
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (!placed.success) return { ...placed, value: null };
+  const motion: typeof placed.value = placed.value;
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"staging">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "staging", length: motion.end, fixed: true, event: false },
     ],
   });
-  if (!clock.success) return withContactWarnings(clock, planned);
+  if (!clock.success) return withContactWarnings(clock, placed);
   const phases: typeof clock.value = clock.value;
   const yields: IAutoMovieMotionHumanActionPlan["yields"] =
     plan.yields ?? law.yields;
@@ -53,5 +52,5 @@ export function prepareBlade<P extends object>(
     ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
     ...(yields === undefined ? {} : { yields }),
   };
-  return withContactWarnings({ ...clock, value }, planned);
+  return withContactWarnings({ ...clock, value }, placed);
 }

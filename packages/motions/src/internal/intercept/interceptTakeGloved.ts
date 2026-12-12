@@ -18,7 +18,7 @@ import { prepareStageCatch } from "../prop-interception/prepareStageCatch";
 import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { readAdmittedHumanPosture } from "../reference-frames/readAdmittedHumanPosture";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Prepare a one-hand pocket capture over the displayed base. */
@@ -40,29 +40,33 @@ export function interceptTakeGloved<Instant extends string>(
     observe: (t: number): ReturnType<typeof observed> => observed(Math.min(t, phases.end)),
     posture: (t: number): IAutoMovieMotionHumanPosture => beneath(Math.min(t, phases.end)),
   });
-  if (!staged.success) return {
-    ...staged,
-    value: staged.value === null ? null : prepareHumanPlan(planHumanAction(staged.value, context), {
-      name: "intercept.glove",
-      channels: [`${side}Arm`, `${side}Hand`],
-      start: 0,
-      end: staged.value.end,
-    }),
-  };
+  function preview(
+    refused: IAutoMovieResult.IFailure<IAutoMovieMotionHumanActionPlan | null, IAutoMovieMotionError>,
+  ): IAutoMovieResult.IFailure<IAutoMovieMotionHumanPreparedPart | null, IAutoMovieMotionError> {
+    return {
+      ...refused,
+      value: refused.value === null ? null : prepareHumanPlan(planHumanAction(refused.value, true), {
+        name: "intercept.glove",
+        channels: [`${side}Arm`, `${side}Hand`],
+        start: 0,
+        end: refused.value.end,
+      }),
+    };
+  }
+  if (!staged.success) return preview(staged);
   const { plan }: typeof staged.value = staged.value;
   const secured: number = plan.events.find(({ name }: IAutoMovieMotionEvent): boolean => name === "secured")!.time;
   const end: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("phases.end", phases.end, {
     kind: "range", minimum: secured, maximum: null, unit: "s",
   });
   if (!end.success) return withContactWarnings(end, staged);
-  const fitted: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanActionPlan>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan => plan.prepare?.() ?? plan, contact);
-  if (!fitted.success) return withContactWarnings(fitted, staged);
+  const fitted: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+  if (!fitted.success) return preview(withContactWarnings(fitted, staged));
   const motion: IHumanPlan = planHumanAction({
     ...fitted.value,
     ...(plan.hands === undefined ? {} : { hands: plan.hands }),
     ...(plan.holds === undefined ? {} : { holds: plan.holds }),
-  }, {});
+  }, true);
   const scale: number = plan.end / phases.end;
   const hand: "leftHand" | "rightHand" = `${side}Hand`;
   const channels: AutoMovieMotionHumanChannel[] = [`${side}Arm`, hand];

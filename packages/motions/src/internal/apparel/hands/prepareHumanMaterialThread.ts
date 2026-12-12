@@ -20,7 +20,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { trajectoryArmGoal } from "../../arm-placement/trajectoryArmGoal";
@@ -174,7 +174,7 @@ return refuseHumanMotion(wardrobeFinding(
     targets,
     rotations,
   );
-  const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(fitted.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(fitted.warnings ?? [])];
   if (!fitted.success) return warnings.length === 0 ? fitted : { ...fitted, warnings };
   const rotation: IAutoMovieQuaternion = fitted.value;
   const home: IAutoMovieRigidTransform = prepareWardrobeGrip(body, side)(
@@ -220,7 +220,10 @@ return refuseHumanMotion(wardrobeFinding(
       ],
     },
   });
-  const value = prepareHumanPlan(planHumanAction(plan, context), {
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) return { ...placed, value: null, warnings };
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(placed.value, {
     name: `thread.${limb}`,
     channels: [limb],
     start: 0,

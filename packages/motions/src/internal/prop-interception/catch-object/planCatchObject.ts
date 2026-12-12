@@ -42,6 +42,7 @@ import { trajectoryArmAtPace } from "../../arm-trajectory/trajectoryArmAtPace";
 import { prepareHumanTimingAimed } from "../../authored-motion-timing/prepareHumanTimingAimed";
 import type { IPreparedBall } from "../../ballStrike/human-ball/IPreparedBall";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { readPreparedHumanPlan } from "../../action-preparation/readPreparedHumanPlan";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { readHumanBone } from "../../body-kinematics/readHumanBone";
@@ -1003,27 +1004,25 @@ export function planCatchObject(
   });
   if (!assembled.success) return withContactWarnings(assembled, { warnings }, pocketRead);
   const goals: IAutoMovieMotionHumanActionPlan = assembled.value;
-  const composed: IAutoMovieMotionHumanActionPlan = spherical
-    ? trajectoryArmAtPace(
-        { body, entry: context.entry },
-        goals,
-        "left",
-        span,
-        "right",
-      )
-    : sides.reduce(
-        (
-          plan: IAutoMovieMotionHumanActionPlan,
-          side: AutoMovieHumanSide,
-        ): IAutoMovieMotionHumanActionPlan =>
-          trajectoryArmAtPace(
-            { body, entry: { pose: before(side) } },
-            plan,
-            side,
-            span,
-          ),
-        goals,
-      );
+  let composed: IAutoMovieMotionHumanActionPlan = goals;
+  const traces: readonly AutoMovieHumanSide[] = spherical ? ["left"] : sides;
+  for (const side of traces) {
+    composed = trajectoryArmAtPace(
+      { body, entry: spherical ? context.entry : { pose: before(side) } },
+      composed,
+      side,
+      span,
+      spherical ? "right" : undefined,
+    );
+    // A refused trajectory has a preview with no contact event. Its deferred
+    // result owns the findings, before the launch can be checked for timing.
+    if (composed.contact === undefined) {
+      const traced: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(composed);
+      if (!traced.success)
+        return withContactWarnings(traced, { warnings }, pocketRead, assembled);
+      throw new Error("An admitted catch trajectory must retain its contact event.");
+    }
+  }
   // The ball follows the sternum and heading. Keep the catch's arm and hand
   // writers outside this demand, including at the last instant of the hold.
   const chestAt: IAutoMovieMotionHumanActionPlan.Read =
