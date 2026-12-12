@@ -185,8 +185,15 @@ export interface IAutoMovieMotionHumanActionPlan {
    * Call in dependency order after placement, stop commitment, and flight
    * resolution. The new plan carries the solved posture and contacts. The
    * original stays provisional and can be prepared again after a stop.
+   *
+   * @returns The settled plan and its findings. A refusal retains only the
+   *   usable part of the plan, or `null` if nothing could be placed.
    */
-  prepare?(): IAutoMovieMotionHumanActionPlan;
+  prepare?(): IAutoMovieResult<
+    IAutoMovieMotionHumanActionPlan,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanActionPlan | null
+  >;
 
   /**
    * Verify participant body contacts after the placed body display records
