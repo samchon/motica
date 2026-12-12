@@ -65,7 +65,7 @@ export function humanHandConstructionBuild<A extends IAutoMovieHumanHandWrist>(
         detail: finding.reason,
         findings: [finding],
       });
-  const { measures, law, joints }: ReturnType<typeof humanHandSolve> = humanHandSolve(
+  const { measures, law, joints }: ReturnType<typeof humanHandSolve<A>> = humanHandSolve(
     hand,
     input.given,
     input.circumference,
