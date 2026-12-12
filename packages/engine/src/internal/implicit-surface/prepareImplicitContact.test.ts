@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieImplicitRegion,
@@ -64,7 +64,7 @@ function bone(position: [number, number, number], rotation: IAutoMovieQuaternion
   };
 }
 
-function rotate(q: IAutoMovieQuaternion, p: readonly number[]): number[] {
+function rotate(q: IAutoMovieQuaternion, p: readonly number[]): [number, number, number] {
   const tx: number = 2 * (q.y * p[2]! - q.z * p[1]!);
   const ty: number = 2 * (q.z * p[0]! - q.x * p[2]!);
   const tz: number = 2 * (q.x * p[1]! - q.y * p[0]!);
