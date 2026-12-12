@@ -1008,7 +1008,8 @@ export namespace AutoMovieMotionHumanDefaults {
    * @param props `overrides`, each a `key`, the `value` in that key's unit
    *   (its entry's `unit`), and a `citation` (author, year and table or
    *   figure) that must not be empty; each key at most once.
-   * @returns The part with its cited uses, or all missing citations and repeated keys in input order.
+   * @returns The part with its cited uses, or all invalid arm swing caps,
+   *   missing citations and repeated keys in input order.
    */
   export function override(
     context: IAutoMovieMotionHumanActionContext,

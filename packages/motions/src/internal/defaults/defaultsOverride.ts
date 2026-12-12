@@ -23,6 +23,18 @@ export function defaultsOverride(
   const findings: IHumanMotionFinding[] = [];
   const seen: Set<IAutoMovieMotionHumanDefault.IOverride["key"]> = new Set();
   for (const [i, item] of props.overrides.entries()) {
+    if (
+      item.key === "clearance.armSwing" &&
+      (typeof item.value !== "number" || item.value < 0)
+    )
+      findings.push({
+        kind: "parameter",
+        axis: item.key,
+        value: item.value,
+        feasible: { kind: "range", minimum: 0, maximum: null, unit: "degrees" },
+        reason: "the arm swing clearance cap must be a nonnegative angle",
+        fix: "give the maximum added shoulder abduction in degrees, at least zero",
+      });
     if (item.citation.trim() === "")
       findings.push({
         kind: "parameter",
