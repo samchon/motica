@@ -81,6 +81,27 @@ test("claims nothing on a target without a site", async () => {
   assert.deepEqual(part.contacts[0]!.support, { kind: "prop", subject: "wall", carries: false });
 });
 
+test("retains the load and all unheld contacts without publishing a support", async (): Promise<void> => {
+  const { context, phases }: Awaited<ReturnType<typeof scene>> = await scene();
+  const declined: ReturnType<typeof bearingBear> = bearingBear(context, {
+    effector: { type: "held", prop: "seat-pad" },
+    target: SEAT,
+    phases,
+    start: "contact",
+    end: "release",
+    load: { type: "segments", segments: ["spine"], share: 2 },
+    replaces: [{ type: "held", prop: "left-cane" }, { type: "held", prop: "right-cane" }],
+  });
+  assert.ok(!declined.success);
+  assert.equal(declined.value, null);
+  assert.deepEqual(declined.errors.map(({ path, value }) => [path, value]), [
+    ["load.share", 2],
+    ["effector.prop", "seat-pad"],
+    ["effector.prop", "left-cane"],
+    ["effector.prop", "right-cane"],
+  ]);
+});
+
 test("refuses a bounded bearing that replaces every support", async () => {
   const { context, phases } = await scene();
   const feet = [

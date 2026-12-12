@@ -41,22 +41,27 @@ export function bearingBear<Instant extends string>(
     props.load === undefined
       ? undefined
       : bearingLoad(context, props.load, start);
-  if (measured?.success === false) return measured;
-  const load: number | undefined = measured?.value;
   const end: number =
     props.end === undefined ? duration : props.phases.time(props.end);
   const bearing: ReturnType<typeof windowPart> = windowPart(
     context,
     props.effector,
   );
-  if (!bearing.success) return bearing;
-  const part: IAutoMovieMotionHumanContactWindow["part"] = bearing.value;
+  const warnings: IAutoMovieMotionError[] = [
+    ...(measured?.warnings ?? []),
+    ...(bearing.warnings ?? []),
+  ];
+  const errors: IAutoMovieMotionError[] = [
+    ...(measured?.success === false ? measured.errors : []),
+    ...(bearing.success ? [] : bearing.errors),
+  ];
   if (props.end !== undefined && props.replaces !== undefined) {
     const released: IAutoMovieMotionHumanContactWindow["part"][] = [];
     for (const effector of props.replaces) {
       const replaced: ReturnType<typeof windowPart> = windowPart(context, effector);
-      if (!replaced.success) return replaced;
-      released.push(replaced.value);
+      warnings.push(...(replaced.warnings ?? []));
+      if (replaced.success) released.push(replaced.value);
+      else errors.push(...replaced.errors);
     }
     if (
       context.entry.supports.length !== 0 &&
@@ -65,14 +70,14 @@ export function bearingBear<Instant extends string>(
           released.includes(support.part),
       )
     )
-      return refuseHumanMotion({
+      errors.push(...refuseHumanMotion({
         kind: "base",
         axis: "replaces",
         value: props.replaces,
         reason:
           "the bearing ends inside the action and replaces every support, leaving the body unsupported",
         fix: "keep a support it does not replace, or let it bear past the action",
-      }, context.offset + end);
+      }, context.offset + end).errors);
   }
   if (
     props.effector.type !== "hand" &&
@@ -86,30 +91,23 @@ export function bearingBear<Instant extends string>(
         : props.align !== undefined
           ? "align"
           : "exact";
-    return refuseHumanMotion({
+    errors.push(...refuseHumanMotion({
       kind: "parameter",
       axis,
       value: props[axis],
       reason: `a bearing ${props.effector.type} does not read the hand's ${axis} setting`,
       fix: "bear a hand, or drop the hand setting",
-    }, context.offset + start);
+    }, context.offset + start).errors);
   }
-  // A held prop's point is carried there by the arm that holds it.
-  const arm: AutoMovieHumanSide | null =
-    props.effector.type === "hand"
-      ? props.effector.side
-      : props.effector.type === "held"
-        ? part === "leftHand" ? "left" : "right"
-        : null;
   // Only the arm's reach reads a margin, an elbow and a recruitment ladder; a
   // leg's reach and a window with no limb would drop them.
   if (
-    arm === null &&
+    props.effector.type !== "hand" && props.effector.type !== "held" &&
     (props.margin !== undefined ||
       props.elbow !== undefined ||
       props.recourse !== undefined)
   )
-    return refuseHumanMotion({
+    errors.push(...refuseHumanMotion({
       kind: "parameter",
       axis:
         props.margin !== undefined
@@ -120,7 +118,18 @@ export function bearingBear<Instant extends string>(
       value: props.margin ?? props.elbow ?? props.recourse,
       reason: `no arm carries a bearing ${props.effector.type}, so nothing reads its reach margin, elbow or recourse`,
       fix: "bear a hand or a held prop, or drop margin, elbow and recourse",
-    }, context.offset + start);
+    }, context.offset + start).errors);
+  if (!bearing.success || measured?.success === false || errors.length !== 0)
+    return { success: false, value: null, errors, warnings };
+  const part: IAutoMovieMotionHumanContactWindow["part"] = bearing.value;
+  const load: number | undefined = measured?.value;
+  // A held prop's point is carried there by the arm that holds it.
+  const arm: AutoMovieHumanSide | null =
+    props.effector.type === "hand"
+      ? props.effector.side
+      : props.effector.type === "held"
+        ? part === "leftHand" ? "left" : "right"
+        : null;
   const shape: IAutoMovieMotionHumanHand.Shape = props.shape ?? "flat";
   // A pressed hand may turn about its own palm's normal on the surface (the
   // hand's frame, as every freedom's vectors are); a sole is held whole. A
@@ -193,11 +202,7 @@ export function bearingBear<Instant extends string>(
           ],
         })
       : undefined;
-  const warnings: readonly IAutoMovieMotionError[] = [
-    ...(measured?.warnings ?? []),
-    ...(bearing.warnings ?? []),
-    ...(reached?.warnings ?? []),
-  ];
+  warnings.push(...(reached?.warnings ?? []));
   const findings: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> =
     warnings.length === 0 ? {} : { warnings };
   if (reached?.success === false) return { ...reached, ...findings };
