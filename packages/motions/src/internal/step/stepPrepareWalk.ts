@@ -8,6 +8,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanStep";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
@@ -117,14 +118,20 @@ function prepareWalk(
   });
   if (!walk.success && walk.value === null) return { ...walk, value: null };
   const scheduled = walk.value!;
-  const phases: IAutoMovieMotionHumanStep.IPreparedWalk["phases"] =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanStep.IPreparedWalk["phases"], IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: scheduled.end, fixed: true, event: false }],
     });
+  if (!clock.success)
+    return withContactWarnings({
+      ...clock,
+      errors: walk.success ? clock.errors : [...walk.errors, ...clock.errors],
+    }, walk);
+  const phases: IAutoMovieMotionHumanStep.IPreparedWalk["phases"] = clock.value;
   const placed = "place" in scheduled
     ? scheduled.place({ phases, start: "start", end: "end" })
     : { success: true as const, value: scheduled, warnings: [] };
-  const warnings: IAutoMovieMotionError[] = [...(walk.warnings ?? []), ...(placed.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(walk.warnings ?? []), ...(clock.warnings ?? []), ...(placed.warnings ?? [])];
   const notes = warnings.length === 0 ? {} : { warnings };
   if (walk.success && placed.success)
     return { success: true, value: { phases, base: placed.value }, ...notes };

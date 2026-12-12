@@ -102,17 +102,19 @@ export function prepareAssistedTransferRole(
   const side: AutoMovieHumanSide = params.hand ?? "right";
   const palm: AutoMovieHumanoidRegion =
     side === "left" ? "palmLeft" : "palmRight";
-  const phases: IAutoMovieMotionHumanPhases<TransferInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
-      phases: STEPS.map((name: Step) => ({
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<TransferInstant>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: STEPS.map((name: Step): IAutoMovieMotionHumanPhases.IPhase<Step> => ({
         name,
         length: phaseLength,
         fixed: true,
       })),
       names: EVENTS,
     });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<TransferInstant> = clock.value;
   if (params.role === "helper")
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
@@ -129,11 +131,12 @@ export function prepareAssistedTransferRole(
           back: "end",
         }),
       ],
-    });
+    }), clock);
 
   const sourceSeat: ReturnType<typeof seated> = seated(context, "from");
   const destinationSeat: ReturnType<typeof seated> = seated(context, "to");
   const warnings: IAutoMovieMotionError[] = [
+    ...(clock.warnings ?? []),
     ...(sourceSeat.warnings ?? []), ...(destinationSeat.warnings ?? []),
   ];
   if (!sourceSeat.success || !destinationSeat.success)

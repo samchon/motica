@@ -8,6 +8,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import {
   AutoMovieMotionHumanAuthoring,
@@ -24,7 +25,7 @@ import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanN
  */
 export function seatedTransitionsCrossAnkleOverKnee(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrossAnkleOverKnee>,
-): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.foot(
     context,
     context.params.side,
@@ -38,17 +39,22 @@ export function seatedTransitionsCrossAnkleOverKnee(
     type: "action-tempo",
     seconds: 0.85,
   };
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<
+    "start" | "lift" | "ankleContact" | "ankleRelease" | "footDown" | "end"
+  >, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        { name: "lift", length: travel, fixed: true, event: false },
+        { name: "ankleContact", length: hold.value, fixed: true, event: false },
+        { name: "ankleRelease", length: travel, fixed: true, event: false },
+        { name: "footDown", length: 0, event: false },
+      ],
+    });
+  if (!clock.success) return withContactWarnings(clock, hold);
   const phases: IAutoMovieMotionHumanPhases<
     "start" | "lift" | "ankleContact" | "ankleRelease" | "footDown" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [
-      { name: "lift", length: travel, fixed: true, event: false },
-      { name: "ankleContact", length: hold.value, fixed: true, event: false },
-      { name: "ankleRelease", length: travel, fixed: true, event: false },
-      { name: "footDown", length: 0, event: false },
-    ],
-  });
-  const crossed = AutoMovieMotionHumanReach.leg(context, {
+  > = clock.value;
+  const crossed: ReturnType<typeof AutoMovieMotionHumanReach.leg> = AutoMovieMotionHumanReach.leg(context, {
         phases,
         type: "ankleCross",
         side,
@@ -57,8 +63,8 @@ export function seatedTransitionsCrossAnkleOverKnee(
         release: "ankleRelease",
         back: "footDown",
   });
-  if (!crossed.success) return crossed;
-  const value = AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!crossed.success) return withContactWarnings(crossed, hold, clock);
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [crossed.value],
@@ -66,6 +72,5 @@ export function seatedTransitionsCrossAnkleOverKnee(
     decisive: "ankleContact",
     accepts: ANKLE_CROSS_ACCEPTS,
     interrupts: ANKLE_CROSS_CUTS,
-  });
-  return { ...crossed, value };
+  }), hold, clock, crossed);
 }

@@ -7,6 +7,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieMotionHumanPhases,
 } from "../../../authoring/AutoMovieMotionHumanPhases";
@@ -31,16 +32,22 @@ export function prepareKneelTransitionPart(
   if (result.value === null) return noHumanMotionValue(result);
   const plan = result.value;
   const motion: IHumanPlan = planHumanAction(plan, occurrence);
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(occurrence, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(occurrence, {
       phases: [
         { name: "kneel", length: motion.end, fixed: true, event: false },
       ],
     });
-  return { ...result, value: {
-    phases: { ...phases, events: () => [] },
+  if (!clock.success)
+    return withContactWarnings({
+      ...clock,
+      errors: result.success ? clock.errors : [...result.errors, ...clock.errors],
+    }, result);
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
+  return withContactWarnings({ ...result, warnings: clock.warnings ?? [], value: {
+    phases: { ...phases, events: (): [] => [] },
     base: prepareHumanPlan(motion),
     ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
     ...(plan.yields === undefined ? {} : { yields: plan.yields }),
-  } };
+  } }, result);
 }

@@ -8,6 +8,7 @@ import type {
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -22,16 +23,22 @@ import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionVa
 export function seatedTransitionsSit(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSit.IParams>,
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
-  const admitted = AutoMovieMotionHumanBase.prepareSeating(context, context.params);
+  const admitted: ReturnType<typeof AutoMovieMotionHumanBase.prepareSeating> = AutoMovieMotionHumanBase.prepareSeating(context, context.params);
   if (admitted.value === null) return noHumanMotionValue(admitted);
-  const seating = admitted.value;
-  const phases: IAutoMovieMotionHumanPhases<"sit" | "start" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const seating: NonNullable<typeof admitted.value> = admitted.value;
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"sit" | "start" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "sit", length: seating.end, fixed: true, event: false }],
     });
-  const value = AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success)
+    return withContactWarnings({
+      ...clock,
+      errors: admitted.success ? clock.errors : [...admitted.errors, ...clock.errors],
+    }, admitted);
+  const phases: IAutoMovieMotionHumanPhases<"sit" | "start" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: seating.part,
+    base: { ...admitted, value: seating.part, warnings: [] },
     parts: [],
     yields: UPPER_BODY_YIELDS,
     ...(admitted.success ? { interrupts: defineHumanCuts({
@@ -52,6 +59,5 @@ export function seatedTransitionsSit(
     }),
     ...(admitted.value.decisive === undefined ? {} : { decisive: admitted.value.decisive }),
     } : {}),
-  });
-  return { ...admitted, value };
+  }), admitted, clock);
 }

@@ -1,11 +1,13 @@
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanShift,
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { planHumanAction } from "../action-preparation/planHumanAction";
@@ -18,23 +20,26 @@ import { SHIFT_INTERRUPTS } from "./prepare-seated-shift/SHIFT_INTERRUPTS";
 /** Register a signed seat shift on the planner's own slide and hold clock. */
 export function prepareSeatedShift(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanShift.IParams>,
-): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const entry: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "seated");
   if (!entry.success) return entry;
-  const planned = shiftPlan(context);
+  const planned: ReturnType<typeof shiftPlan> = shiftPlan(context);
   if (!planned.success) return planned;
-  const plan = planned.value;
-  const supports = admitStationarySeat(context, plan.end);
-  if (!supports.success) return supports;
-  const value = AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases: AutoMovieMotionHumanPhases.sequence(context, {
+  const plan: typeof planned.value = planned.value;
+  const supports: ReturnType<typeof admitStationarySeat> = admitStationarySeat(context, plan.end);
+  if (!supports.success) return withContactWarnings(supports, planned);
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "shift" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "shift", length: plan.end, fixed: true, event: false }],
-    }),
+    });
+  if (!clock.success) return withContactWarnings(clock, planned, supports);
+  const phases: IAutoMovieMotionHumanPhases<"start" | "shift" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
     base: prepareHumanPlan(planHumanAction(plan, context)),
     parts: [],
     family: "shift",
     decisive: "seatContact",
     interrupts: SHIFT_INTERRUPTS,
-  });
-  return { ...planned, value };
+  }), entry, planned, supports, clock);
 }

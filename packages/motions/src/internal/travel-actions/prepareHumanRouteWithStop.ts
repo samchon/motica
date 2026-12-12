@@ -4,9 +4,11 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieMotionHumanAuthoring,
 } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -34,14 +36,19 @@ export function prepareHumanRouteWithStop(
       value: null,
       errors: [...(first.success ? [] : first.errors), ...(second.success ? [] : second.errors)],
     };
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<
+    "start" | "first" | "resume" | "end"
+  >, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        { name: "first", length: firstSeconds, fixed: true, event: false },
+        { name: "resume", length: secondSeconds, fixed: true },
+      ],
+    });
+  if (!clock.success) return withContactWarnings(clock, first, second);
   const phases: IAutoMovieMotionHumanPhases<
     "start" | "first" | "resume" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [
-      { name: "first", length: firstSeconds, fixed: true, event: false },
-      { name: "resume", length: secondSeconds, fixed: true },
-    ],
-  });
+  > = clock.value;
   const travel: ReturnType<typeof AutoMovieMotionHumanBase.travel> = AutoMovieMotionHumanBase.travel(context, {
     ...route,
     phases,
@@ -49,7 +56,11 @@ export function prepareHumanRouteWithStop(
     end: "end",
     pass: { target: stop, time: "resume" },
   });
-  return prepareHumanSupportedAction(context, phases, travel, (base) =>
+  return prepareHumanSupportedAction(
+    context,
+    phases,
+    withContactWarnings(travel, first, second, clock),
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: TRAVEL_STAND_AT_END,
       decisive: "arrive",

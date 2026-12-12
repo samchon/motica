@@ -10,6 +10,7 @@ import type {
   IAutoMovieMotionHumanWalkGait,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanStep";
@@ -37,11 +38,21 @@ export function prepareHumanTiptoe(
   const tiptoe: ReturnType<typeof AutoMovieMotionHumanStep.gait> = AutoMovieMotionHumanStep.gait(context, { gait: GAIT });
   if (!tiptoe.success && tiptoe.value === null) return { ...tiptoe, value: null };
   const base: IAutoMovieMotionHumanStep.IGaitPart = tiptoe.value!;
-  const phases: IAutoMovieMotionHumanPhases<"travel" | "start" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"travel" | "start" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: base.end, fixed: true, event: false }],
     });
-  return prepareHumanSupportedAction(context, phases, tiptoe, (admitted: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
+  if (!clock.success)
+    return withContactWarnings({
+      ...clock,
+      errors: tiptoe.success ? clock.errors : [...tiptoe.errors, ...clock.errors],
+    }, tiptoe);
+  const phases: IAutoMovieMotionHumanPhases<"travel" | "start" | "end"> = clock.value;
+  return prepareHumanSupportedAction(
+    context,
+    phases,
+    clock.warnings === undefined ? tiptoe : withContactWarnings({ ...tiptoe, warnings: clock.warnings }, tiptoe),
+    (admitted: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       family: "walk",
       interrupts: walkCuts, yields: GAIT_YIELDS, decisive: "arrive",

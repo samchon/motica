@@ -4,9 +4,11 @@ import type {
   IAutoMovieMotionHumanApproach,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieMotionHumanAuthoring,
 } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -22,11 +24,21 @@ export function prepareHumanApproachAction(
 ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const walk: ReturnType<typeof AutoMovieMotionHumanStep.approach> = AutoMovieMotionHumanStep.approach(context, context.params);
   if (!walk.success && walk.value === null) return { ...walk, value: null };
-  const phases: IAutoMovieMotionHumanPhases<"travel" | "start" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"travel" | "start" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: walk.value!.end, fixed: true, event: false }],
     });
-  return prepareHumanSupportedAction(context, phases, walk, (base) =>
+  if (!clock.success)
+    return withContactWarnings({
+      ...clock,
+      errors: walk.success ? clock.errors : [...walk.errors, ...clock.errors],
+    }, walk);
+  const phases: IAutoMovieMotionHumanPhases<"travel" | "start" | "end"> = clock.value;
+  return prepareHumanSupportedAction(
+    context,
+    phases,
+    clock.warnings === undefined ? walk : withContactWarnings({ ...walk, warnings: clock.warnings }, walk),
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =>
     AutoMovieMotionHumanAuthoring.prepareResult(context, {
       interrupts: walkCuts,
       yields: GAIT_YIELDS,

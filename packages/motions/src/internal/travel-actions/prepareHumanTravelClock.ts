@@ -28,12 +28,11 @@ export function prepareHumanTravelClock(
     if (!span.success) errors.push(...span.errors);
   }
   if (errors.length !== 0) return { success: false, value: null, errors };
-  const value: HumanTravelClock = AutoMovieMotionHumanPhases.sequence(context, {
+  return AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "wait", length: window.wait ?? 0, fixed: true, event: false },
       { name: "move", length: window.seconds, fixed: true },
       { name: "hold", length: window.hold ?? 0, fixed: true },
     ],
   });
-  return { success: true, value };
 }

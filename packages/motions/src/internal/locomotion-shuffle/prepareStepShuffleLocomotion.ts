@@ -12,6 +12,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
@@ -126,15 +127,20 @@ export function prepareStepShuffleLocomotion(
   );
   const period: number = distance / count / speed;
   const end: number = count * period;
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<
+    "leadSwing" | "followSwing" | "pairLanded" | "start" | "end"
+  >, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        { name: "leadSwing", length: period / 2, fixed: true },
+        { name: "followSwing", length: period / 2, fixed: true },
+        { name: "pairLanded", length: end, fixed: true },
+      ],
+    });
+  if (!clock.success) return clock;
   const localPhases: IAutoMovieMotionHumanPhases<
     "leadSwing" | "followSwing" | "pairLanded" | "start" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [
-      { name: "leadSwing", length: period / 2, fixed: true },
-      { name: "followSwing", length: period / 2, fixed: true },
-      { name: "pairLanded", length: end, fixed: true },
-    ],
-  });
+  > = clock.value;
   const prepared: ReturnType<typeof prepareHumanShuffle> = prepareHumanShuffle(
     context,
     {
@@ -148,7 +154,7 @@ export function prepareStepShuffleLocomotion(
     },
     clearance.value,
   );
-  if (!prepared.success && prepared.value === null) return { ...prepared, value: null };
+  if (!prepared.success && prepared.value === null) return withContactWarnings({ ...prepared, value: null }, clock);
   const local: IAutoMovieMotionHumanPreparedPart = prepared.value!;
   const completed: number = prepared.success ? count : local.events.length;
   const duration: number = prepared.success ? end : local.events.at(-1)!.time;
@@ -200,7 +206,7 @@ export function prepareStepShuffleLocomotion(
       return { duration, footfalls };
     },
   };
-  return { ...prepared, value };
+  return withContactWarnings({ ...prepared, value }, clock);
 
   function rejected(error: IAutoMovieMotionError): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
     return { success: false, value: null, errors: [error] };
