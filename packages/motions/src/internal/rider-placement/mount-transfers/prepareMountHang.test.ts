@@ -3,6 +3,8 @@ import { describe, test } from "vitest";
 import { AutoMovieArchetypeHorse } from "@automovie/archetypes";
 import { AutoMovieHumanCanonicalBody } from "@automovie/human";
 import type {
+  IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieHumanCanonicalBody,
   IAutoMovieHumanParameters,
   IAutoMovieMotionHumanBody,
@@ -31,6 +33,7 @@ import type { IPrepareMountHangResult } from "./IPrepareMountHangResult";
 import type { IPrepareMountMaterialSeatContext } from "./IPrepareMountMaterialSeatContext";
 import type { MountContext } from "./MountContext";
 import { prepareHumanMountOnFrame } from "./prepareHumanMountOnFrame";
+import { mountFootrestError } from "./mountFootrestError";
 import { prepareMountHang } from "./prepareMountHang";
 import { prepareMountMaterialSeatContext } from "./prepareMountMaterialSeatContext";
 import { requireArchetypeFixture } from "../../test/requireArchetypeFixture";
@@ -72,6 +75,7 @@ const SYNTHETIC_STRADDLE_RIDER_PARAMS: IAutoMovieHumanParameters = {
 function hangOnStockHorse(
   body: IAutoMovieMotionHumanBody,
   withoutTreads: boolean = false,
+  obstructSwing: boolean = false,
 ): IPrepareMountHangResult {
   const horse: Extract<ReturnType<typeof AutoMovieArchetypeHorse.create>, { success: true }>["value"] =
     requireArchetypeFixture(AutoMovieArchetypeHorse.create({}));
@@ -144,12 +148,41 @@ function hangOnStockHorse(
     body,
     withoutTreads ? { ...material, affordances: [], shapes: [] } : material,
     { ...end, limbs: {} },
-    (state: Readonly<Record<string, number>>): ReturnType<typeof prepareMountMaterialSeatContext> =>
-      prepareMountMaterialSeatContext(context, seat, finalFrame, state),
+    (state: Readonly<Record<string, number>>): ReturnType<typeof prepareMountMaterialSeatContext> => {
+      if (obstructSwing) {
+        // Keep the opening plumb measurement. With no tread at rest, each
+        // side must then inspect the material between rest and full swing.
+        const swing: IAutoMovieAffordance | undefined = material.affordances.find(
+          (a: IAutoMovieAffordance): boolean => a.id === "leftStirrupSwing",
+        );
+        assert.ok(swing?.travel);
+        const travel: number | undefined = state[swing.id];
+        if (travel === 0 && state.rightStirrupSwing === undefined)
+          return { success: true, value: { ...material, shapes: [] } };
+        if (travel === swing.travel / 2) {
+          const error: IAutoMovieMotionError = mountFootrestError(material, "unreadable swing", "left");
+          return {
+            success: false, value: null, errors: [error],
+            warnings: [{ ...error, severity: "warning", reason: "inspect the hinge" }],
+          };
+        }
+      }
+      return prepareMountMaterialSeatContext(context, seat, finalFrame, state);
+    },
   );
 }
 
 describe("prepareMountHang", (): void => {
+  test("reports the hinge finding and advice when an intermediate swing cannot be observed", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const result: IPrepareMountHangResult = hangOnStockHorse(body, false, true);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.reason), ["unreadable swing"]);
+    assert.deepEqual(result.warnings?.map((warning: IAutoMovieMotionError): string => warning.reason), ["inspect the hinge"]);
+    assert.ok(result.errors[0]!.location?.point !== undefined);
+  });
+
   test("reports both material tread failures with their own world witnesses", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const result: IPrepareMountHangResult = hangOnStockHorse(body, true);
