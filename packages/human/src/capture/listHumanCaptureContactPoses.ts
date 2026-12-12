@@ -157,7 +157,10 @@ export function listHumanCaptureContactPoses(
       ],
       expression: {},
       declarations: [...rest, ...sides(elbow, "right")],
-      closeup: ["rightLowerArm", 0.5],
+      closeup: [
+        "rightLowerArm", 0.5, "rightUpperArm", "rightHand",
+        "rightIndexDistal", "rightMiddleDistal", "jaw", "leftUpperArm",
+      ],
       views: ["front", "right", "front-right"],
     },
     {

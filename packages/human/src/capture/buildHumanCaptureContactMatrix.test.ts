@@ -77,7 +77,7 @@ function createContactView(): IContactView {
 
 /**
  * @evidence contracts/development/common.md#meaningful-documentation A close view must keep the extent of each contact visible.
- * @evidence contracts/development/testing.md#behavioral-verification Project the hip, knee, arm and palm joints into every staged view of the two seats and the crossed arm.
+ * @evidence contracts/development/testing.md#behavioral-verification Project both shoulders and the flexed elbow, wrist, finger ends and jaw into each elbow view. Check the seated and reaching landmarks in their own views.
  * @evidence contracts/development/testing.md#independent-expectations The square viewport spans normalized coordinates from minus one to one. An anterior chest contact is visible from in front of the shoulders, while an overhead view places the head between the camera and chest.
  */
 test("the seated and reaching views retain the contact landmarks", async (): Promise<void> => {
@@ -85,9 +85,10 @@ test("the seated and reaching views retain the contact landmarks", async (): Pro
   const clipped: string[] = [];
   try {
     for (const [frame, instant] of matrix.instants!.entries()) {
-      const [pose] = instant.label.split(" | ");
+      const [pose]: string[] = instant.label.split(" | ");
       const arm: boolean = pose === "arm-across-chest";
-      if (!arm && pose !== "seated-thighs-together" && pose !== "legs-crossed")
+      const elbow: boolean = pose === "elbow-deep-flexion";
+      if (!arm && !elbow && pose !== "seated-thighs-together" && pose !== "legs-crossed")
         continue;
       await matrix.seek(frame);
       if (arm) {
@@ -98,7 +99,12 @@ test("the seated and reaching views retain the contact landmarks", async (): Pro
       }
       const landmarks: readonly AutoMovieHumanoidBone[] = arm
         ? ["rightUpperArm", "rightLowerArm", "rightHand", "rightMiddleDistal", "leftUpperArm"]
-        : ["hips", "leftLowerLeg", "rightLowerLeg"];
+        : elbow
+          ? [
+              "rightUpperArm", "rightLowerArm", "rightHand", "rightIndexDistal",
+              "rightMiddleDistal", "jaw", "leftUpperArm",
+            ]
+          : ["hips", "leftLowerLeg", "rightLowerLeg"];
       for (const bone of landmarks) {
         const point: THREE.Vector3 = instance.model.bones.get(bone)!
           .getWorldPosition(new THREE.Vector3()).project(camera);
