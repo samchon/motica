@@ -73,7 +73,7 @@ describe("towedRideArchetype", (): void => {
     assert.equal(result.errors[0]?.axis, "trace");
     assert.ok(result.value !== null);
     assert.equal(result.value.duration, straight.duration);
-    assert.equal(result.value.geometry(0).tail("trace"), undefined);
+    assert.equal(requireArchetypeFixture(result.value.geometry(0).tail("trace")), undefined);
     assert.deepEqual(result.value.at(0).lines, []);
   });
 
@@ -102,7 +102,7 @@ describe("towedRideArchetype", (): void => {
       ["$input.lines[0].points[1].trailer.part", "span", "parameter"],
     ]);
     assert.equal(result.value.hasLine("missing"), false);
-    assert.equal(result.value.geometry(0).tail("missing"), undefined);
+    assert.equal(requireArchetypeFixture(result.value.geometry(0).tail("missing")), undefined);
     const laid: readonly AutoMovieArchetypeRide.ILineState[] | undefined = result.value.at(0).lines;
     assert.equal(laid?.length, 1);
     assert.equal(laid?.[0]?.id, "kept");
@@ -127,7 +127,10 @@ describe("towedRideArchetype", (): void => {
     assert.equal(first.articulation.errors[0]!.value, "coupling");
     assert.equal(first.articulation.errors[0]!.location?.filmTime, 0);
     assert.equal(first.lines, undefined);
-    assert.equal(ride.geometry(0).tail("trace"), undefined);
+    const tail: ReturnType<ReturnType<typeof ride.geometry>["tail"]> = ride.geometry(0).tail("trace");
+    assert.ok(!tail.success);
+    assert.equal(tail.value, null);
+    assert.deepEqual(tail.errors, first.articulation.errors);
     assert.equal(ride.at(1).lines?.[0]!.id, "trace");
   });
 
@@ -158,12 +161,15 @@ describe("towedRideArchetype", (): void => {
     assert.equal(trailer.articulation.errors[0]!.value, "coupling");
     assert.equal(trailer.articulation.errors[0]!.location?.filmTime, gap);
     assert.equal(trailer.lines, undefined);
-    assert.equal(ride.geometry(gap).tail("trace"), undefined);
+    const tail: ReturnType<ReturnType<typeof ride.geometry>["tail"]> = ride.geometry(gap).tail("trace");
+    assert.ok(!tail.success);
+    assert.equal(tail.value, null);
+    assert.deepEqual(tail.errors, trailer.articulation.errors);
     assert.equal(ride.at(gap + 0.01).lines?.[0]?.id, "trace");
   });
 
   test("reads no tail for a line it was not given", (): void => {
     const ride = requireArchetypeFixture(towedRideArchetype(straight, "coupling", cart, "coupling"));
-    assert.equal(ride.geometry(0).tail("trace"), undefined);
+    assert.equal(requireArchetypeFixture(ride.geometry(0).tail("trace")), undefined);
   });
 });
