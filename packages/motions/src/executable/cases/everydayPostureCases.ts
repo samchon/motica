@@ -148,7 +148,9 @@ function step(c: everydayCaseKit.IContext, out: IMotionCaptureCase[]): void {
           const room: number = Math.min(AutoMovieEngineFilmTolerance.SITE, (standOff.maximum - standOff.minimum) / 2);
           const distance: number = Math.max(standOff.minimum + room, Math.min(standOff.actual, standOff.maximum - room));
           const at: IAutoMovieVector3 = { x: 0, y: 0, z: standOff.actual - distance };
-          entry = { standOff, at, distance, obstacle: prepareHumanObstacle(context, kerb.subject)(at) };
+          const obstacle: ReturnType<typeof prepareHumanObstacle> = prepareHumanObstacle(context, kerb.subject);
+          if (!obstacle.success) return obstacle;
+          entry = { standOff, at, distance, obstacle: obstacle.value(at) };
           return AutoMovieMotionHumanEveryday.stand(context);
         },
       }).node,
@@ -203,5 +205,5 @@ interface IStepOverCasePlacement {
   standOff: IAutoMovieMotionHumanStep.IOverMeasure["standOff"];
   at: IAutoMovieVector3;
   distance: number;
-  obstacle: ReturnType<ReturnType<typeof prepareHumanObstacle>>;
+  obstacle: ReturnType<NonNullable<ReturnType<typeof prepareHumanObstacle>["value"]>>;
 }

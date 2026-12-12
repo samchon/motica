@@ -119,7 +119,7 @@ describe("prepareAt", () => {
     assert.equal(result.errors.length, 1);
     const error: IAutoMovieMotionError = result.errors[0]!;
     assert.deepEqual(
-      [error.kind, error.axis, error.value, error.location.filmTime],
+      [error.kind, error.axis, error.value, error.location?.filmTime],
       ["affordance", "prop", "cart", 2],
     );
   });
@@ -150,7 +150,7 @@ describe("prepareAt", () => {
       assert.equal(result.success, false);
       assert.deepEqual(result.errors, [finding]);
       assert.deepEqual(result.warnings?.map((warning: IAutoMovieMotionError): number | undefined =>
-        warning.location.filmTime), [1, 1 - h]);
+        warning.location?.filmTime), [1, 1 - h]);
       if (retained) {
         assert.ok(result.value);
         assert.ok(Math.abs(result.value.velocity.x - 1) < 1e-9);

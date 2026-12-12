@@ -6,6 +6,7 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionFrameTargetLink,
@@ -110,8 +111,14 @@ export function prepareBaseNestle<Instant extends string>(
       value: entered,
       ...(receiving.warnings === undefined ? {} : { warnings: receiving.warnings }),
     };
+  const bound: ReturnType<typeof readHumanPerformerBinding> = readHumanPerformerBinding(context, partner, end);
+  if (!bound.success) return {
+    ...bound,
+    value: entered,
+    ...(receiving.warnings === undefined ? {} : { warnings: receiving.warnings }),
+  };
   const partnerBone: AutoMovieHumanoidBone =
-    context.performer(partner).body.surfaces.regions[partnerRegion].bone;
+    bound.value.body.surfaces.regions[partnerRegion].bone;
   const target: IAutoMovieMotionFrameTargetLink =
     { type: "link", entity: partner, link: partnerBone };
   const carrier: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =

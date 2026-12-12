@@ -872,7 +872,7 @@ describe("base climb descent", () => {
     assert.equal(measured.value, null);
     const finding: IAutoMovieMotionError = readMotionFinding(measured);
     assert.deepEqual(
-      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
       ["affordance", "prop", "loft", 2],
     );
   });
@@ -4196,9 +4196,9 @@ describe("base kneel", () => {
     }
 
     const one: IAutoMovieMotionHumanBase.IKneelMeasure =
-      AutoMovieMotionHumanBase.measureKneel(context, { knees: "one" });
+      requireMotionValue(AutoMovieMotionHumanBase.measureKneel(context, { knees: "one" }));
     const both: IAutoMovieMotionHumanBase.IKneelMeasure =
-      AutoMovieMotionHumanBase.measureKneel(context, { knees: "both" });
+      requireMotionValue(AutoMovieMotionHumanBase.measureKneel(context, { knees: "both" }));
     assert.ok(one.descent > 0 && both.descent > one.descent);
     assert.ok(nclose(both.descent * both.contact, one.descent));
     assert.equal(one.contact, 1);
@@ -5172,11 +5172,11 @@ describe("base nestle", () => {
  */
 describe("base neutral", () => {
   function measureRise(standing: IAutoMovieMotionHumanActionContext): void {
-    const nominal = AutoMovieMotionHumanBase.measureRise(standing, {});
-    const slower = AutoMovieMotionHumanBase.measureRise(
+    const nominal: IAutoMovieMotionHumanBase.IRiseMeasure = requireMotionValue(AutoMovieMotionHumanBase.measureRise(standing, {}));
+    const slower: IAutoMovieMotionHumanBase.IRiseMeasure = requireMotionValue(AutoMovieMotionHumanBase.measureRise(
       motionActionContext(standing.body, {}, { tempo: 1.25 }),
       {},
-    );
+    ));
     assert.ok(nclose(nominal.rise, 2));
     assert.ok(nclose(nominal.seatOff, 0.36));
     assert.ok(nclose(slower.rise, 2.5));
@@ -6746,7 +6746,7 @@ describe("base travel", () => {
     assert.equal(routed.value, null);
     const finding: IAutoMovieMotionError = readMotionFinding(routed);
     assert.deepEqual(
-      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
       ["affordance", "prop", "pole", 3],
     );
   });
@@ -6805,7 +6805,7 @@ describe("base travel", () => {
     assert.equal(routed.value, null);
     const finding: IAutoMovieMotionError = readMotionFinding(routed);
     assert.deepEqual(
-      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
       ["participant", "performer", "absent", 3],
     );
   });
@@ -7195,7 +7195,7 @@ describe("base travel", () => {
       assert.equal(missing.value, null);
       const finding: IAutoMovieMotionError = readMotionFinding(missing);
       assert.deepEqual(
-        [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+        [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
         ["affordance", "prop", "deck", context.offset],
         `a ${field} the stage lacks reports the missing required prop at entry`,
       );

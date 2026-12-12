@@ -43,6 +43,6 @@ test("reads the partner and locates absent performers at the authored role", asy
       reader({ ...context, performer: (): never => { throw nested; } }, "bearer", "ben"),
     (thrown: unknown): boolean => thrown === nested,
   );
-  assert.equal(refusal.location.subject, "absent");
-  assert.equal(refusal.location.filmTime, context.offset);
+  assert.equal(refusal.location?.subject, "absent");
+  assert.equal(refusal.location?.filmTime, context.offset);
 });

@@ -30,7 +30,7 @@ import { fromClock as humanPhysicsFromClock } from "../../law/human-physics/from
 import { prepareDuring as humanPhysicsPrepareDuring } from "../../law/human-physics/prepareDuring";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../../phase-clock/motionClock";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { prepareHumanFrameLocal } from "../../reference-frames/prepareHumanFrameLocal";
 import { humanBaseStill } from "../../stance-preparation/humanBaseStill";
 import type { IFloorEntryStart } from "../IFloorEntryStart";
@@ -89,10 +89,9 @@ export function motionHumanCrawl(
   );
   if (!count.success) return count;
   const cycles = count.value;
-  const modifiers: IAutoMovieMotionManner.IModifiers = motionManner(
-    context,
-    context.params.manner,
-  );
+  const timingManner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+  if (!timingManner.success) return timingManner;
+  const modifiers: IAutoMovieMotionManner.IModifiers = timingManner.value;
 
   // Entered on the knees or crouched over the hands, the crawl measures
   // from a stance over the entry's hips and gets down from the entry.

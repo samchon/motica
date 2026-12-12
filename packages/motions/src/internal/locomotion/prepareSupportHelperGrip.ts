@@ -10,6 +10,8 @@ import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieHumanLimbGoal,
   IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPerformerReader,
@@ -19,6 +21,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import type { IPrepareSupportHelperGripArm as IArm } from "./IPrepareSupportHelperGripArm";
 import type { SupportHelperFollow } from "./SupportHelperFollow";
 import type { SupportHelperRead } from "./SupportHelperRead";
@@ -32,20 +35,21 @@ export function prepareSupportHelperGrip(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IParams>,
   contacts: readonly IAutoMovieMotionHumanContactWindow[],
   duration: number,
-): SupportHelperFollow | undefined {
+): IAutoMovieResult<SupportHelperFollow | undefined, IAutoMovieMotionError, null> {
   const assist: IAutoMovieMotionHumanSupport.IParams["assist"] =
     context.params.assist;
-  if (assist?.role !== "helper") return undefined;
+  if (assist?.role !== "helper") return { success: true, value: undefined };
   const grip: IAutoMovieMotionHumanContactWindow | undefined = contacts.find(
     (w: IAutoMovieMotionHumanContactWindow): boolean =>
       w.kind === "grip" &&
       w.support.kind === "person" &&
       w.support.subject === assist.partner,
   );
-  if (grip === undefined) return undefined;
-  const partner: IAutoMovieMotionHumanPerformerReader = context.performer(
-    assist.partner,
-  );
+  if (grip === undefined) return { success: true, value: undefined };
+  const start: number = grip.start * duration;
+  const bound: ReturnType<typeof readHumanPerformerBinding> = readHumanPerformerBinding(context, assist.partner, start);
+  if (!bound.success) return bound;
+  const partner: IAutoMovieMotionHumanPerformerReader = bound.value;
   const region: AutoMovieHumanoidRegion =
     assist.hand === "left" ? "palmLeft" : "palmRight";
   const own: IAutoMovieHumanoidSurfaces.IFrame =
@@ -79,7 +83,6 @@ export function prepareSupportHelperGrip(
             limbs: { ...posture.limbs, rightArm: goal },
           }),
         };
-  const start: number = grip.start * duration;
   const end: number = grip.end * duration;
   // The grip's last second is read where it is the sequence's own.
   const closes: boolean = end >= duration;
@@ -102,8 +105,9 @@ export function prepareSupportHelperGrip(
     );
     return written(posture, { ...goal, point: wrist });
   };
-  return (channels?: readonly AutoMovieMotionHumanChannel[]): SupportHelperRead =>
+  const follow: SupportHelperFollow = (channels?: readonly AutoMovieMotionHumanChannel[]): SupportHelperRead =>
     channels === undefined || channels.includes(limb)
       ? read
-      : (posture) => posture;
+      : (posture: IAutoMovieMotionHumanPosture): IAutoMovieMotionHumanPosture => posture;
+  return { ...bound, value: follow };
 }

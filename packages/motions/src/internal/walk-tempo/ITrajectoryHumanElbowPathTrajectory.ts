@@ -40,8 +40,7 @@ export interface ITrajectoryHumanElbowPathTrajectory<Knot> {
   first(): Knot;
 
   /**
-   * A knot fitted continuing the one before it; it throws
-   * `HumanLimbVanishedRefusal` where an arm's admitted arc vanishes.
+   * A knot continuing the previous arm and its admitted swivel arc.
    */
   next(index: number, before: Knot): Knot;
 

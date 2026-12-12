@@ -46,7 +46,7 @@ test("keeps the missing support and the other foot's invalid bearing", async ():
     "prop", "contacts[1].effector.point",
   ]);
   assert.equal(result.errors[0]?.value, "cart");
-  assert.equal(result.errors[0]?.location.filmTime, 5);
+  assert.equal(result.errors[0]?.location?.filmTime, 5);
 });
 
 describe("AutoMovieMotionHumanBase.support instep", () => {

@@ -58,6 +58,7 @@ test("retains a completed hold before the first bad station sample", async (): P
   assert.equal(planned.success, false);
   const finding: IAutoMovieMotionError = readMotionFinding(planned);
   assert.deepEqual([finding.kind, finding.axis], ["reach", "stances"]);
+  assert.ok(finding.location);
   assert.ok(Math.abs(finding.location.filmTime! - (4.5 + 1 / 60)) < 1e-9);
   assert.ok(finding.location.point);
   assert.ok(Number.isFinite(finding.location.point.x));

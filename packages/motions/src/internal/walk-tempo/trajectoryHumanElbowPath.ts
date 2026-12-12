@@ -1,13 +1,14 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmTrajectory,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanArmObservationLimbs } from "../arm-observation/prepareHumanArmObservationLimbs";
 import { humanArmPlannedPlanned } from "../arm-pose-planning/humanArmPlannedPlanned";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { ITrajectoryHumanElbowPathProps } from "./ITrajectoryHumanElbowPathProps";
 import { trajectoryHumanElbowPathSide } from "./trajectoryHumanElbowPathSide";
 
@@ -17,7 +18,7 @@ import { trajectoryHumanElbowPathSide } from "./trajectoryHumanElbowPathSide";
  *
  * A trajectory that continues an arm's swivel from one instant to the next keeps it
  * on one elbow path: where the arc of swivels that takes the hand's asked turn
- * vanishes while another path takes it (`HumanLimbVanishedRefusal`), no
+ * vanishes while another path takes it (`readHumanLimbFit`), no
  * continuation reaches the other path, and a jump between two frames would
  * swing the elbow across in no time. The hand's change is planned instead as
  * one hold over the stretch, from the arm the trajectory had at the stretch's start
@@ -32,7 +33,7 @@ import { trajectoryHumanElbowPathSide } from "./trajectoryHumanElbowPathSide";
  */
 export function trajectoryHumanElbowPath(
   props: ITrajectoryHumanElbowPathProps,
-): IAutoMovieMotionHumanArmTrajectory.Played {
+): IAutoMovieResult<IAutoMovieMotionHumanArmTrajectory.Played, IAutoMovieMotionError, null> {
   const { body, limb, times, instants, posture, rest, hold } = props;
   const side: AutoMovieHumanSide = trajectoryHumanElbowPathSide(limb);
   const left: boolean = side === "left";
@@ -72,5 +73,5 @@ export function trajectoryHumanElbowPath(
     ],
     without,
   );
-  return requireHumanValidation(played)[0]!;
+  return played.success ? { ...played, value: played.value[0]! } : played;
 }

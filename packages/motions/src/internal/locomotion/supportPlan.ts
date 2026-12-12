@@ -132,11 +132,19 @@ export function supportPlan(
         contact.part === part,
     );
   }
-  const follow: SupportHelperFollow | undefined = prepareSupportHelperGrip(
+  const helper: ReturnType<typeof prepareSupportHelperGrip> = prepareSupportHelperGrip(
     context,
     contacts,
     duration,
   );
+
+  if (!helper.success)
+    return {
+      ...helper,
+      ...notices,
+      errors: [...(failure?.errors ?? []), ...helper.errors],
+    };
+  const follow: SupportHelperFollow | undefined = helper.value;
 
   // A trajectory's level feet stay flat on their fixture at the keys and
   // through every interval that holds them at both ends.

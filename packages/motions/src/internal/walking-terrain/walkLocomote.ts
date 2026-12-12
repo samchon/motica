@@ -43,7 +43,7 @@ import { walkStationCadenced } from "../locomotion/walkStationCadenced";
 import { walkStationResolve } from "../locomotion/walkStationResolve";
 import { finishWalkStation } from "../locomotion/finishWalkStation";
 import { walkWindows } from "../locomotion/walkWindows";
-import { motionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
 import { prepareHumanTravelAvoidance } from "../travel-clearance/prepareHumanTravelAvoidance";
 import type { IWalkFootEnd } from "../walk-foot-contacts/IWalkFootEnd";
 import { walkSwing } from "../walk-foot-contacts/walkSwing";
@@ -97,10 +97,9 @@ export function walkLocomote(
   // The manner's gait factors: its step and swing scale the authored step
   // and arm swing, and its tempo divides the speed at that step, so a weary
   // walk is slower in cadence as well as shorter in step.
-  const manner: IAutoMovieMotionManner.IModifiers = motionManner(
-    resolved,
-    resolved.params.manner,
-  );
+  const timingManner: ReturnType<typeof readMotionManner> = readMotionManner(resolved, resolved.params.manner);
+  if (!timingManner.success) return finishWalkStation(stationed, span, timingManner);
+  const manner: IAutoMovieMotionManner.IModifiers = timingManner.value;
   const speed: number =
     Math.sqrt(froude * AutoMovieEngineGravity.STANDARD * l) / manner.tempo;
   const avoidance: ReturnType<typeof prepareHumanTravelAvoidance<typeof resolved.params>> | undefined =

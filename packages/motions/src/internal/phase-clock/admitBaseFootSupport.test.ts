@@ -41,7 +41,7 @@ test("reports the absent footrest at the start of the retimed stance", (): void 
   assert.equal(result.value, null);
   assert.equal(finding.axis, "prop");
   assert.equal(finding.value, "footrest");
-  assert.equal(finding.location.filmTime, 3);
+  assert.equal(finding.location?.filmTime, 3);
 });
 
 test("refuses a prop that moves as an affordance under the support", () => {

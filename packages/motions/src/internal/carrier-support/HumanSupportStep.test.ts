@@ -62,7 +62,7 @@ for (const end of ["from", "onto"] as const)
     assert.equal(step.value, null);
     const finding: IAutoMovieMotionError = readMotionFinding(step);
     assert.deepEqual(
-      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
       ["affordance", "prop", "tread", 4],
     );
   });

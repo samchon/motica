@@ -357,12 +357,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The seat and the manner.
-   * @returns The lengths.
+   * @returns The timing or a manner finding with no usable duration.
    */
   export function measureSit(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureSit,
-  ): IAutoMovieMotionHumanBase.ISitMeasure {
+  ): ReturnType<typeof humanSeatingMeasure> {
     return humanSeatingMeasure(context, props);
   }
 
@@ -405,12 +405,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The manner.
-   * @returns The lengths.
+   * @returns The timing or a manner finding with no usable duration.
    */
   export function measureRise(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureManner,
-  ): IAutoMovieMotionHumanBase.IRiseMeasure {
+  ): ReturnType<typeof baseMeasureRise> {
     return baseMeasureRise(context, props);
   }
 
@@ -478,12 +478,12 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The knees and the manner.
    * @returns The descent seconds and the leading and trailing contact shares.
-   * @throws {Error} `parameter` for an inadmissible manner.
+   * An inadmissible manner returns a parameter finding and no timing.
    */
   export function measureKneel(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureKneel,
-  ): IAutoMovieMotionHumanBase.IKneelMeasure {
+  ): ReturnType<typeof measureBaseKneel> {
     return measureBaseKneel(context, props);
   }
 

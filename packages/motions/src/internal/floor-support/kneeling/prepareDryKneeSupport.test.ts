@@ -41,7 +41,7 @@ describe("prepareDryKneeSupport", () => {
     assert.equal(result.value, null);
     assert.equal(finding.axis, "prop");
     assert.equal(finding.value, "pad");
-    assert.equal(finding.location.filmTime, 2.5);
+    assert.equal(finding.location?.filmTime, 2.5);
   });
   test("projects only each bearing side's knee and ankle to classify its windows", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");

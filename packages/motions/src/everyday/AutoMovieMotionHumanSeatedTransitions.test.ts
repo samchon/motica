@@ -66,7 +66,7 @@ describe("everyday seated transitions plan", () => {
       assert.equal(planned.value, null);
       const finding: IAutoMovieMotionError = readMotionFinding(planned);
       assert.deepEqual(
-        [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+        [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
         ["parameter", "phases[0].length", -0.25, 3],
       );
     }
@@ -299,7 +299,7 @@ describe("everyday seated transitions plan", () => {
     );
     assert.ok(
       nclose(
-        AutoMovieMotionHumanBase.measureSit(raisedEntry, { seat: raised }).descent,
+        requireMotionValue(AutoMovieMotionHumanBase.measureSit(raisedEntry, { seat: raised })).descent,
         2,
       ),
     );
@@ -348,7 +348,7 @@ describe("everyday seated transitions plan", () => {
         });
       if (row.carrier === undefined) {
         const measured: IAutoMovieMotionHumanBase.ISitMeasure =
-          AutoMovieMotionHumanBase.measureSit(context, row.params);
+          requireMotionValue(AutoMovieMotionHumanBase.measureSit(context, row.params));
         assert.ok(
           nclose(measured.descent, row.seated),
           `chair's floor-relative descent: expected ${row.seated} s, received ${measured.descent} s`,

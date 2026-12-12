@@ -10,7 +10,6 @@ import type {
 import { preparePlanNamedVault } from "../body-kinematics/preparePlanNamedVault";
 import { plan as stepOverPlan } from "../body-kinematics/step-over/plan";
 import { prepareHumanFrame } from "../floor-support/crawl/prepareHumanFrame";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { planJump } from "../jump/planJump";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
@@ -39,18 +38,16 @@ export function planNamedCrossing(
 > {
   const request: IAutoMovieMotionHumanCrossing.IParams = context.params;
   if (request.kind === "step") {
-    const prepared: IAutoMovieResult<ReturnType<typeof stepOverPlan>, IAutoMovieMotionError, null> = readHumanValidation(context, (): ReturnType<typeof stepOverPlan> => stepOverPlan({
+    const walked: ReturnType<typeof stepOverPlan> = stepOverPlan({
       ...context,
       params: {
         obstacle: request.obstacle,
         ...(request.lead === undefined ? {} : { lead: request.lead }),
         ...(request.onto === undefined ? {} : { onto: request.onto }),
       },
-    }));
-    if (!prepared.success) return prepared;
-    const walked: ReturnType<typeof stepOverPlan> = prepared.value;
-    if (!walked.success) return withContactWarnings(walked, prepared);
-    return withContactWarnings(checkedPlan(walked.value, [request.obstacle], walked), prepared);
+    });
+    if (!walked.success) return walked;
+    return checkedPlan(walked.value, [request.obstacle], walked);
   }
   if (request.kind === "vault")
     return preparePlanNamedVault(context, crossingFrame())(request.over, request.hand ?? "left");

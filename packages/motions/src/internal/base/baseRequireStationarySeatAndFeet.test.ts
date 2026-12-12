@@ -51,7 +51,7 @@ for (const operation of ["hold", "shift"] as const)
     assert.equal(result.value, null);
     assert.equal(finding.axis, "prop");
     assert.equal(finding.value, "chair");
-    assert.equal(finding.location.filmTime, 1);
+    assert.equal(finding.location?.filmTime, 1);
   });
 
 /** A context entered at 1 s whose props rest until `until`, counting reads. */

@@ -89,7 +89,6 @@ import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixtur
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
-import { createHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Called steps close on the first heel strike after the station arrives.
@@ -1178,7 +1177,7 @@ describe("step climb", () => {
     assert.equal(planned.value, null);
     const finding: IAutoMovieMotionError = readMotionFinding(planned);
     assert.deepEqual(
-      [finding.kind, finding.axis, finding.value, finding.location.filmTime],
+      [finding.kind, finding.axis, finding.value, finding.location?.filmTime],
       ["affordance", "prop", "escalator", 7],
     );
   });
@@ -3083,19 +3082,8 @@ describe("step over", () => {
     assert.ok(!beyond.success && beyond.value === null);
     assert.deepEqual([beyond.errors[0]?.kind, beyond.errors[0]?.axis], ["reach", "obstacle"], "the kerb is beyond one leg length");
     const missing: ReturnType<typeof AutoMovieMotionHumanStep.measureOver> = AutoMovieMotionHumanStep.measureOver(
-        {
-          ...context,
-          prop: (subject: string): never => {
-            throw createHumanMotionAbort({
-              kind: "affordance",
-              axis: "prop",
-              value: subject,
-              reason: "the fixture has no such prop",
-              fix: "add the obstacle",
-            });
-          },
-        },
-        { obstacle: "missing" },
+      context,
+      { obstacle: "missing" },
     );
     assert.equal(missing.success, false);
     assert.equal(missing.value, null);

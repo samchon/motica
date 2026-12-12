@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -28,9 +29,9 @@ export function admitBaseFootSupport(
 ): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   if (support.kind === "ground") return { success: true, value: undefined };
   if (support.kind === "prop") {
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(
-      support.subject,
-    );
+    const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, support.subject);
+    if (!bound.success) return bound;
+    const reader: IAutoMovieMotionHumanPropReader = bound.value;
     const { motion, point, poseAt, mounted, worn, held } = reader.prop;
     const fixed: boolean =
       reader.restsThrough?.(context.offset + end) ??

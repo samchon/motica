@@ -10,6 +10,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import { humanGap } from "../approach-placement/humanGap";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import { WALK_APPROACH_CLEARANCE } from "./WALK_APPROACH_CLEARANCE";
@@ -52,8 +53,10 @@ export function planWalkApproach(
     context.prepareAim(target)(context.offset);
   if (!aim.success) return aim;
   const aimed: IAutoMovieMotionHumanApproach.IAim = aim.value;
-  const participant: IAutoMovieMotionHumanPerformerReader | undefined =
-    target.kind === "person" ? context.performer(target.subject) : undefined;
+  const bound: ReturnType<typeof readHumanPerformerBinding> | undefined =
+    target.kind === "person" ? readHumanPerformerBinding(context, target.subject) : undefined;
+  if (bound?.success === false) return withContactWarnings(bound, aim);
+  const participant: IAutoMovieMotionHumanPerformerReader | undefined = bound?.value;
   const measured: ReturnType<typeof humanGap> = humanGap(
     context.params.at ?? "personal",
     context.body.measure,

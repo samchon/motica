@@ -4,6 +4,7 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
@@ -93,9 +94,14 @@ export function prepareDryKneeSupport(
       }
       if (support.kind !== "prop" || support.point === undefined)
         return undefined;
+      const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, support.subject, start);
+      if (!bound.success) {
+        errors.push(...bound.errors);
+        return undefined;
+      }
       const site: IHumanPreparedMaterialContactSite | undefined =
         prepareHumanMaterialContact(
-          context.prop(support.subject),
+          bound.value,
           support.point,
         )(context.offset);
       if (site === undefined) return undefined;

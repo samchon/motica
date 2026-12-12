@@ -1,10 +1,11 @@
 import type {
-  IAutoMovieMotionHumanArmTrajectory,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
-import { HumanLimbVanishedRefusal } from "../limb-chain-placement/HumanLimbVanishedRefusal";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { ITrajectoryHumanElbowPathStretch } from "./ITrajectoryHumanElbowPathStretch";
 import type { ITrajectoryHumanElbowPathTrajectory } from "./ITrajectoryHumanElbowPathTrajectory";
 import type { TrajectoryHumanElbowPathLimb } from "./TrajectoryHumanElbowPathLimb";
@@ -19,7 +20,7 @@ import { trajectoryHumanElbowPath } from "./trajectoryHumanElbowPath";
  * A continued trajectory's knots, each fitted continuing the one before.
  *
  * Where an arm's admitted arc vanishes while another elbow path takes the
- * hand's turn (`HumanLimbVanishedRefusal`), the arm's change of path over the
+ * hand's turn (`readHumanLimbFit`), the arm's change of path over the
  * stretch about the knot (`stretch`) is planned by the trajectory planner
  * (`trajectoryHumanElbowPath`) from the arm and seed the stretch starts with,
  * and the stretch's knots are laid on the planned arm. The one handling every
@@ -27,23 +28,31 @@ import { trajectoryHumanElbowPath } from "./trajectoryHumanElbowPath";
  * `AutoMovieMotionHumanArmChain`, the performance's anchor trajectory).
  *
  * @param trajectory The trajectory's instants, fits and readings.
- * @returns The knots, one per instant.
- * @throws When no trajectory meets the planner's constraints, or a fit
- *   refuses for another cause.
+ * @returns The knots through the last admitted instant and any findings.
  */
-export function trajectoryHumanElbowPathLaid<Knot>(trajectory: ITrajectoryHumanElbowPathTrajectory<Knot>): Knot[] {
+export function trajectoryHumanElbowPathLaid<Knot>(
+  trajectory: ITrajectoryHumanElbowPathTrajectory<Knot>,
+): IAutoMovieResult<Knot[], IAutoMovieMotionError> {
   const { body, times, instants } = trajectory;
   // Whether each knot is an instant of the plan's.
   const stops: readonly boolean[] = times.map((t: number): boolean =>
     instants.includes(t),
   );
   const out: Knot[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   for (let i: number = 0; i < times.length; ++i) {
-    try {
-      out.push(i === 0 ? trajectory.first() : trajectory.next(i, out[i - 1]!));
-    } catch (error: unknown) {
-      if (i === 0 || !(error instanceof HumanLimbVanishedRefusal)) throw error;
-      const limb: TrajectoryHumanElbowPathLimb = error.value as TrajectoryHumanElbowPathLimb;
+    const fit: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
+      undefined, (): Knot => i === 0 ? trajectory.first() : trajectory.next(i, out[i - 1]!),
+    );
+    if (fit.warnings !== undefined) warnings.push(...fit.warnings);
+    if (fit.success) {
+      out.push(fit.value);
+    } else {
+      const error: IAutoMovieMotionError | undefined = fit.errors[0];
+      if (i === 0 || fit.errors.length !== 1 || error?.kind !== "reach" ||
+          error.axis !== "rotation" || (error.value !== "leftArm" && error.value !== "rightArm"))
+        return { success: false, value: out, errors: fit.errors, warnings };
+      const limb: TrajectoryHumanElbowPathLimb = error.value;
       const { from, to }: ITrajectoryHumanElbowPathStretch = prepareTrajectoryHumanElbowPathStretch(
         stops,
         (k: number): boolean => {
@@ -59,7 +68,7 @@ export function trajectoryHumanElbowPathLaid<Knot>(trajectory: ITrajectoryHumanE
         out[from]!,
         limb,
       );
-      const played: IAutoMovieMotionHumanArmTrajectory.Played =
+      const played: ReturnType<typeof trajectoryHumanElbowPath> =
         trajectoryHumanElbowPath({
           body,
           limb,
@@ -72,11 +81,19 @@ export function trajectoryHumanElbowPathLaid<Knot>(trajectory: ITrajectoryHumanE
           rest: trajectory.arm(out[from]!, from, limb),
           ...(hold === undefined ? {} : { hold }),
         });
+      if (played.warnings !== undefined) warnings.push(...played.warnings);
+      if (!played.success) return { ...played, value: out, warnings };
       out.length = from + 1;
-      for (let k: number = from + 1; k <= to; ++k)
-        out.push(trajectory.planned(k, out[k - 1]!, limb, played(times[k]!)));
+      for (let k: number = from + 1; k <= to; ++k) {
+        const replacement: ReturnType<typeof readHumanValidation<Knot>> = readHumanValidation(
+          undefined, (): Knot => trajectory.planned(k, out[k - 1]!, limb, played.value(times[k]!)),
+        );
+        if (replacement.warnings !== undefined) warnings.push(...replacement.warnings);
+        if (!replacement.success) return { ...replacement, value: out, warnings };
+        out.push(replacement.value);
+      }
       i = to;
     }
   }
-  return out;
+  return warnings.length === 0 ? { success: true, value: out } : { success: true, value: out, warnings };
 }

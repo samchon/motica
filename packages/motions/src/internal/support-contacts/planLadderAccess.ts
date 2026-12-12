@@ -207,9 +207,9 @@ export function planLadderAccess(
       "the performer is outside the standing approach to this route",
     );
 
-  const ladderProp: IAutoMovieMotionHumanPropReader = context.prop(
-    context.params.ladder,
-  );
+  const ladderBinding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, context.params.ladder);
+  if (!ladderBinding.success) return ladderBinding;
+  const ladderProp: IAutoMovieMotionHumanPropReader = ladderBinding.value;
   if (
     ladderProp.prop.motion !== undefined ||
     ladderProp.prop.hasArticulations === true

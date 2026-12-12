@@ -19,7 +19,7 @@ import { HUMAN_ARM_TRAJECTORY_STEP } from "../arm-trajectory/HUMAN_ARM_TRAJECTOR
 import type { HumanArmSwingAngles } from "../arm-trajectory/swing/HumanArmSwingAngles";
 import { prepareLowerHumanPosture } from "../body-kinematics/prepareLowerHumanPosture";
 import { prepareRangeSteppingFootPitch } from "../locomotion/prepareRangeSteppingFootPitch";
-import { motionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
 import { prepareHumanSampledTrajectory } from "../posture-curves/sampling/prepareHumanSampledTrajectory";
 import type { IFitJumpAbsorptionPath } from "./IFitJumpAbsorptionPath";
 import type { IJumpAirborneShape } from "./IJumpAirborneShape";
@@ -89,7 +89,9 @@ export function jumpPhases(
     land,
   }: IJumpPhasesScope = scope;
   // A manner retimes what the performer does, not the flight gravity fixes.
-  const tempo: number = motionManner(context, context.params.manner).tempo;
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+  if (!manner.success) return manner;
+  const tempo: number = manner.value.tempo;
   const P: number = PUSH * tempo;
   const absorb: number = ABSORB * tempo;
   const rising: number = RISE * tempo;

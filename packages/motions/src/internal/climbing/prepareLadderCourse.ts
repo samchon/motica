@@ -1,4 +1,5 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -51,7 +52,9 @@ export function prepareLadderCourse(
   if (!base.success) return base;
   const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
   if (!planted.success) return planted;
-  const prop: IAutoMovieMotionHumanPropReader = context.prop(subject);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!binding.success) return binding;
+  const prop: IAutoMovieMotionHumanPropReader = binding.value;
   const { motion, point, poseAt, hasArticulations, mounted, worn, held }: typeof prop.prop = prop.prop;
   if (
     motion !== undefined || point !== undefined || poseAt !== undefined ||

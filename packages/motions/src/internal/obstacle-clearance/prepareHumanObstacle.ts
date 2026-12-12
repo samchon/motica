@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
@@ -12,7 +14,8 @@ import type {
 
 import type { PrepareHumanObstacleOfContext as OfContext } from "./PrepareHumanObstacleOfContext";
 import type { IObstacle as IHumanObstacleObstacle } from "./human-obstacle/IObstacle";
-import { createHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * The obstacle a prop is, where the action starts.
@@ -21,21 +24,22 @@ import { createHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-
  * @returns For where the performer stands, world metres (from behind the
  * edge's face the near side is the top's far edge), the near side, the height
  * and the depth.
- * When the prop declares no edge or top, no depth, or a
- * non-positive height or depth.
+ * Missing props, edges and dimensions or non-positive dimensions leave no reader.
  */
 export function prepareHumanObstacle(
   context: Pick<IAutoMovieMotionHumanActionContext, OfContext>,
   subject: string,
-): (from?: IAutoMovieVector3) => IHumanObstacleObstacle {
-  const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
+): IAutoMovieResult<(from?: IAutoMovieVector3) => IHumanObstacleObstacle, IAutoMovieMotionError, null> {
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!bound.success) return bound;
+  const read: IAutoMovieMotionHumanPropReader = bound.value;
   const affordances: readonly IAutoMovieAffordance[] =
     read.prop.affordances ?? [];
   function find(id: string): IAutoMovieAffordance | undefined {
     return affordances.find((a: IAutoMovieAffordance): boolean => a.id === id);
   }
-  function refuse(reason: string): HumanMotionAbort {
-    return createHumanMotionAbort({
+  function refuse(reason: string): ReturnType<typeof humanValidationFailure> {
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "obstacle",
       value: subject,
@@ -45,15 +49,15 @@ export function prepareHumanObstacle(
       },
       reason,
       fix: "step over a kerb or a hurdle, whose edge and depth their contacts declare (AutoMovieArchetypeKerb.create, AutoMovieArchetypeHurdle.create)",
-    });
+    }]);
   }
   const edge: IAutoMovieAffordance | undefined = find("edge") ?? find("top");
   if (edge === undefined)
-    throw refuse(`${subject} declares no edge or top to step over`);
+    return refuse(`${subject} declares no edge or top to step over`);
   const depth: number | undefined =
     edge.id === "edge" ? find("top")?.depth : find("bar")?.aperture;
   if (depth === undefined)
-    throw refuse(`${subject} declares no depth behind its ${edge.id}`);
+    return refuse(`${subject} declares no depth behind its ${edge.id}`);
   const frame: IAutoMovieRigidTransform = read.frame(context.offset);
   const near: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     frame.position,
@@ -64,7 +68,7 @@ export function prepareHumanObstacle(
   );
   const height: number = near.y - frame.position.y;
   if (height <= 0 || depth <= 0)
-    throw refuse(
+    return refuse(
       `${subject} stands ${height.toFixed(3)} m high and ${depth.toFixed(3)} m deep; an obstacle has a positive height and depth`,
     );
   // The near side is whichever of the edge and the top's far side, a depth
@@ -83,7 +87,7 @@ export function prepareHumanObstacle(
     near,
     AutoMovieEngineVector3.scale(across, depth),
   );
-  return (from?: IAutoMovieVector3): IHumanObstacleObstacle => {
+  return { ...bound, value: (from?: IAutoMovieVector3): IHumanObstacleObstacle => {
     const side: IAutoMovieVector3 =
       from !== undefined &&
       Math.abs(
@@ -105,5 +109,5 @@ export function prepareHumanObstacle(
       height,
       depth,
     };
-  };
+  } };
 }

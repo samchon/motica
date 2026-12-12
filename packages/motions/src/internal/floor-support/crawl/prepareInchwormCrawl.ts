@@ -16,7 +16,7 @@ import type {
 
 import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHumanBase";
 import { standQuietKey } from "../../locomotion/standQuietKey";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import type { IFloorEntryStart } from "../IFloorEntryStart";
 import { prepareFloorEntryReference } from "../prepareFloorEntryReference";
 import type { ICrawlChain } from "./ICrawlChain";
@@ -56,10 +56,9 @@ export function prepareInchwormCrawl(
     return createHumanRangeRefusal("count", requested, {
       kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
     }, refuseHumanMotion);
-  const modifiers: IAutoMovieMotionManner.IModifiers = motionManner(
-    context,
-    context.params.manner,
-  );
+  const timingManner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+  if (!timingManner.success) return timingManner;
+  const modifiers: IAutoMovieMotionManner.IModifiers = timingManner.value;
 
   // The reaches are measured from a stance over the entry's feet, so an
   // inchworm entered crouched or on the knees walks from where it is.

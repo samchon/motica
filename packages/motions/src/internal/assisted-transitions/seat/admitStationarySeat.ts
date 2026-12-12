@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -16,15 +17,12 @@ export function admitStationarySeat(
   for (const { part, support } of context.entry.supports) {
     if (part !== "seat" && part !== "leftFoot" && part !== "rightFoot")
       continue;
-    if (support.kind === "person" || (support.kind === "prop" && !check(support.subject)))
-      return refuse(support.subject);
-  }
-  return { success: true, value: end };
-
-  function check(subject: string): boolean {
-    if (checked.has(subject)) return true;
-    checked.add(subject);
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(subject);
+    if (support.kind === "person") return refuse(support.subject);
+    if (support.kind !== "prop" || checked.has(support.subject)) continue;
+    checked.add(support.subject);
+    const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, support.subject);
+    if (!bound.success) return bound;
+    const reader: IAutoMovieMotionHumanPropReader = bound.value;
     const rests: boolean =
       reader.restsThrough?.(context.offset + end) ??
       (reader.prop.motion === undefined &&
@@ -33,8 +31,10 @@ export function admitStationarySeat(
         reader.prop.mounted === undefined &&
         reader.prop.worn === undefined &&
         reader.prop.held === undefined);
-    return rests;
+    if (!rests) return refuse(support.subject);
   }
+  return { success: true, value: end };
+
   function refuse(subject: string): ReturnType<typeof refuseHumanMotion> {
     return refuseHumanMotion({
       kind: "affordance",
