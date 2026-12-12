@@ -4,11 +4,13 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -16,6 +18,7 @@ import { HUMAN_ARM_TRAJECTORY_STEP } from "../../arm-trajectory/HUMAN_ARM_TRAJEC
 import { HUMAN_BALANCE_TOLERANCE } from "../../balance-authoring/HUMAN_BALANCE_TOLERANCE";
 import { prepareHumanBalanceSupport } from "../../balance-reading/prepareHumanBalanceSupport";
 import { prepareHumanTrunkBalance } from "../../body-kinematics/prepareHumanTrunkBalance";
+import type { Balance } from "../../body-kinematics/prepare-human-trunk-balance/Balance";
 import { humanFrameForward } from "../../floor-support/crawl/humanFrameForward";
 import type { SupportOffset as HumanPhysicsSupportOffset } from "../../law/human-physics/SupportOffset";
 import { prepareSupportOffset } from "../../law/human-physics/prepareSupportOffset";
@@ -45,9 +48,11 @@ export function operateCorrection(
   clock: IAutoMovieMotionClock,
   duration: number,
   reachLean: IAutoMovieMotionHumanPrimitive | undefined,
-): IAutoMovieMotionHumanPrimitive {
-  const trunk: ReturnType<typeof prepareHumanTrunkBalance> | undefined =
+): IAutoMovieResult<IAutoMovieMotionHumanPrimitive, IAutoMovieMotionError, null> {
+  const prepared: ReturnType<typeof prepareHumanTrunkBalance> | undefined =
     window.by === "trunk" ? prepareHumanTrunkBalance(body) : undefined;
+  if (prepared?.success === false) return prepared;
+  const trunk: Balance | undefined = prepared?.value;
   const support: ReturnType<typeof prepareHumanBalanceSupport> | undefined =
     window.by === "trunk" ? undefined : prepareHumanBalanceSupport(body);
   const weightAt: ReturnType<typeof prepareWeightAt> =
@@ -95,7 +100,7 @@ export function operateCorrection(
         step: HUMAN_ARM_TRAJECTORY_STEP,
       },
     );
-  return {
+  const value: IAutoMovieMotionHumanPrimitive = {
     ...reachLean,
     channels: reachLean?.channels ?? [window.by === "trunk" ? "trunk" : "root"],
     start: reachLean?.start ?? Math.max(0, window.start),
@@ -111,4 +116,5 @@ export function operateCorrection(
         t,
       ),
   };
+  return { ...prepared, success: true, value };
 }

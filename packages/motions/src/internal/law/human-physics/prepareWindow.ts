@@ -21,7 +21,7 @@ export function prepareWindow(
   timing: IHumanPhysicsTiming,
   resolve: IAutoMovieMotionHumanActionContext.Instant | undefined,
   clockEvents?: () => readonly IAutoMovieMotionEvent[],
-): IAutoMovieResult<IAutoMovieMotionHumanBalance.Window, IAutoMovieMotionError> {
+): IAutoMovieResult<IAutoMovieMotionHumanBalance.Window, IAutoMovieMotionError, null> {
   if (active === null || active.weight === 0) return { success: true, value: null };
   const opening = HumanPhysicsActionSecond(active.from, "from", offset, timing, resolve);
   if (!opening.success) return opening;

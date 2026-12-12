@@ -80,7 +80,7 @@ export function gesturePlanned(
   // A bow: the trunk pitched about the hips by the transport's share of its
   // depth, the hips moved back by the balance shift solved at the deepest
   // pitch and scaled by the pitch's sine in between (`humanTrunkPoseBow`).
-  const bowing: IAutoMovieMotionHumanPrimitive | undefined =
+  const bow: ReturnType<typeof humanTrunkPoseBow> | undefined =
     p.kind === "bow"
       ? humanTrunkPoseBow(
           {
@@ -94,6 +94,8 @@ export function gesturePlanned(
           window,
         )
       : undefined;
+  if (bow?.success === false) return bow;
+  const bowing: IAutoMovieMotionHumanPrimitive | undefined = bow?.value;
   // What the kind, the cycles and the extent fix, once.
   const add: ReturnType<typeof gestureJointsPrepareAdd> | undefined =
     direct.length === 0
@@ -109,17 +111,17 @@ export function gesturePlanned(
   // target was measured for transport before the clock was bound.
   const terminal: ReturnType<NonNullable<typeof scope.aim>> | undefined =
     moving.length === 0 ? undefined : scope.aim?.(context.offset + duration);
-  if (terminal?.success === false) return terminal;
+  if (terminal?.success === false) return withContactWarnings(terminal, bow);
   const finalPoint: IAutoMovieVector3 | undefined = terminal?.value.point;
-  const warnings: IAutoMovieMotionError[] = [...(terminal?.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [...(bow?.warnings ?? []), ...(terminal?.warnings ?? [])];
   const errors: IAutoMovieMotionError[] = [];
   const opened: ReturnType<NonNullable<typeof base.observe>> | undefined =
     base.observe?.(0);
-  if (opened?.success === false) return withContactWarnings(opened, terminal);
+  if (opened?.success === false) return withContactWarnings(opened, bow, terminal);
   warnings.push(...(opened?.warnings ?? []));
   const closed: ReturnType<NonNullable<typeof base.observe>> | undefined =
     base.observe?.(duration);
-  if (closed?.success === false) return withContactWarnings(closed, terminal, opened);
+  if (closed?.success === false) return withContactWarnings(closed, bow, terminal, opened);
   warnings.push(...(closed?.warnings ?? []));
   function target(t: number): IAutoMovieVector3 | undefined {
     if (scope.aim === undefined || t === 0) return undefined;

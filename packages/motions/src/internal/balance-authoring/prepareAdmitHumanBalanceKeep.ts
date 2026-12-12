@@ -10,7 +10,7 @@ import type {
 
 import { HUMAN_BALANCE_RANGE } from "./HUMAN_BALANCE_RANGE";
 import { preparePlacedHumanBalanceCentre } from "./preparePlacedHumanBalanceCentre";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -20,22 +20,19 @@ export function prepareAdmitHumanBalanceKeep(
   context: IAutoMovieMotionHumanActionContext,
   window: IAutoMovieMotionHumanBalanceWindow,
 ): (t: number, posture: IAutoMovieMotionHumanPosture) => IAutoMovieResult<null, IAutoMovieMotionError> {
-  const placedCentre: (
-    posture: IAutoMovieMotionHumanPosture,
-  ) => [IAutoMovieVector3, IAutoMovieVector3[]] = preparePlacedHumanBalanceCentre(
+  const placedCentre: ReturnType<typeof preparePlacedHumanBalanceCentre> = preparePlacedHumanBalanceCentre(
     context,
   );
   return (t: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieResult<null, IAutoMovieMotionError> => {
-    const measured: ReturnType<typeof readHumanValidation<ReturnType<typeof placedCentre>>> =
-      readHumanValidation(context, (): ReturnType<typeof placedCentre> => placedCentre(posture), t);
+    const measured: ReturnType<typeof placedCentre> = placedCentre(posture);
     if (!measured.success) return measured;
-    const [centre, base]: ReturnType<typeof placedCentre> = measured.value;
+    const [centre, base]: [IAutoMovieVector3, IAutoMovieVector3[]] = measured.value;
     const margin: number =
       AutoMovieEngineKinematics.prepareResolveAutoMovieCenterOfMassMargin(base)(
         centre,
       );
     if (margin < -HUMAN_BALANCE_RANGE)
-      return refuseHumanMotion({
+      return withContactWarnings(refuseHumanMotion({
         kind: "base",
         axis: "by",
         value: window.by,
@@ -47,7 +44,7 @@ export function prepareAdmitHumanBalanceKeep(
         },
         reason: `the centre lies ${(-margin).toFixed(3)} m off the support at ${t.toFixed(3)} s, beyond the ${HUMAN_BALANCE_RANGE} m a ${window.by} shift reaches`,
         fix: "step under the load (Step.stance) or reach less",
-      }, context.offset + t, centre);
-    return { success: true, value: null };
+      }, context.offset + t, centre), measured);
+    return { ...measured, value: null };
   };
 }

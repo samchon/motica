@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanLeanInto,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -8,6 +9,8 @@ import type {
  * declares a posture-independent world translation and its borrowed inputs.
  */
 export interface ILeanIntoProps extends IAutoMovieMotionHumanLeanInto.IProps {
+  /** Observe a live reach refusal when a borrowed wrist moves after admission. */
+  notice(finding: IAutoMovieMotionError): void;
   /** Performer and film origin of the operation, for located reach findings. */
   subject?: string;
   offset?: number;

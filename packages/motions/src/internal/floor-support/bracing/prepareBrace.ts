@@ -286,6 +286,7 @@ export function prepareBrace(
         : ["left", "right"],
     );
 
+  if (!adjust.success) return withContactWarnings(adjust, aimed);
   const bodyAt: BraceBodyBodyAt = prepareBraceBody({
     body,
     end,
@@ -297,7 +298,7 @@ export function prepareBrace(
     bearing,
     footAt,
     legsAt,
-    adjust,
+    adjust: adjust.value,
     window,
     swing,
     back,
@@ -310,7 +311,7 @@ export function prepareBrace(
     set,
     requests,
   });
-  if (!written.success) return withContactWarnings(written, aimed);
+  if (!written.success) return withContactWarnings(written, aimed, adjust);
   const arms: typeof written.value = written.value;
   const rear: FootPart = back === "left" ? "leftFoot" : "rightFoot";
   const front: FootPart = back === "left" ? "rightFoot" : "leftFoot";
@@ -352,5 +353,5 @@ export function prepareBrace(
     posture: (t: number): IAutoMovieMotionHumanPosture =>
       arms(held !== undefined && t >= set ? held : bodyAt(t), t),
   };
-  return withContactWarnings({ ...written, value }, aimed);
+  return withContactWarnings({ ...written, value }, aimed, adjust);
 }

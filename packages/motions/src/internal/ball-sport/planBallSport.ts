@@ -51,6 +51,7 @@ import { humanBasePlants } from "../stance-preparation/humanBasePlants";
 import { humanBaseStill } from "../stance-preparation/humanBaseStill";
 import { prepareHumanPlacedGrid } from "../stretching/prepareHumanPlacedGrid";
 import { humanTrunkPoseCrouch } from "../trunk-pose/humanTrunkPoseCrouch";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanTrunkPoseSway } from "../trunk-pose/humanTrunkPoseSway";
 import {
   prepareHumanTrunkPosePivot,
@@ -230,7 +231,7 @@ export function planBallSport(
   function crouch(
     depth: number,
     pitch: number,
-  ): IAutoMovieMotionHumanPrimitive {
+  ): ReturnType<typeof humanTrunkPoseCrouch> {
     return humanTrunkPoseCrouch({
       body,
       standing: entry,
@@ -244,7 +245,13 @@ export function planBallSport(
       pitch,
     });
   }
-  const primitives: IAutoMovieMotionHumanPrimitive[] = [];
+  const lowering: ReturnType<typeof crouch> | undefined = p.kind === "throwIn"
+    ? undefined
+    : p.kind === "dig"
+      ? crouch(0.08, 25)
+      : crouch(0.05, p.kind === "set" ? 5 : 15);
+  if (lowering?.success === false) return withContactWarnings(lowering, manner, phaseResult);
+  const primitives: IAutoMovieMotionHumanPrimitive[] = lowering === undefined ? [] : [lowering.value];
 
   // A throw-in's real ball: its grips and its launch.
   let thrown: ReturnType<typeof throwInRelease>["value"] = undefined;
@@ -262,7 +269,6 @@ export function planBallSport(
       const depth: number = 0.25 * arm * modifiers.extent;
       const phase: number = Math.PI * count;
       primitives.push(
-        crouch(0.05, 15),
         ...humanPlacedArm({
           body,
           side,
@@ -295,7 +301,6 @@ export function planBallSport(
       // hands touch rather than pass into each other.
       const shoulders = prepareHumanPlacedShoulders(body);
       const reach: number = REACH * arm;
-      primitives.push(crouch(0.08, 25));
       for (const side of ["left", "right"] as const) {
         const sign: number = side === "left" ? 1 : -1;
         const pad: IAutoMovieVector3 = {
@@ -345,7 +350,6 @@ export function planBallSport(
       break;
     }
     case "set": {
-      primitives.push(crouch(0.05, 5));
       for (const side of ["left", "right"] as const) {
         const crown = prepareHumanPlacedGrid(body, side, {
           height: "crown",
@@ -397,7 +401,6 @@ export function planBallSport(
       // other and the forearms forward, apart and gripping nothing. The
       // hands stand at the grid's far distance: at its middle one, the
       // crouch's forward lean brought the abdomen onto the forearms.
-      primitives.push(crouch(0.05, 15));
       for (const side of ["left", "right"] as const) {
         const waist = prepareHumanPlacedGrid(body, side, {
           height: "waist",
@@ -536,10 +539,7 @@ export function planBallSport(
     primitives,
     contact: "stroke",
   });
-  const findings: Pick<typeof composed, "warnings"> = phaseResult.warnings === undefined ? {} : {
-    warnings: [...phaseResult.warnings, ...(composed.warnings ?? [])],
-  };
-  if (!composed.success) return { ...composed, ...findings };
+  if (!composed.success) return withContactWarnings(composed, manner, phaseResult, lowering);
   const planned: IAutoMovieMotionHumanActionPlan = { ...composed.value, events: phases.events() };
   const value: IAutoMovieMotionHumanActionPlan = thrown === undefined
     ? planned
@@ -548,5 +548,5 @@ export function planBallSport(
         contacts: [...planned.contacts, ...thrown.contacts],
         launches: [...(planned.launches ?? []), ...thrown.launches],
       };
-  return { ...composed, value, ...findings };
+  return withContactWarnings({ ...composed, value }, manner, phaseResult, lowering);
 }

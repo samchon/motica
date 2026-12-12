@@ -119,6 +119,8 @@ export function prepareHumanBalanceKeep<Instant extends string>(
         ? phase.start < t && t <= phase.end ? weight : 0
         : phase.start <= t && t < phase.end ? weight : 0;
     });
+  if (!grounded.success) return withContactWarnings(grounded, { warnings });
+  warnings.push(...(grounded.warnings ?? []));
   const keys: IHumanChangeKey[] = [];
   for (const key of times) {
     const beneath: IAutoMovieMotionHumanPosture = admitted.get(key.time)!;
@@ -129,7 +131,7 @@ export function prepareHumanBalanceKeep<Instant extends string>(
           operation: "humanBalanceShift",
           command: "AutoMovieMotionHumanBalance.keep",
         });
-        const settled: IAutoMovieMotionHumanPosture = grounded(
+        const settled: IAutoMovieMotionHumanPosture = grounded.value(
           beneath,
           key.time,
           (): IAutoMovieMotionHumanPosture => beneath,

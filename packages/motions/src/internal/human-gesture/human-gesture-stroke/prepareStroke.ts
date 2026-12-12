@@ -38,7 +38,7 @@ import { modifiers as humanEffortModifiers } from "../../human-effort/human-effo
 import { prepareChinLiftTrack } from "../../human-expression/prepareChinLiftTrack";
 import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
 import { declared as humanPhysicsDeclared } from "../../law/human-physics/declared";
-import { prepare as humanPhysicsPrepare } from "../../law/human-physics/prepare";
+import { readBalanceWindow } from "../../law/human-physics/readBalanceWindow";
 import { prepareStand } from "../../locomotion/prepareStand";
 import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
@@ -433,14 +433,15 @@ export function prepareStroke(
       (event: IAutoMovieMotionEvent): boolean =>
         event.name !== "start" && event.name !== "end",
     );
-    const window: IAutoMovieMotionHumanBalance.Window = humanPhysicsPrepare(
+    const balanced: ReturnType<typeof readBalanceWindow> = readBalanceWindow(
       p,
       p.kind === "bow" ? { balance: { by: "hips" } } : {},
       context.offset,
       { end: phases.end, events },
       context.time,
-      context.notice,
     );
+    if (!balanced.success) return balanced;
+    const window: IAutoMovieMotionHumanBalance.Window = balanced.value;
     if (window !== null && p.kind !== "bow")
       return humanValidationFailure(context, [{
         kind: "parameter", axis: "balance.by", value: window.by,
@@ -464,7 +465,7 @@ export function prepareStroke(
         } };
     }
     const supported: ReturnType<typeof under> = under(phases.end, beneath);
-    if (!supported.success) return supported;
+    if (!supported.success) return withContactWarnings(supported, balanced);
     const base: IGestureBase = supported.value;
 
     const direct: readonly AutoMovieHumanoidBone[] = Object.keys(
@@ -509,7 +510,7 @@ export function prepareStroke(
       claimed,
       layered,
     });
-    return withContactWarnings(performed, supported);
+    return withContactWarnings(performed, balanced, supported);
   }
   return { success: true, value: { natural, bind }, ...notices };
 }

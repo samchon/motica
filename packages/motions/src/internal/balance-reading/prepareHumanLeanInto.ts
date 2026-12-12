@@ -23,7 +23,6 @@ import { prepareHumanBalanceShift } from "./prepareHumanBalanceShift";
 import { prepareSameStanding } from "./prepareSameStanding";
 import { samePoint } from "./samePoint";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /*
@@ -241,10 +240,12 @@ export function prepareHumanLeanInto(
               props.wristAt(posture, ratio, weight === 0 ? undefined : t),
               t,
             );
-            // The raw writer follows a borrowed target even when it changes
-            // after preparation. Preserve its reach finding at this boundary.
-            const angle: number = requireHumanValidation(admitted);
-            return placed(tip(posture, weight * angle));
+            for (const warning of admitted.warnings ?? []) props.notice(warning);
+            if (!admitted.success) {
+              for (const finding of admitted.errors) props.notice(finding);
+              return posture;
+            }
+            return placed(tip(posture, weight * admitted.value));
           },
         };
       },

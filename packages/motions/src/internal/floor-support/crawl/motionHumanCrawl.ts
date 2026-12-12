@@ -380,20 +380,21 @@ export function motionHumanCrawl(
     },
   });
 
-  const adjust: IAutoMovieMotionHumanPrimitive["write"] =
-    prepareBearingTrunkBalance(body, window, end, contacts);
+  const adjust: ReturnType<typeof prepareBearingTrunkBalance> | undefined =
+    window?.by === "trunk" ? prepareBearingTrunkBalance(body, window, end, contacts) : undefined;
+  if (adjust?.success === false) return adjust;
   // A crawl ends on the hands and the knees, or crouched over the hands
   // and the feet, and the next act is entered on that base.
-  const composed = composeMotionHumanAction({
+  const composed: ReturnType<typeof composeMotionHumanAction> = withContactWarnings(composeMotionHumanAction({
       base: humanBaseStill(end, standing, contacts),
       clock,
       contact: "down",
       primitives: [
-        window?.by !== "trunk"
+        window === null || adjust === undefined
           ? whole
-          : crawlCorrected(window, whole, adjust, standing),
+          : crawlCorrected(window, whole, adjust.value, standing),
       ],
-  });
+  }), adjust);
   if (!composed.success)
     return placeHumanActionResult(composed, context);
   const crawl: ReturnType<typeof prepareDryKneeSupport> = prepareDryKneeSupport(context, {

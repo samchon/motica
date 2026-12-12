@@ -25,13 +25,14 @@ import type {
 
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanVariation } from "../../../authoring/AutoMovieMotionHumanVariation";
+import { mapPreparedHumanPlan } from "../../action-preparation/mapPreparedHumanPlan";
 import { humanArmPhraseStroke } from "../../arm-motion-phrases/humanArmPhraseStroke";
 import { prepareHumanTimingAimed } from "../../authored-motion-timing/prepareHumanTimingAimed";
 import { prepareHumanLeanInto } from "../../balance-reading/prepareHumanLeanInto";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { frameBones as humanHandFrameBones } from "../../hand-placement/human-hand/frameBones";
 import { declared as humanPhysicsDeclared } from "../../law/human-physics/declared";
-import { prepare as humanPhysicsPrepare } from "../../law/human-physics/prepare";
+import { readBalanceWindow } from "../../law/human-physics/readBalanceWindow";
 import { HUMAN_OPERATE_DWELL } from "../../object-affordances/operation/HUMAN_OPERATE_DWELL";
 import { HUMAN_OPERATE_PACE } from "../../object-affordances/operation/HUMAN_OPERATE_PACE";
 import { HUMAN_OPERATE_RATE } from "../../object-affordances/operation/HUMAN_OPERATE_RATE";
@@ -62,7 +63,6 @@ import { prepareHumanArmTargetOrigin } from "../prepareHumanArmTargetOrigin";
 import { prepareHumanArmTargetPoint } from "../prepareHumanArmTargetPoint";
 import type { IPlanStroke } from "./IPlanStroke";
 import { balance as operateBalance } from "./balance";
-import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
@@ -74,14 +74,6 @@ type IOperationResult = IAutoMovieResult<
 
 /** Prepare the mechanism plan and keep the composition's located findings. */
 export function prepareOperatePlan(
-  entered: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanOperate.IParams>,
-): IOperationResult {
-  const prepared: IAutoMovieResult<IOperationResult, IAutoMovieMotionError, null> =
-    readHumanValidation(entered, (): IOperationResult => prepare(entered));
-  return prepared.success ? prepared.value : prepared;
-}
-
-function prepare(
   entered: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanOperate.IParams>,
 ): IOperationResult {
   const route: ReturnType<typeof operateInsertRoute> = operateInsertRoute(entered, {
@@ -240,7 +232,15 @@ function prepare(
   const standing: IAutoMovieMotionHumanPosture = base.posture(0);
   const goal: ReturnType<typeof prepareHumanArmTargetGoal> =
     prepareHumanArmTargetGoal(body, side);
+  const pitchWarnings: IAutoMovieMotionError[] = [];
+  const pitchErrors: IAutoMovieMotionError[] = [];
+  let planning: boolean = true;
   const lean: IAutoMovieMotionHumanLeanInto.ILean = prepareHumanLeanInto({
+    notice: (finding: IAutoMovieMotionError): void => {
+      if (!planning) context.notice?.(finding);
+      else if (finding.severity === "warning") pitchWarnings.push(finding);
+      else pitchErrors.push(finding);
+    },
     body,
     side,
     share: HUMAN_OPERATE_REACH,
@@ -267,7 +267,6 @@ function prepare(
   // parts it moves), so the part is worked by the arm alone, and one that
   // would need a lean is refused there instead of leaned to.
   const grounded: boolean = context.carrier === undefined;
-  const pitchWarnings: IAutoMovieMotionError[] = [];
   const strokeStart: number = clock.time("strokeStart");
   const strokeEnd: number = clock.time("strokeEnd");
   const progress: (t: number) => number = clock.ratio("strokeStart", "strokeEnd");
@@ -305,21 +304,34 @@ function prepare(
         fix: "operate it as an action of its own, or bring the body nearer first",
       }, context.offset), route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
   }
-  const window: IAutoMovieMotionHumanBalance.Window = humanPhysicsPrepare(
+  const balanced: ReturnType<typeof readBalanceWindow> = readBalanceWindow(
     context.params,
     { balance: operateBalance },
     context.offset,
     { end, events: clock.events() },
     context.time,
-    context.notice,
   );
+  if (!balanced.success) return withContactWarnings(
+    balanced, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings },
+  );
+  pitchWarnings.push(...(balanced.warnings ?? []));
+  const window: IAutoMovieMotionHumanBalance.Window = balanced.value;
   const reachLean: IAutoMovieMotionHumanPrimitive | undefined = grounded
     ? lean.primitive(clock)
     : undefined;
-  const corrections: IAutoMovieMotionHumanPrimitive[] =
+  const correction: ReturnType<typeof operateCorrection> | undefined =
     window === null
-      ? []
-      : [operateCorrection(body, window, base, clock, end, reachLean)];
+      ? undefined
+      : operateCorrection(body, window, base, clock, end, reachLean);
+  if (correction?.success === false) return withContactWarnings(
+    correction, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings },
+  );
+  pitchWarnings.push(...(correction?.warnings ?? []));
+  if (pitchErrors.length !== 0) return withContactWarnings(
+    { success: false, value: null, errors: pitchErrors },
+    route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings },
+  );
+  const adjusted: IAutoMovieMotionHumanPrimitive | undefined = correction?.value ?? reachLean;
   const stroke: IAutoMovieMotionHumanArmPhrase.IStrokeProps & IPlanStroke = {
     body,
     clock,
@@ -350,9 +362,7 @@ function prepare(
       clock,
       contact: "strokeEnd",
       primitives: [
-        ...(window === null && reachLean !== undefined
-          ? [reachLean]
-          : corrections),
+        ...(adjusted === undefined ? [] : [adjusted]),
         arm,
       ],
     });
@@ -360,6 +370,11 @@ function prepare(
   const composed: ReturnType<typeof composeMotionHumanAction> = compose(
     humanArmPhraseStroke(stroke),
   );
+  planning = false;
+  if (pitchErrors.length !== 0) return withContactWarnings({
+    success: false, value: null,
+    errors: [...pitchErrors, ...(composed.success ? [] : composed.errors)],
+  }, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings }, composed);
   if (!composed.success) return withContactWarnings(composed, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
   const declared: Pick<
     IAutoMovieMotionHumanActionPlan, "balanceWindow" | "variations" | "drives"
@@ -386,4 +401,3 @@ function prepare(
   };
   return withContactWarnings({ ...composed, value }, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
 }
-import { mapPreparedHumanPlan } from "../../action-preparation/mapPreparedHumanPlan";

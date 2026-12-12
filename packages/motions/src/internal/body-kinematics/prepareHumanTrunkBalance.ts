@@ -8,6 +8,8 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieJointPose,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanJacobian,
   IAutoMovieMotionHumanPosture,
@@ -41,9 +43,9 @@ import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
 export function prepareHumanTrunkBalance(
   body: IAutoMovieMotionHumanBody,
   support?: IPrepareHumanTrunkBalanceSupport,
-): Balance {
+): IAutoMovieResult<Balance, IAutoMovieMotionError, null> {
   if (body.bones[AutoMovieEngineBoneIndex.spine] === undefined)
-    humanPhysicsUnsupported(
+    return humanPhysicsUnsupported(
       "trunk",
       "the body has no lumbar joint for the requested trunk correction",
     );
@@ -82,7 +84,7 @@ export function prepareHumanTrunkBalance(
   for (const bone of jacobian.moves[0] ?? []) moved[bone] = true;
   const hullOf: (points: readonly IAutoMovieVector3[]) => IAutoMovieVector3[] =
     AutoMovieEngineMath.prepareConvexHull2D();
-  return (
+  const value: Balance = (
     posture: IAutoMovieMotionHumanPosture,
     weight: number,
     _projection?: IAutoMovieMotionHumanPosture.Projection | undefined,
@@ -191,4 +193,5 @@ export function prepareHumanTrunkBalance(
       },
     };
   };
+  return { success: true, value };
 }

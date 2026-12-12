@@ -6,6 +6,7 @@ import type {
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrimitive,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -14,6 +15,7 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { humanFrameForward } from "../floor-support/crawl/humanFrameForward";
 import { prepareSupportOffset } from "../law/human-physics/prepareSupportOffset";
 import { prepareGroundedBalance } from "./prepareGroundedBalance";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanBalanceSupport } from "./prepareHumanBalanceSupport";
 
 describe("prepareGroundedBalance", async (): Promise<void> => {
@@ -28,17 +30,17 @@ describe("prepareGroundedBalance", async (): Promise<void> => {
   };
 
   test("leaves the posture outside its window and without one", (): void => {
-    assert.equal(prepareGroundedBalance(body, window)(standing, 2.5), standing);
-    assert.equal(prepareGroundedBalance(body, null)(standing, 1), standing);
+    assert.equal(requireMotionValue(prepareGroundedBalance(body, window))(standing, 2.5), standing);
+    assert.equal(requireMotionValue(prepareGroundedBalance(body, null))(standing, 1), standing);
   });
 
   test("leaves a centre already over the bearing soles", (): void => {
-    assert.equal(prepareGroundedBalance(body, window, () => ["left", "right"])(standing, 1), standing);
+    assert.equal(requireMotionValue(prepareGroundedBalance(body, window, () => ["left", "right"]))(standing, 1), standing);
   });
 
   test("moves the hips toward the nearest edge of the one bearing sole by the window's weight", (): void => {
     for (const side of ["left", "right"] as const satisfies readonly AutoMovieHumanSide[]) {
-      const written = prepareGroundedBalance(body, window, () => [side])(standing, 1);
+      const written: IAutoMovieMotionHumanPosture = requireMotionValue(prepareGroundedBalance(body, window, () => [side]))(standing, 1);
       // The same shift read from a support placed for the bearing side alone.
       const support = prepareHumanBalanceSupport(body, [side])(standing);
       const hull: IAutoMovieVector3[] = AutoMovieEngineMath.prepareConvexHull2D()(support.points);
@@ -64,8 +66,8 @@ describe("prepareGroundedBalance", async (): Promise<void> => {
     };
     const sides: readonly (readonly AutoMovieHumanSide[])[] = [["left"], ["right"], ["left", "right"], ["right"]];
     let at: number = 0;
-    const bearing = prepareGroundedBalance(counted, window, () => sides[at]!);
-    const sagittal = prepareGroundedBalance(counted, window);
+    const bearing: IAutoMovieMotionHumanPrimitive["write"] = requireMotionValue(prepareGroundedBalance(counted, window, () => sides[at]!));
+    const sagittal: IAutoMovieMotionHumanPrimitive["write"] = requireMotionValue(prepareGroundedBalance(counted, window));
     const prepared: number = reads;
     for (const t of [0.5, 0.5, 1.5, 0.25, 1.75, 1, 0.5])
       for (at = sides.length - 1; at >= 0; --at) {
@@ -80,7 +82,7 @@ describe("prepareGroundedBalance", async (): Promise<void> => {
       ...standing,
       root: AutoMovieEngineVector3.add(standing.root, { x: 0, y: 0, z: 0.3 }),
     };
-    const written = prepareGroundedBalance(body, window)(leaning, 1);
+    const written: IAutoMovieMotionHumanPosture = requireMotionValue(prepareGroundedBalance(body, window))(leaning, 1);
     const direction: IAutoMovieVector3 = humanFrameForward(leaning.yaw);
     const shift = prepareSupportOffset()(prepareHumanBalanceSupport(body)(leaning), direction);
     assert.ok(shift !== null && shift < 0);

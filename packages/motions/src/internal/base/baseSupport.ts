@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResult,
@@ -13,6 +12,7 @@ import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanKeyedSupport } from "../locomotion/prepareHumanKeyedSupport";
 import { supportBalance } from "../locomotion/supportBalance";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { planSupport } from "../support-contacts/planSupport";
 
 /**
@@ -29,28 +29,22 @@ export function baseSupport<Instant extends string>(
 > {
   if ("stances" in props) {
     const { ends, balance, eventsOf, ...params } = props;
-    const planned = readHumanValidation(context, () => planSupport(
+    const planned: IAutoMovieResult<ReturnType<typeof planSupport>, IAutoMovieMotionError, null> = readHumanValidation(context, () => planSupport(
       { ...context, params },
       undefined,
       false,
       eventsOf,
     ));
     if (!planned.success) return planned;
-    const plan = planned.value;
+    const plan: ReturnType<typeof planSupport> = planned.value;
     if (!plan.success && plan.value === null) return { ...plan, value: null };
-    const placed = readHumanValidation(context, () => {
-      const based: IAutoMovieMotionHumanActionPlan =
-        ends === undefined || !plan.success ? plan.value! : { ...plan.value, base: ends };
-      const balanced: IAutoMovieMotionHumanActionPlan = balance === undefined || !plan.success
-        ? based
-        : supportBalance({ ...context, params: { balance } }, based);
-      return balanced;
-    });
-    if (!placed.success)
-      return plan.success ? placed : { ...plan, value: null, errors: [...plan.errors, ...placed.errors] };
-    const result: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
-      { ...plan, value: placed.value }, context,
-    );
+    const placed: ReturnType<typeof planSupport> = balance === undefined || !plan.success
+      ? plan
+      : withContactWarnings(supportBalance({ ...context, params: { balance } }, plan.value), plan);
+    const based: ReturnType<typeof planSupport> = ends === undefined || !placed.success
+      ? placed
+      : { ...placed, value: { ...placed.value, base: ends } };
+    const result: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(withContactWarnings(based, planned), context);
     if (!result.success && result.value === null) return { ...result, value: null };
     const motion: IHumanPlan = result.value!;
     return { ...result, value: { ...prepareHumanPlan(motion), end: motion.end } };

@@ -437,6 +437,7 @@ export function plan(
     window?.by === "trunk"
       ? prepareBearingTrunkBalance(body, window, duration, contacts)
       : prepareGroundedBalance(body, window);
+  if (!adjust.success) return withContactWarnings(adjust, preparedBody);
   // The correction is solved at its knots on the rise's own posture and
   // read from their trajectory (`prepareHumanPostureCorrection`).
   const corrected: (
@@ -459,7 +460,7 @@ export function plan(
           (
             posture: IAutoMovieMotionHumanPosture,
             t: number,
-          ): IAutoMovieMotionHumanPosture => adjust(posture, t),
+          ): IAutoMovieMotionHumanPosture => adjust.value(posture, t),
           {
             root: HUMAN_BALANCE_TOLERANCE,
             angle: AutoMovieEngineRomTolerance,
@@ -467,7 +468,7 @@ export function plan(
           },
         );
   return {
-    ...preparedBody,
+    ...withContactWarnings(adjust, preparedBody),
     value: {
       end: duration,
       events,

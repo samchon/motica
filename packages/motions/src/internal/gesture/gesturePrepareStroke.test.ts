@@ -19,7 +19,7 @@ import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { preparePaceHumanMotion } from "../action-placement/preparePaceHumanMotion";
 import { prepareFrame as prepareHandFrame } from "../hand-placement/human-hand/prepareFrame";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { TRANSPORT_SPEED } from "../human-gesture/human-gesture-stroke/TRANSPORT_SPEED";
 import { gesturePrepareStroke } from "./gesturePrepareStroke";
 
@@ -37,17 +37,18 @@ async function stroke(
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, params);
   const { motion: outcome } = preparePaceHumanMotion((
     paced: IAutoMovieMotionHumanActionContext,
-  ): ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPrepared>> =>
-    readHumanValidation(paced, (): IAutoMovieMotionHumanPrepared => {
-      const prepared: IAutoMovieMotionHumanGesture.IPreparedStroke =
-        requireMotionValue(gesturePrepareStroke(paced, params));
-      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(paced, {
-        phases: { ...prepared.phases, events: () => [] },
-        base: requireMotionValue(prepared.bind(prepared.phases)).part,
-        parts: [],
-      }));
-    }),
-  )(context);
+  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
+    const prepared: ReturnType<typeof gesturePrepareStroke> = gesturePrepareStroke(paced, params);
+    if (!prepared.success) return prepared;
+    const { phases, bind }: IAutoMovieMotionHumanGesture.IPreparedStroke = prepared.value;
+    const bound: ReturnType<typeof bind> = bind(phases);
+    if (!bound.success) return withContactWarnings(bound, prepared);
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(paced, {
+      phases: { ...phases, events: () => [] },
+      base: bound.value.part,
+      parts: [],
+    }), prepared, bound);
+  })(context);
   const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(outcome);
   const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
   const display = motionActionContext.prepareDisplay(body);

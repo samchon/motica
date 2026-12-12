@@ -4,6 +4,7 @@ import type { IAutoMovieMotionHumanPosture, IAutoMovieVector3 } from "@automovie
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { preparePlacedHumanBalanceCentre } from "./preparePlacedHumanBalanceCentre";
 
 describe("preparePlacedHumanBalanceCentre", () => {
@@ -12,7 +13,7 @@ describe("preparePlacedHumanBalanceCentre", () => {
     const context = motionActionContext(body, {});
     const read = preparePlacedHumanBalanceCentre(context);
     const origin: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const [centre, base] = read(origin);
+    const [centre, base]: [IAutoMovieVector3, IAutoMovieVector3[]] = requireMotionValue(read(origin));
 
     assert.ok(Math.abs(centre.x) <= 1e-3);
     assert.ok(base.some((p: IAutoMovieVector3): boolean => p.x < -0.02));
@@ -53,7 +54,7 @@ describe("preparePlacedHumanBalanceCentre", () => {
             }),
       },
     };
-    const [shiftedCentre, shiftedBase] = read(shifted);
+    const [shiftedCentre, shiftedBase]: [IAutoMovieVector3, IAutoMovieVector3[]] = requireMotionValue(read(shifted));
     assert.ok(Math.abs(shiftedCentre.x - (centre.x + delta.x)) <= 1e-9);
     assert.ok(Math.abs(shiftedCentre.y - (centre.y + delta.y)) <= 1e-9);
     assert.ok(Math.abs(shiftedCentre.z - (centre.z + delta.z)) <= 1e-9);

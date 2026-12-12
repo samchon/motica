@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanLean,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanBalanceShift } from "../balance-reading/prepareHumanBalanceShift";
-import { prepare as humanPhysicsPrepare } from "../law/human-physics/prepare";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareWeightAt } from "../law/human-physics/prepareWeightAt";
 import { unsupported as humanPhysicsUnsupported } from "../law/human-physics/unsupported";
 import { prepareHumanTrunkPoseTip } from "./prepareHumanTrunkPoseTip";
@@ -23,16 +25,16 @@ import { prepareHumanTrunkPoseTip } from "./prepareHumanTrunkPoseTip";
  */
 export function humanTrunkPoseBow(
   props: IAutoMovieMotionHumanLean.IBow,
-  window: IAutoMovieMotionHumanBalance.Window = humanPhysicsPrepare(
-    props,
-    { balance: { by: "hips" } },
-    0,
-    { end: props.end, events: [] },
-  ),
-): IAutoMovieMotionHumanPrimitive {
-  if (props.peak <= 0) throw new Error("A bow's peak pitch is positive");
+  window: IAutoMovieMotionHumanBalance.Window,
+): IAutoMovieResult<IAutoMovieMotionHumanPrimitive, IAutoMovieMotionError, null> {
+  if (props.peak <= 0) return refuseHumanMotion({
+    kind: "parameter", axis: "peak", value: props.peak,
+    feasible: { kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "degrees" },
+    reason: "a bow's peak pitch must be positive",
+    fix: "give a forward pitch greater than zero",
+  });
   if (window?.by === "trunk")
-    humanPhysicsUnsupported(
+    return humanPhysicsUnsupported(
       window.by,
       "the bow prescribes the trunk pitch and counterbalances with the hips",
     );
@@ -55,7 +57,7 @@ export function humanTrunkPoseBow(
           (back: number): IAutoMovieMotionHumanPosture =>
             tip(props.standing, props.peak, back),
         ) / sine(props.peak);
-  return {
+  const value: IAutoMovieMotionHumanPrimitive = {
     channels: ["root", "trunk"],
     reads: ["root", "trunk"],
     start: props.start,
@@ -71,4 +73,5 @@ export function humanTrunkPoseBow(
       return tip(posture, pitch, lean * sine(pitch) * weight);
     },
   };
+  return { success: true, value };
 }

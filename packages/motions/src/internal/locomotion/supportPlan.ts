@@ -25,6 +25,7 @@ import { prepareHumanArmSwing } from "../arm-trajectory/swing/prepareHumanArmSwi
 import { prepareSwingHumanArmTrajectory } from "../arm-trajectory/swing/prepareSwingHumanArmTrajectory";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanFloorRestHeight } from "../floor-support/prepareHumanFloorRestHeight";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareSupportStationInterval } from "../stationing/prepareSupportStationInterval";
 import type { ISupportPlanKey } from "../support-contacts/ISupportPlanKey";
 import type { ISupportTrajectoryTrajectory } from "../support-contacts/ISupportTrajectoryTrajectory";
@@ -141,7 +142,7 @@ export function supportPlan(
   if (!helper.success)
     return {
       ...helper,
-      ...notices,
+      warnings: [...warnings, ...(helper.warnings ?? [])],
       errors: [...(failure?.errors ?? []), ...helper.errors],
     };
   const follow: SupportHelperFollow | undefined = helper.value;
@@ -366,8 +367,12 @@ export function supportPlan(
     posture: preparePosture(),
     preparePosture,
   };
-  const value: IAutoMovieMotionHumanActionPlan = supportBalance(context, unbalanced);
-  return failure === undefined
-    ? { success: true, value, ...notices }
-    : { ...failure, value, ...notices };
+  const balanced: ReturnType<typeof supportBalance> = withContactWarnings(
+    supportBalance(context, unbalanced), notices, helper,
+  );
+  if (failure === undefined) return balanced;
+  return {
+    ...balanced, success: false,
+    errors: balanced.success ? failure.errors : [...failure.errors, ...balanced.errors],
+  };
 }
