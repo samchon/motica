@@ -17,7 +17,7 @@ export function prepareHumanBoardSites(
   second: string,
   missing?: string[],
 ): ((film: number) => IAutoMovieResult<IHumanBoardSites, IAutoMovieMotionError, null>) | undefined {
-  type BoardSites = IAutoMovieResult<IHumanBoardSites, IAutoMovieMotionError, null>;
+  type IBoardSites = IAutoMovieResult<IHumanBoardSites, IAutoMovieMotionError, null>;
   const sites: readonly IAutoMovieAffordance[] = board.prop.affordances ?? [];
   const a: IAutoMovieAffordance | undefined = sites.find(
     (site: IAutoMovieAffordance): boolean => site.id === first,
@@ -33,7 +33,7 @@ export function prepareHumanBoardSites(
   if (board.prepareSites !== undefined) {
     // One call reads a rigid board's frame once for both sites.
     const read: ReturnType<typeof board.prepareSites> = board.prepareSites([first, second]);
-    return (film: number): BoardSites => {
+    return (film: number): IBoardSites => {
       const sites: ReturnType<typeof read> = read(film);
       if (!sites.success) return { ...sites, value: null };
       return { ...sites, value: { first: sites.value[0]!, second: sites.value[1]! } };
@@ -42,16 +42,16 @@ export function prepareHumanBoardSites(
   if (board.prepareSite !== undefined) {
     const readA: ReturnType<typeof board.prepareSite> = board.prepareSite(first);
     const readB: ReturnType<typeof board.prepareSite> = board.prepareSite(second);
-    return (film: number): BoardSites => {
+    return (film: number): IBoardSites => {
       const front: ReturnType<typeof readA> = readA(film);
       const rear: ReturnType<typeof readB> = readB(film);
       if (!front.success || !rear.success)
-        return withContactWarnings<BoardSites>({
+        return withContactWarnings<IBoardSites>({
           success: false,
           value: null,
           errors: [...(front.success ? [] : front.errors), ...(rear.success ? [] : rear.errors)],
         }, front, rear);
-      return withContactWarnings<BoardSites>({
+      return withContactWarnings<IBoardSites>({
         ...rear, value: { first: front.value, second: rear.value },
       }, front);
     };
@@ -64,7 +64,7 @@ export function prepareHumanBoardSites(
     position: b.frame.translation,
     rotation: b.frame.rotation,
   };
-  return (film: number): BoardSites => {
+  return (film: number): IBoardSites => {
     const world: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> = AutoMovieEngineRigidTransform.prepareCompose(
       board.frame(film),
     );

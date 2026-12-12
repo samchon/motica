@@ -24,15 +24,15 @@ export function prepareReferenceBodyColliders(
     without?: readonly AutoMovieHumanoidBone[];
   },
 ): (t: number) => IAutoMovieResult<IAutoMovieCurlChainUntilContact.ICollider[], IAutoMovieMotionError, null> {
-  type Read = IAutoMovieResult<IAutoMovieCurlChainUntilContact.ICollider[], IAutoMovieMotionError, null>;
+  type IBodyColliders = IAutoMovieResult<IAutoMovieCurlChainUntilContact.ICollider[], IAutoMovieMotionError, null>;
   const bound: ReturnType<typeof prepareReferencePlacedBody> = prepareReferencePlacedBody(context, props);
   if (!bound.success)
-    return (t: number): Read =>
+    return (t: number): IBodyColliders =>
       locateHumanFrameFailure(bound, context.subject, context.offset + t - (props.delay ?? 0));
   const { body, bones }: IReferencePlacedBody = bound.value;
   const place: ReturnType<typeof prepareHumanColliderPlacement> =
     prepareHumanColliderPlacement(body);
-  return (t: number): Read => ({
+  return (t: number): IBodyColliders => ({
     ...bound,
     value: place(bones(t))
       .filter(

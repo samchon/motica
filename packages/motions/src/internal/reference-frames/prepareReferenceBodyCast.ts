@@ -31,10 +31,10 @@ export function prepareReferenceBodyCast(
   from: IAutoMovieVector3,
   direction: IAutoMovieVector3,
 ) => IAutoMovieResult<IAutoMovieMotionHumanColliders.IHit | undefined, IAutoMovieMotionError, null> {
-  type Read = IAutoMovieResult<IAutoMovieMotionHumanColliders.IHit | undefined, IAutoMovieMotionError, null>;
+  type IBodyCast = IAutoMovieResult<IAutoMovieMotionHumanColliders.IHit | undefined, IAutoMovieMotionError, null>;
   const bound: ReturnType<typeof prepareReferencePlacedBody> = prepareReferencePlacedBody(context, props);
   if (!bound.success)
-    return (t: number): Read =>
+    return (t: number): IBodyCast =>
       locateHumanFrameFailure(bound, context.subject, context.offset + t - (props.delay ?? 0));
   const { body, bones }: IReferencePlacedBody = bound.value;
   const tested: (bones: IAutoMovieResolvedBones) => IAutoMovieResolvedBones =
@@ -52,7 +52,7 @@ export function prepareReferenceBodyCast(
     t: number,
     from: IAutoMovieVector3,
     direction: IAutoMovieVector3,
-  ): Read => ({
+  ): IBodyCast => ({
     ...bound,
     value: cast(tested(bones(t)))(from, direction, props.reach),
   });

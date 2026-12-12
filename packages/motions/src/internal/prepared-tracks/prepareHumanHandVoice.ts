@@ -1,4 +1,4 @@
-import type { VoiceTrackBinding } from "./VoiceTrackBinding";
+import type { IVoiceTrackBinding } from "./IVoiceTrackBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineMath,
@@ -125,7 +125,7 @@ export function prepareHumanHandVoice<Instant extends string>(
       reason: "the instrument cannot take its frame from the hand being posed",
       fix: "support the instrument independently before playing it",
     }], start);
-  const binding: VoiceTrackBinding = mounting === undefined
+  const binding: IVoiceTrackBinding = mounting === undefined
     ? { type: "input", input, frame: prepareHumanFrame(context, target)().at }
     : { type: "mounted", on: mounting.bone, place: prepareHumanPostureLinkFrame(context.body, mounting.bone) };
   const mounted: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> | undefined =
@@ -388,7 +388,7 @@ interface IFittedKey {
 function prepareHand(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-  binding: VoiceTrackBinding,
+  binding: IVoiceTrackBinding,
   strokes: readonly IPreparedStroke[],
   start: number,
   end: number,

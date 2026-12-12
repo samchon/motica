@@ -14,14 +14,14 @@ export function prepareHumanReferenceDistance(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanFrame.IDistanceProps, "from" | "to">,
 ): (t: number) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
-  type Distance = IAutoMovieResult<number, IAutoMovieMotionError, null>;
+  type IDistance = IAutoMovieResult<number, IAutoMovieMotionError, null>;
   const from: ReturnType<typeof prepareReferenceFrameAt> = prepareReferenceFrameAt(context, { target: props.from });
   const to: ReturnType<typeof prepareReferenceFrameAt> = prepareReferenceFrameAt(context, { target: props.to });
-  return (t: number): Distance => {
+  return (t: number): IDistance => {
     const first: ReturnType<typeof from> = from(t);
     const last: ReturnType<typeof to> = to(t);
     if (!first.success || !last.success)
-      return withContactWarnings<Distance>({
+      return withContactWarnings<IDistance>({
         success: false, value: null,
         errors: [...(first.success ? [] : first.errors), ...(last.success ? [] : last.errors)],
       }, first, last);
