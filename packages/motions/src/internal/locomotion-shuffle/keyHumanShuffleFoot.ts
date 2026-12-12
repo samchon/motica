@@ -26,7 +26,7 @@ export function keyHumanShuffleFoot(
   feet: readonly IHumanShuffleFeet[],
   side: AutoMovieHumanSide,
   windows: readonly IHumanShuffleSpan[],
-): IAutoMovieResult<IHumanLegKey[], IAutoMovieMotionError, null> {
+): IAutoMovieResult<IHumanLegKey[], IAutoMovieMotionError, IHumanLegKey[] | null> {
   const prepareSwing: (
     index: number,
   ) => (ratio: number) => IAutoMovieMotionHumanFoot.IPlacement =
@@ -53,6 +53,8 @@ export function keyHumanShuffleFoot(
       errors.push(...prepared.errors);
       continue;
     }
+    // Each later swing can report a finding, but cannot bridge a lost landing.
+    if (errors.length !== 0) continue;
     for (const { type, time, point, rotation } of prepared.value) {
       if ((keys.at(-1)?.time ?? -Infinity) >= time) continue;
       keys.push({ type, time, ankle: point, rotation });
@@ -61,5 +63,5 @@ export function keyHumanShuffleFoot(
   const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   return errors.length === 0
     ? { success: true, value: keys, ...notes }
-    : { success: false, value: null, errors, ...notes };
+    : { success: false, value: keys.length === 0 ? null : keys, errors, ...notes };
 }

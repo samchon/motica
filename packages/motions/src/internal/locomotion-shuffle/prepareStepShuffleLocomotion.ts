@@ -32,7 +32,7 @@ import { prepareHumanShuffle } from "./prepareHumanShuffle";
 export function prepareStepShuffleLocomotion(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IMeasureLocomote,
-): IAutoMovieResult<IStepShuffleLocomotion, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IStepShuffleLocomotion, IAutoMovieMotionError, IStepShuffleLocomotion | null> {
   const grounded = admitStepGround(context);
   if (!grounded.success) return grounded;
   const yaw: number = context.entry.posture.yaw;
@@ -148,13 +148,15 @@ export function prepareStepShuffleLocomotion(
     },
     clearance.value,
   );
-  if (!prepared.success) return prepared;
-  const local: IAutoMovieMotionHumanPreparedPart = prepared.value;
+  if (!prepared.success && prepared.value === null) return { ...prepared, value: null };
+  const local: IAutoMovieMotionHumanPreparedPart = prepared.value!;
+  const completed: number = prepared.success ? count : local.events.length;
+  const duration: number = prepared.success ? end : local.events.at(-1)!.time;
   const value: IStepShuffleLocomotion = {
-    end,
+    end: duration,
     place<Instant extends string>(window: IAutoMovieMotionHumanStep.ILocomoteWindow<Instant>): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError> {
       const start: number = window.phases.time(window.start);
-      const arrival: number = start + end;
+      const arrival: number = start + duration;
       const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("end", window.phases.time(window.end), {
         kind: "range", minimum: arrival, maximum: null, unit: "s",
       });
@@ -165,6 +167,11 @@ export function prepareStepShuffleLocomotion(
       });
       if (!retimed.success) return { ...retimed, value: entered };
       const moved: IAutoMovieMotionHumanPreparedPart = retimed.value;
+      if (!prepared.success)
+        return { ...retimed, value: {
+          ...moved,
+          defaults: [stance.use, timing.use, clearance.use],
+        } };
       return { ...retimed, value: joinHumanParts([
         { ...entered, contacts: entered.contacts.filter(({ part }) => part !== "leftFoot" && part !== "rightFoot") },
         {
@@ -184,13 +191,13 @@ export function prepareStepShuffleLocomotion(
     measure(): IAutoMovieMotionHumanStepLocomoted {
       const second: AutoMovieHumanSide = first === "left" ? "right" : "left";
       const footfalls: IAutoMovieMotionHumanStep.ILocomoteFootfall[] = [];
-      for (let i: number = 0; i < count; ++i)
+      for (let i: number = 0; i < completed; ++i)
         for (const [j, side] of [first, second].entries())
           footfalls.push({
             side, time: (i + (j + 1) / 2) * period,
             point: AutoMovieEngineVector3.horizontal(AutoMovieEngineVector3.addScaled(context.entry.feet[side].ankle, travel, i + 1)),
           });
-      return { duration: end, footfalls };
+      return { duration, footfalls };
     },
   };
   return { ...prepared, value };

@@ -13,10 +13,9 @@ import { prepareHumanShuffle } from "../locomotion-shuffle/prepareHumanShuffle";
 export function stepShuffleResult<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IShuffle<Instant>,
-): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const clearance: ReturnType<typeof AutoMovieMotionHumanDefaults.number> = AutoMovieMotionHumanDefaults.number(context, { key: "step.clearance" });
   const shuffled: ReturnType<typeof prepareHumanShuffle> = prepareHumanShuffle(context, props, clearance.value);
-  return shuffled.success
-    ? { ...shuffled, value: { ...shuffled.value, defaults: [clearance.use] } }
-    : shuffled;
+  if (!shuffled.success && shuffled.value === null) return shuffled;
+  return { ...shuffled, value: { ...shuffled.value!, defaults: [clearance.use] } };
 }
