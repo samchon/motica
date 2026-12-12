@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanSegment } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanSegment, IAutoMovieResult } from "@automovie/interface";
 
 import type { HumanGroupPreparedTranslation } from "./HumanGroupPreparedTranslation";
 import type { IHumanGroupArticulation } from "./IHumanGroupArticulation";
@@ -9,5 +9,5 @@ export interface IHumanGroupPlaced {
   pose: IGroupPose;
   translation: HumanGroupPreparedTranslation;
   articulation: IHumanGroupArticulation | undefined;
-  read: (time: number) => IGroupPose;
+  read: (time: number) => IAutoMovieResult<IGroupPose, IAutoMovieMotionError, null>;
 }

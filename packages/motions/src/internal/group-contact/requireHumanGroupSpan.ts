@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanSegment } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanSegment, IAutoMovieResult } from "@automovie/interface";
 
 import { refuseHumanGroupContact as refuse } from "./refuseHumanGroupContact";
 
@@ -7,7 +7,7 @@ export function requireHumanGroupSpan(
   person: IAutoMovieMotionHumanSegment.IPerson,
   from: number,
   to: number,
-): IAutoMovieMotionHumanSegment {
+): IAutoMovieResult<IAutoMovieMotionHumanSegment, IAutoMovieMotionError, null> {
   const segment = person.entered?.(from);
   if (
     segment === undefined ||
@@ -32,10 +32,10 @@ export function requireHumanGroupSpan(
         : track.type !== "joint" || track.blend !== "replace" || track.transition === true),
     )
   )
-    throw refuse(
+    return refuse(
       axis,
       person.performer.subject,
       "the contact window needs one placed span with direct root and joint writers",
     );
-  return segment;
+  return { success: true, value: segment };
 }

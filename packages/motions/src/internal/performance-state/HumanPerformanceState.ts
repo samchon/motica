@@ -390,11 +390,16 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       indexed.people.set(subject, people.length);
       people.push(person);
     }
-    const placeGroupContacts:
+    const stagedGroups:
       | ReturnType<typeof prepareHumanGroupContacts>
       | undefined = input.groupContacts?.length
-      ? prepareHumanGroupContacts(people, input.groupContacts, this)
+      ? prepareHumanGroupContacts(people, input.groupContacts)
       : undefined;
+    if (stagedGroups !== undefined) {
+      for (const warning of stagedGroups.warnings ?? []) recordHumanMotionFinding(this, warning);
+      if (!stagedGroups.success)
+        for (const error of stagedGroups.errors) recordHumanMotionFinding(this, error);
+    }
     // Listed before anything is placed, so a law that reads another
     // person's path can tell a finished chain from one still to be placed,
     // and an action can read what its performer does next.
@@ -551,7 +556,13 @@ export class HumanPerformanceState implements IHumanPerformanceState {
         recordHumanRefusal(this, error);
         this.hits = [];
       }
-      this.groupContacts = placeGroupContacts?.();
+      if (stagedGroups !== undefined) {
+        const placed: ReturnType<typeof stagedGroups.value> = stagedGroups.value();
+        for (const warning of placed.warnings ?? []) recordHumanMotionFinding(this, warning);
+        if (!placed.success)
+          for (const error of placed.errors) recordHumanMotionFinding(this, error);
+        this.groupContacts = placed.value;
+      }
     };
     if (options?.provisional !== true) this.finalize();
   }

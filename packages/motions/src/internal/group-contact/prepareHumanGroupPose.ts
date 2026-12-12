@@ -1,5 +1,7 @@
 import { AutoMovieEnginePhysics } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanSegment,
   IAutoMoviePhysicalShape,
@@ -11,6 +13,7 @@ import { prepareHumanColliderPlacement } from "../collider-placement/prepareHuma
 import { prepareReadHumanFrame } from "../frame-composition/prepareReadHumanFrame";
 import type { IHumanFrame } from "../human-performance-reading/IHumanFrame";
 import type { IHumanGroupEndpoint as IEndpoint } from "./IHumanGroupEndpoint";
+import type { IHumanGroupPlaced } from "./IHumanGroupPlaced";
 import type { IHumanGroupPose as IGroupPose } from "./IHumanGroupPose";
 import type { IHumanGroupShape as IShape } from "./IHumanGroupShape";
 import type { IHumanGroupShapeQuery as IShapeQuery } from "./IHumanGroupShapeQuery";
@@ -25,7 +28,7 @@ export function prepareHumanGroupPose(
   person: IAutoMovieMotionHumanSegment.IPerson,
   segment: IAutoMovieMotionHumanSegment,
   sites: readonly IEndpoint[],
-): (time: number) => IGroupPose {
+): IHumanGroupPlaced["read"] {
   const { body, subject } = person.performer;
   const frame: ReturnType<typeof prepareReadHumanFrame> = prepareReadHumanFrame(
     person,
@@ -48,17 +51,19 @@ export function prepareHumanGroupPose(
   const last: number = person.segments.at(-1)?.end ?? Infinity;
   const representative: (t: number) => number = segment.composed.representative;
   const poses: Map<number, IGroupPose> = new Map();
-  return (time): IGroupPose => {
+  return (time: number): IAutoMovieResult<IGroupPose, IAutoMovieMotionError, null> => {
     // The admitted span owns each read. Its representative is the display's
     // actual time when the film second lies inside the reader's clamp.
     const shown: number = time <= last ? representative(time) : time;
     const prior: IGroupPose | undefined = poses.get(shown);
-    if (prior !== undefined) return prior;
+    if (prior !== undefined) return { success: true, value: prior };
     const displayed: IHumanFrame = frame(time);
     const bones: IAutoMovieResolvedBones = resolve(displayed.pose);
     const colliders = place(bones);
     if (colliders.length === 0 || colliders.length !== body.colliders.segments.length)
-      throw refuse(axis, subject, "every group member needs its complete displayed colliders");
+      return refuse(axis, subject, "every group member needs its complete displayed colliders", {
+        subject, time, point: displayed.posture.root,
+      });
     const shapes: IShape[] = colliders.flatMap(({ pose, bone, shapes }) =>
       shapes.map((shape): IShape => {
         const query: IShapeQuery = queries.get(shape)!;
@@ -84,6 +89,6 @@ export function prepareHumanGroupPose(
       },
     };
     poses.set(shown, current);
-    return current;
+    return { success: true, value: current };
   };
 }

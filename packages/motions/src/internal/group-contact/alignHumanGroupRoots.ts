@@ -3,7 +3,10 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanSegment,
+  IAutoMovieResolvedBones,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -19,13 +22,14 @@ export function alignHumanGroupRoots(
   cast: ReadonlyMap<string, IAutoMovieMotionHumanSegment.IPerson>,
   edges: readonly IEdge[],
   anchor: string,
-): void {
-  if (!cast.has(anchor)) throw refuse(axis, anchor, "the fixed actor must belong to its group");
-  const poses = new Map([...cast].map(([name, person]) => {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  if (!cast.has(anchor)) return refuse(axis, anchor, "the fixed actor must belong to its group");
+  const poses: Map<string, IAutoMovieResolvedBones> = new Map();
+  for (const [name, person] of cast) {
     if (person.holds.length !== 0 || person.standing.root === null)
-      throw refuse(axis, name, "aligned group members need an unheld standing entry");
-    return [name, preparePoseBones(person.performer.body)(person.standing)] as const;
-  }));
+      return refuse(axis, name, "aligned group members need an unheld standing entry");
+    poses.set(name, preparePoseBones(person.performer.body)(person.standing));
+  }
   const links = new Map<string, IHumanGroupShiftEdge[]>();
   for (const { a, b } of edges) {
     const delta = AutoMovieEngineVector3.subtract(
@@ -33,7 +37,7 @@ export function alignHumanGroupRoots(
       b.point(poses.get(b.subject)!).point,
     );
     if (Math.abs(delta.y) > AutoMovieEngineFilmTolerance.SITE)
-      throw refuse(
+      return refuse(
         axis, [a.subject, b.subject], "group alignment cannot move a planted actor vertically",
       );
     connect(a.subject, b.subject, { x: delta.x, y: 0, z: delta.z });
@@ -49,10 +53,10 @@ export function alignHumanGroupRoots(
       const prior = shifts.get(toward);
       if (prior === undefined) shifts.set(toward, target);
       else if (AutoMovieEngineVector3.distance(prior, target) > AutoMovieEngineFilmTolerance.REFINEMENT)
-        throw refuse(axis, [subject, toward], "the contact cycle cannot close with planar actor translations");
+        return refuse(axis, [subject, toward], "the contact cycle cannot close with planar actor translations");
     }
   if (shifts.size !== cast.size)
-    throw refuse(axis, anchor, "every aligned performer must connect to the fixed actor");
+    return refuse(axis, anchor, "every aligned performer must connect to the fixed actor");
   for (const [subject, shift] of shifts) {
     if (shift.x === 0 && shift.z === 0) continue;
     const person = cast.get(subject)!;
@@ -68,6 +72,7 @@ export function alignHumanGroupRoots(
       },
     };
   }
+  return { success: true, value: undefined };
 
   function connect(from: string, toward: string, delta: IAutoMovieVector3): void {
     const list = links.get(from) ?? [];
