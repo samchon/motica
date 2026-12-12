@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeUprightPiano } from "@automovie/archetypes";
@@ -166,13 +167,13 @@ describe("foot", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "on" | "off"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lead", length: 0.3, still: true, event: false },
         { name: "on", length: 1.2, still: true },
         { name: "off", length: 0.3, still: true },
       ],
-    });
+    }));
     const on: number = phases.time("on");
     const off: number = phases.time("off");
     const middle: number = (on + off) / 2;
@@ -464,12 +465,12 @@ describe("foot bounce slide", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "bounce" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "bounce", length: 1.25, fixed: true },
         { name: "rest", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const lift: number = 0.015;
     const props = {
       phases,
@@ -562,7 +563,7 @@ describe("foot bounce slide", () => {
       ["reach", "lift"],
     );
 
-    const countedPhases = AutoMovieMotionHumanPhases.sequence(context, {
+    const countedPhases: IAutoMovieMotionHumanPhases<"start" | "end" | "bounce" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "bounce",
@@ -571,7 +572,7 @@ describe("foot bounce slide", () => {
         },
         { name: "rest", length: 0.15, fixed: true },
       ],
-    });
+    }));
     const countedProps = {
       phases: countedPhases,
       start: "bounce",
@@ -653,12 +654,12 @@ describe("foot bounce slide", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const distance: number = 0.05;
     function prepare(context: IAutoMovieMotionHumanActionContext) {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "slide" | "stop"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "slide", length: 1, fixed: true },
           { name: "stop", length: 0.25, fixed: true },
         ],
-      });
+      }));
       return {
         phases,
         side: "left",
@@ -825,9 +826,9 @@ describe("foot bounce slide", () => {
       );
     }
     const context: IAutoMovieMotionHumanActionContext = on(placement);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "pedal"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "pedal", length: 2, fixed: true }],
-    });
+    }));
     const props = {
       phases,
       side: "right",
@@ -1021,9 +1022,9 @@ describe("foot bounce slide", () => {
         props: [prop],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "pedal"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "pedal", length: 1, fixed: true }],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFoot.pedal(
       context,
       {

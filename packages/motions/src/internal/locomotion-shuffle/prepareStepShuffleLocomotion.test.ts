@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -26,9 +27,9 @@ describe("prepareStepShuffleLocomotion", () => {
     assert.equal(measured.footfalls[0]!.side, "left");
     assert.equal(measured.footfalls[1]!.side, "right");
 
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [{ name: "walk", length: shuffle.end + 0.4, fixed: true, event: false }],
-    });
+    }));
     const placed = requireMotionValue(shuffle.place({ phases, start: "start", end: "end" }));
     assert.equal(placed.ends?.kind, "standing");
     assert.equal(placed.defaults.length, 3);

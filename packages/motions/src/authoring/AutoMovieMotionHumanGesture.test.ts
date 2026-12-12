@@ -184,9 +184,9 @@ describe("everyday gesture chin lift tracks", () => {
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
     const phases: IAutoMovieMotionHumanPhases<"carry" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "carry", length: CARRIER_DURATION, fixed: true }],
-      });
+      }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -229,14 +229,14 @@ describe("everyday gesture chin lift tracks", () => {
       },
     };
     const phases: IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanGesture.Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "prepare", length: 0, fixed: true },
           { name: "strokeStart", length: 0.6, fixed: true },
           { name: "strokeEnd", length: 0, fixed: true },
           { name: "retract", length: 0, fixed: true },
         ],
-      });
+      }));
     const bound: IAutoMovieMotionHumanGesture.IBoundStroke =
       requireMotionValue(requireMotionValue(AutoMovieMotionHumanGesture.prepareStroke(context, context.params)).bind(
         phases,
@@ -469,9 +469,9 @@ describe("everyday gesture standalone chin lift", () => {
     function prefix(
       context: IAutoMovieMotionHumanActionContext,
     ): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "stance"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "stance", length: ORIGIN / PREFIX_CUT, fixed: true }],
-      });
+      }));
       const base: IAutoMovieMotionHumanPreparedPart =
         requireMotionValue(AutoMovieMotionHumanBase.stand(context, {
           phases,
@@ -539,9 +539,9 @@ describe("everyday gesture standalone chin lift", () => {
   function entered(
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 0.5, fixed: true }],
-    });
+    }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: passiveJoints(AutoMovieMotionHumanBase.entered(context, { phases })),
@@ -569,14 +569,14 @@ describe("everyday gesture standalone chin lift", () => {
         kind: "chinLift",
       });
     const phases: IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanGesture.Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "prepare", length: 0, fixed: true },
           { name: "strokeStart", length: 0.625, fixed: true },
           { name: "strokeEnd", length: 0, fixed: true },
           { name: "retract", length: 0, fixed: true },
         ],
-      });
+      }));
     const bound: IAutoMovieMotionHumanGesture.IBoundStroke =
       requireMotionValue(requireMotionValue(AutoMovieMotionHumanGesture.prepareStroke(context, context.params)).bind(
         phases,
@@ -706,14 +706,14 @@ describe("gesture stroke over parts beneath", () => {
       return natural.time(to) - natural.time(from);
     }
     const phases: IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanGesture.Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "prepare", length: span("prepare", "strokeStart"), fixed: true },
           { name: "strokeStart", length: span("strokeStart", "strokeEnd"), fixed: true },
           { name: "strokeEnd", length: span("strokeEnd", "retract"), fixed: true },
           { name: "retract", length: span("retract", "end"), fixed: true },
         ],
-      });
+      }));
     const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.shuffle(
       context,
       {

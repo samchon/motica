@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -13,7 +14,7 @@ describe("planHumanShuffle", () => {
   test("selects the nearer lateral foot first, horizontalizes travel, and computes step span from follow end", async () => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "lift" | "land" | "followEnd" | "followStart"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 0.12, fixed: true, event: false },
         { name: "lift", length: 0.3, fixed: true },
@@ -21,7 +22,7 @@ describe("planHumanShuffle", () => {
         { name: "followEnd", length: 0.48, fixed: true },
       ],
       names: { land: "followStart" },
-    });
+    }));
 
     const planned: IHumanShuffle = requireMotionValue(planHumanShuffle(
       ctx,

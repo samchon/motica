@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -92,12 +93,12 @@ test("reads the moving rigid bar once for each bilateral placement", async () =>
       return reader;
     },
   };
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "support"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "settle", length: 0.5, fixed: true },
       { name: "support", length: 1, fixed: true },
     ],
-  });
+  }));
   const plan = requireMotionValue(planHumanHang(context, {
     phases,
     stances: [{

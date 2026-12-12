@@ -36,9 +36,9 @@ export namespace wardrobeFastenFixture {
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
     const phases: IAutoMovieMotionHumanPhases<"start" | "ready" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "ready", length: 1, fixed: true, event: false }],
-      });
+      }));
     const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,

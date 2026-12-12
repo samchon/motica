@@ -359,7 +359,7 @@ export namespace meetingLinkArmBearing {
       const earlier = AutoMovieMotionHumanChain.subject("partner").play({
         name: "partnerTransport", anchor: "partner-transport", params: {},
         template(context): IAutoMovieMotionHumanPrepared {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: jerk ? [
+          const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: jerk ? [
             { name: "ready", length: 0.5, fixed: true },
             { name: "transport", length: 0.25, fixed: true },
             ...(multipleStops ? [
@@ -369,7 +369,7 @@ export namespace meetingLinkArmBearing {
             ] : [{ name: "bearing", length: 0.5, fixed: true }]),
             { name: "depart", length: 0.25, fixed: true },
             { name: "motionEnd", length: 0.5, fixed: true },
-          ] : [{ name: "travel", length: change === "short" ? 1 : 2, fixed: true }] });
+          ] : [{ name: "travel", length: change === "short" ? 1 : 2, fixed: true }] }));
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
             base: transport(
@@ -390,14 +390,14 @@ export namespace meetingLinkArmBearing {
         params: {},
         template(context): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
           const clock = (departure: number) =>
-            AutoMovieMotionHumanPhases.sequence(context, {
+            requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "approach", length: start - actorOffset, fixed: true },
                 { name: "bearing", length: (end - start) / 2, fixed: true },
                 { name: "midpoint", length: (end - start) / 2, fixed: true },
                 { name: "depart", length: departure, fixed: true },
               ],
-            });
+            }));
           const phases = clock(0.25);
           const pose: IAutoMoviePose | undefined = change === "blocked"
             ? undefined
@@ -799,9 +799,9 @@ export namespace meetingLinkArmBearing {
             name: "stageTorso",
             params: {},
             template(context): IAutoMovieMotionHumanPrepared {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "pose"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [{ name: "pose", length: offset, fixed: true }],
-              });
+              }));
               return stage(context, phases, at.y, chest.partner);
             },
           });
@@ -812,9 +812,9 @@ export namespace meetingLinkArmBearing {
           posed.play({
             name: "standingPartner", anchor: "partner-standing", params: {},
             template(context): IAutoMovieMotionHumanPrepared {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: [
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "stand"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [
                 { name: "stand", length: anchorEnd - (chest === undefined ? 0 : offset), fixed: true },
-              ] });
+              ] }));
               return AutoMovieMotionHumanAuthoring.prepare(context, {
                 phases, base: stance(context, phases, at.y), parts: [],
               });
@@ -823,19 +823,19 @@ export namespace meetingLinkArmBearing {
           AutoMovieMotionHumanChain.subject("actor").play({
             name: "waitForPartner", params: {},
             template(context): IAutoMovieMotionHumanPrepared {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: [
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [
                 { name: "wait", length: offset, fixed: true },
-              ] });
+              ] }));
               return stage(context, phases, actorAt.y, chest?.actor);
             },
           }).play({
             name: "bearing", params: {},
             template(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: [
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "bearing" | "depart"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [
                 { name: "approach", length: opens, fixed: true },
                 { name: "bearing", length: closes - opens, fixed: true },
                 { name: "depart", length: 0.25, fixed: true },
-              ] });
+              ] }));
               const base: IAutoMovieMotionHumanPreparedPart = stance(context, phases, actorAt.y);
               const link: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(
                 placeBase ? AutoMovieMotionHumanAuthoring.over(context, [base]) : context,

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../requireMotionValue";
 import { AutoMovieArchetypeGuitar } from "@automovie/archetypes";
 import {
   AutoMovieEngineQuaternion,
@@ -74,7 +75,7 @@ export function instrumentGuitarVoiceFixture(
     }),
     work: (item: IAutoMovieMotionHumanWork): void => { work.push(item); },
   };
-  const phases: IAutoMovieMotionHumanPhases<Instant> = AutoMovieMotionHumanPhases.sequence(
+  const phases: IAutoMovieMotionHumanPhases<Instant> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
     context,
     {
       phases: [
@@ -83,7 +84,7 @@ export function instrumentGuitarVoiceFixture(
         { name: "return", length: 0.25, fixed: true },
       ],
     },
-  );
+  ));
   const pitches: readonly number[] = sign === 1
     ? [64, 59, 55, 50, 45, 40]
     : [40, 45, 50, 55, 59, 64];

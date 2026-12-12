@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -209,13 +210,13 @@ describe("motionHumanGripChoice", () => {
             name: "takeCarton",
             params: {},
             template: (action) => {
-              const phases = AutoMovieMotionHumanPhases.sequence(action, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "close" | "carry"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(action, {
                 phases: [
                   { name: "approach", length: 0.6, fixed: true, event: false },
                   { name: "close", length: 0.5, fixed: true, event: false },
                   { name: "carry", length: 0.4, fixed: true, event: false },
                 ],
-              });
+              }));
               return AutoMovieMotionHumanAuthoring.prepare(action, {
                 phases,
                 base: AutoMovieMotionHumanBase.entered(action, { phases }),

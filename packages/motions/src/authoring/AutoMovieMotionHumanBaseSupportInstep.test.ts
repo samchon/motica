@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -28,9 +29,9 @@ test("keeps the missing support and the other foot's invalid bearing", async ():
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 5 });
   const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1, still: true }],
-    });
+    }));
   const result: ReturnType<typeof AutoMovieMotionHumanBase.support<"start" | "hold" | "end">> =
     AutoMovieMotionHumanBase.support(context, {
       phases,
@@ -66,9 +67,9 @@ describe("AutoMovieMotionHumanBase.support instep", () => {
   test("refuses an instep support and keeps the sole and the ball", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1, still: true }],
-    });
+    }));
     const bones: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
     );

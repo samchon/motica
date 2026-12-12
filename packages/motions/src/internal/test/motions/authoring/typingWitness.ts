@@ -206,12 +206,12 @@ export namespace typingWitness {
     duration: number,
     lead: number,
   ): IAutoMovieMotionHumanPhases<Instant> {
-    return AutoMovieMotionHumanPhases.sequence<"lead" | "typing">(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult<"lead" | "typing">(context, {
       phases: [
         { name: "lead", length: lead, fixed: true, event: false },
         { name: "typing", length: duration, fixed: true, event: false },
       ],
-    });
+    }));
   }
 
   /** Clock marks delimiting the lead-in and the typing passage. */

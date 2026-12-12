@@ -498,13 +498,13 @@ describe("bearing couple", () => {
   function phases(
     c: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPhases<string> {
-    return AutoMovieMotionHumanPhases.sequence(c, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(c, {
       phases: [
         { name: "reach", length: 0.4 },
         { name: "hold", length: 2, still: true },
         { name: "release", length: 0.4 },
       ],
-    });
+    }));
   }
 
   /** A region's surface point on a body in a posture, world metres. */
@@ -1406,13 +1406,13 @@ describe("support bear", () => {
         throw new Error("no performer");
       },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "opening" | "contact" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "opening", length: 1, fixed: true },
         { name: "contact", length: 2, fixed: true },
         { name: "release", length: 1, fixed: true },
       ],
-    });
+    }));
 
     // 1. The seat on a chair.
     const seated: IAutoMovieMotionHumanPreparedPart =

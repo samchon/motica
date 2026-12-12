@@ -53,13 +53,13 @@ test("assigns the correct side arrival to a keeper dive and hip arrival to a tac
     plan: IAutoMovieMotionHumanPrepared,
   ): void {
     const hip: boolean = "lean" in context.params;
-    const phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequence<"push" | "release">> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"push" | "release">>["value"]> =
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "push", length: 0.25, fixed: true, event: false },
           { name: "release", length: 0.75, fixed: true, event: false },
         ],
-      });
+      }));
     const push: ReturnType<typeof AutoMovieMotionHumanFlight.takeoff> =
       AutoMovieMotionHumanFlight.takeoff(context, {
         phases, start: "start", time: "release", feet: foot, arms: !hip, velocity: context.params.velocity,

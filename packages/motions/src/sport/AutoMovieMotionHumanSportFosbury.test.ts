@@ -74,13 +74,13 @@ test("composes a one-foot Fosbury takeoff and a checked back landing", async ():
       }],
     },
   ]);
-  const phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequence<"push" | "release">> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"push" | "release">>["value"]> =
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "push", length: params.push, fixed: true, event: false },
         { name: "release", length: params.absorb, fixed: true, event: false },
       ],
-    });
+    }));
   const departure: ReturnType<typeof AutoMovieMotionHumanFlight.takeoff> =
     AutoMovieMotionHumanFlight.takeoff(context, {
       phases, start: "start", time: "release", feet: "right", velocity: params.velocity,

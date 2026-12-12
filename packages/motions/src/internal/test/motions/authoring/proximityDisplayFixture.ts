@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKinematics,
@@ -51,9 +53,9 @@ export namespace proximityDisplayFixture {
       anchor: subject,
       params: {},
       template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared => {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "travel", length, fixed: true }],
-        });
+        }));
         const entered: IAutoMovieMotionHumanPreparedPart =
           AutoMovieMotionHumanBase.entered(context, { phases });
         const { x, y, z }: IAutoMovieVector3 = context.entry.pose.root!.translation;

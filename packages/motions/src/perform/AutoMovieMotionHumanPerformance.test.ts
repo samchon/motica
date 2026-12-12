@@ -622,9 +622,9 @@ describe("perform aim", () => {
         name: "translate",
         params: {},
         template(context: IAutoMovieMotionHumanActionContext) {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "travel", length: 1, fixed: true, event: false }],
-          });
+          }));
           const entry = context.entry.posture;
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
@@ -703,12 +703,12 @@ describe("perform airborne launch grip", () => {
       params: {},
       template: (context): IAutoMovieMotionHumanPrepared => {
         entered = digit(context.entry.pose);
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held" | "flight"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [
             { name: "held", length: release, fixed: true },
             { name: "flight", length: 0.08, fixed: true },
           ],
-        });
+        }));
         const base: IAutoMovieMotionHumanPreparedPart =
           requireMotionValue(AutoMovieMotionHumanFlight.arc(context, {
             phases,
@@ -911,9 +911,9 @@ describe("perform align lead in", () => {
       event: string,
       time: number,
     ): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "held", length, fixed: true, event: false }],
-      });
+      }));
       const base = AutoMovieMotionHumanBase.entered(context, { phases });
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
@@ -1016,9 +1016,9 @@ describe("perform align start residual", () => {
           params: {},
           template(context: IAutoMovieMotionHumanActionContext) {
             const delay: number = lead(context.offset);
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "held", length: delay + 0.25, fixed: true, event: false }],
-            });
+            }));
             const base = AutoMovieMotionHumanBase.entered(context, { phases });
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
@@ -1089,14 +1089,14 @@ describe("perform composed cut entry", () => {
     const phases: IAutoMovieMotionHumanPhases<
       "first" | "second" | "third" | "last" | "start" | "end"
     > =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "first", length: 0.25, fixed: true },
           { name: "second", length: 0.25, fixed: true },
           { name: "third", length: 0.25, fixed: true },
           { name: "last", length: 0.25, fixed: true },
         ],
-      });
+      }));
     const initial: IAutoMovieMotionHumanPosture = context.entry.posture;
     const posture: IAutoMovieMotionHumanPosture = {
       ...initial,
@@ -1174,9 +1174,9 @@ describe("perform composed cut entry", () => {
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
     const phases: IAutoMovieMotionHumanPhases<"hold" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "hold", length: 0.5, fixed: true }],
-      });
+      }));
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     return AutoMovieMotionHumanAuthoring.prepare(context, {
@@ -1346,9 +1346,9 @@ describe("perform display carrier reads", () => {
         name: "stand",
         params: {},
         template(context): IAutoMovieMotionHumanPrepared {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "turn"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "turn", length: 1, fixed: true }],
-          });
+          }));
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
             base: {
@@ -2036,9 +2036,9 @@ describe("perform event share refusal", () => {
           anchor: "turning",
           params: {},
           template(context: IAutoMovieMotionHumanActionContext) {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "held", length: 1, fixed: true, event: false }],
-            });
+            }));
             const base = AutoMovieMotionHumanBase.entered(context, { phases });
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
@@ -2099,9 +2099,9 @@ describe("perform external sphere contact", () => {
   function launchSphere(
     context: IAutoMovieMotionHumanActionContext<ILaunch>,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "flight"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "flight", length: 1, fixed: true, event: false }],
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
@@ -2138,9 +2138,9 @@ describe("perform external sphere contact", () => {
     };
     function receive(context: IAutoMovieMotionHumanActionContext<IReception>): IAutoMovieMotionHumanPrepared {
       const phases: IAutoMovieMotionHumanPhases<"wait" | "start" | "end"> =
-        AutoMovieMotionHumanPhases.sequence(context, {
+        requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "wait", length: 1, fixed: true, event: false }],
-        });
+        }));
       const entered: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
@@ -2316,7 +2316,7 @@ describe("perform group contacts", () => {
     context: IAutoMovieMotionHumanActionContext<{ end: number; travel?: Travel }>,
   ): IAutoMovieMotionHumanPrepared {
     const travel: Travel | undefined = context.params.travel;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: travel === undefined || typeof travel === "number"
         ? [
             {
@@ -2336,7 +2336,7 @@ describe("perform group contacts", () => {
               event: false,
             },
           ],
-    });
+    }));
     const entered = AutoMovieMotionHumanBase.entered(context, { phases });
     if (travel === undefined)
       return AutoMovieMotionHumanAuthoring.prepare(context, { phases, base: entered, parts: [] });
@@ -3613,11 +3613,11 @@ describe("perform implicit cut cue", () => {
   function hold(
     context: IAutoMovieMotionHumanActionContext<IHold>,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "held", length: context.params.length, fixed: true, event: false },
       ],
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
@@ -3742,13 +3742,13 @@ describe("perform indexed soft prop", () => {
           name: "handle",
           params: {},
           template(context: IAutoMovieMotionHumanActionContext) {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "close" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "wait", length: dt, fixed: true, event: false },
                 { name: "close", length: 2 * dt, fixed: true, event: false },
                 { name: "release", length: dt, fixed: true, event: false },
               ],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepareResult(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -3945,9 +3945,9 @@ describe("perform layers terminal", () => {
           template(
             context: IAutoMovieMotionHumanActionContext,
           ): IAutoMovieMotionHumanPrepared {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "held", length: end, fixed: true, event: false }],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -4067,9 +4067,9 @@ describe("perform ordinary custody index", () => {
         name: "carry-case",
         params: {},
         template(context): IAutoMovieMotionHumanPrepared {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "carry"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "carry", length: duration, fixed: true }],
-          });
+          }));
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
             base: {
@@ -4257,7 +4257,7 @@ describe("perform played cue", () => {
     function motion(
       context: IAutoMovieMotionHumanActionContext<{ length: number }>,
     ): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           {
             name: "hold",
@@ -4266,7 +4266,7 @@ describe("perform played cue", () => {
             event: false,
           },
         ],
-      });
+      }));
       const base = AutoMovieMotionHumanBase.entered(context, { phases });
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
@@ -4409,9 +4409,9 @@ describe("perform preparation dependencies", () => {
           name: "stand",
           params: {},
           template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-            const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "watching", length: 1, fixed: true }],
-            });
+            }));
             const motion: IAutoMovieMotionHumanPrepared =
               AutoMovieMotionHumanAuthoring.prepare(context, {
                 phases,
@@ -4549,9 +4549,9 @@ describe("perform preparation prop reads", () => {
       name: "stand",
       params: {},
       template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "drive"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "drive", length: 1, fixed: true }],
-        });
+        }));
         const motion: IAutoMovieMotionHumanPrepared =
           AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
@@ -4662,9 +4662,9 @@ describe("perform prepare order", () => {
             context.settled === true && position !== undefined
               ? position(context)
               : start.root.x;
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "held", length: 1.25, fixed: true, event: false }],
-          });
+          }));
           const base = prepareHumanPlan({
             end: phases.end,
             events: [],
@@ -4846,9 +4846,9 @@ describe("perform prepare refusal location", () => {
           const held: IAutoMovieHumanLimbGoal = goal(arm);
           const turned: IAutoMovieHumanLimbGoal | undefined =
             turn === undefined ? undefined : goal(turn);
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "held", length: 1, fixed: true, event: false }],
-          });
+          }));
           const part = prepareHumanPlan({
             end: 1,
             events: [{ name: "turn", time: 0.5 }],
@@ -5016,13 +5016,13 @@ describe("perform prepared carrier", () => {
           context: IAutoMovieMotionHumanActionContext,
         ): IAutoMovieMotionHumanPrepared => {
           const phases: IAutoMovieMotionHumanPhases =
-            AutoMovieMotionHumanPhases.sequence(context, {
+            requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "approach", length: 0.4, fixed: true },
                 { name: "contact", length: 1, fixed: true },
                 { name: "relax", length: 0.2, fixed: true },
               ],
-            });
+            }));
           const base: IAutoMovieMotionHumanPreparedPart =
             AutoMovieMotionHumanBase.entered(context, { phases });
           const over: IAutoMovieMotionHumanActionContext =
@@ -5223,13 +5223,13 @@ describe("perform prepared carrier live root", () => {
       template: (
         context: IAutoMovieMotionHumanActionContext,
       ): IAutoMovieMotionHumanPrepared => {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "travel" | "relax"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [
             { name: "approach", length: start, fixed: true },
             { name: "travel", length: stop - start, fixed: true },
             { name: "relax", length: finish - stop, fixed: true },
           ],
-        });
+        }));
         const entered = AutoMovieMotionHumanBase.entered(context, { phases });
         const moving: IAutoMovieMotionHumanPreparedRoot = {
           type: "root",
@@ -5442,12 +5442,12 @@ describe("perform prepared carrier retained", () => {
             context: IAutoMovieMotionHumanActionContext,
           ): IAutoMovieMotionHumanPrepared {
             const phases: IAutoMovieMotionHumanPhases =
-              AutoMovieMotionHumanPhases.sequence(context, {
+              requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [
                   { name: "approach", length: 0.5, fixed: true },
                   { name: "transfer", length: 1, fixed: true },
                 ],
-              });
+              }));
             const base: IAutoMovieMotionHumanPreparedPart =
               AutoMovieMotionHumanBase.entered(context, { phases });
             const share: IAutoMovieMotionHumanPreparedPart =
@@ -5725,9 +5725,9 @@ describe("perform read where", () => {
   function still(
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "still"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "still", length: 1, fixed: true }],
-    });
+    }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -5827,9 +5827,9 @@ describe("perform rotating display speed", () => {
       anchor: subject,
       params: {},
       template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "turn"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "turn", length: DURATION, fixed: true }],
-        });
+        }));
         const entered: IAutoMovieMotionHumanPreparedPart =
           AutoMovieMotionHumanBase.entered(context, { phases });
         const { x, y, z }: IAutoMovieVector3 =
@@ -6117,9 +6117,9 @@ describe("perform rotating proximity stop", () => {
       template(
         context: IAutoMovieMotionHumanActionContext,
       ): IAutoMovieMotionHumanPrepared {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "turn"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "turn", length: DURATION, fixed: true }],
-        });
+        }));
         const entered: IAutoMovieMotionHumanPreparedPart =
           AutoMovieMotionHumanBase.entered(context, { phases });
         const { x, y, z }: IAutoMovieVector3 =
@@ -6411,9 +6411,9 @@ describe("perform strike stop prefix", () => {
                 (context.stops ?? []).map(({ weapon }): string => weapon),
               );
             const phases: IAutoMovieMotionHumanPhases =
-              AutoMovieMotionHumanPhases.sequence(context, {
+              requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [{ name: "sweep", length: 1, fixed: true }],
-              });
+              }));
             const motion: IAutoMovieMotionHumanPrepared =
               AutoMovieMotionHumanAuthoring.prepare(context, {
                 phases,
@@ -6560,12 +6560,12 @@ describe("perform style seed", () => {
         AutoMovieMotionHumanVariation.quantity(context, {
           range: { ...range, key: "gesture.trial", style: 0 },
         }).use;
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "before" | "after"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "before", length: 0.5, fixed: true },
           { name: "after", length: 1.5, fixed: true },
         ],
-      });
+      }));
       const base = AutoMovieMotionHumanBase.entered(context, { phases });
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
@@ -6731,9 +6731,9 @@ describe("perform tempo", () => {
       return place((context) => {
         const scale = context.tempo ?? 1;
         if (span(scale) < minimum - 1e-12) throw refusal(span(scale), minimum);
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "still"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "still", length: scale, fixed: true }],
-        });
+        }));
         return AutoMovieMotionHumanAuthoring.prepare(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),

@@ -453,13 +453,13 @@ describe("step", () => {
     if (!routed.success) throw new Error(routed.errors[0]!.reason);
     assert.ok(routed.value !== null);
     const window = (length: number) =>
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "wait", length: 0.4, still: true, event: false },
           { name: "go", length, fixed: true },
           { name: "rest", length: 0.5, still: true },
         ],
-      });
+      }));
     const phases = window(routed.value.duration);
     const from: number = phases.time("go");
     const towardProps: IAutoMovieMotionHumanStep.IToward<"wait" | "go" | "rest" | "start" | "end"> = {
@@ -521,12 +521,12 @@ describe("step", () => {
 
     // 3: capture.
     const pushWindow = (length: number) =>
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "push", length: 0.2, still: true, event: false },
           { name: "recover", length, still: true },
         ],
-      });
+      }));
     const pushPhases = pushWindow(2.8);
     const push = (
       impulse: IAutoMovieVector3,
@@ -838,14 +838,14 @@ describe("step board", () => {
       {},
       { props: [deck] },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "lift" | "lead" | "boarded"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.15, fixed: true },
         { name: "lift", length: 0.35, fixed: true },
         { name: "lead", length: 0.5, fixed: true },
         { name: "boarded", length: 0.7, fixed: true },
       ],
-    });
+    }));
     const onto: IAutoMovieMotionHumanStep.IBoard["onto"] = {
       left: { type: "site", entity: "deck", site: "left" },
       right: { type: "site", entity: "deck", site: "right" },
@@ -995,12 +995,12 @@ describe("step climb", () => {
       requireMotionValue(AutoMovieMotionHumanStep.climbing(context, params));
     const phases: IAutoMovieMotionHumanPhases<
       "start" | "climb" | "arrived" | "end"
-    > = AutoMovieMotionHumanPhases.sequence(context, {
+    > = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "climb", length: timed.duration, event: false },
         { name: "arrived", length: timed.settle },
       ],
-    });
+    }));
     const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -1134,9 +1134,9 @@ describe("step climb", () => {
       };
       const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, invalid, { seed });
       const phases: IAutoMovieMotionHumanPhases<"start" | "climb" | "end"> =
-        AutoMovieMotionHumanPhases.sequence(context, {
+        requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "climb", length: 2, fixed: true }],
-        });
+        }));
       const finding: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanStep.climb(context, {
         ...invalid,
         phases,
@@ -1169,9 +1169,9 @@ describe("step climb", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 7 });
     const phases: IAutoMovieMotionHumanPhases<"start" | "climb" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "climb", length: 2, fixed: true }],
-      });
+      }));
     const planned: ReturnType<typeof AutoMovieMotionHumanStep.climb<"start" | "climb" | "end">> =
       AutoMovieMotionHumanStep.climb(context, { count: 2, phases, end: "end", on: "escalator" });
     assert.equal(planned.success, false);
@@ -1201,12 +1201,12 @@ describe("step cross", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "move" | "land"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "move", length: 0.7, fixed: true, event: false },
         { name: "land", length: 0.4, fixed: true, event: false },
       ],
-    });
+    }));
     const by: number = 0.02;
     const props = { phases, side: "right", time: "land", by } as const;
     const step: IAutoMovieMotionHumanPreparedPart =
@@ -1293,12 +1293,12 @@ describe("step follow", () => {
       {},
       { subject: "leader", offset: 8 },
     );
-    const leaderPhases = AutoMovieMotionHumanPhases.sequence(leader, {
+    const leaderPhases: IAutoMovieMotionHumanPhases<"start" | "end" | "waiting" | "walking"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(leader, {
       phases: [
         { name: "waiting", length: 0.5, fixed: true },
         { name: "walking", length: 3, fixed: true },
       ],
-    });
+    }));
     const walk: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
       leader,
       {
@@ -1356,13 +1356,13 @@ describe("step follow", () => {
         },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(follower, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "waiting" | "following" | "settled"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(follower, {
       phases: [
         { name: "waiting", length: 0.25, fixed: true },
         { name: "following", length: 3, fixed: true },
         { name: "settled", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const props = {
       phases,
       partner: leader.subject,
@@ -1456,12 +1456,12 @@ describe("step follow timed link", () => {
       {},
       { subject: "leader", offset: 8 },
     );
-    const leaderPhases = AutoMovieMotionHumanPhases.sequence(leader, {
+    const leaderPhases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(leader, {
       phases: [
         { name: "wait", length: 0.5, fixed: true },
         { name: "walk", length: 3, fixed: true },
       ],
-    });
+    }));
     const leaderBase = requireMotionValue(AutoMovieMotionHumanStep.locomote(leader, {
       phases: leaderPhases,
       mode: "walk",
@@ -1559,13 +1559,13 @@ describe("step follow timed link", () => {
     }
     const follower: IAutoMovieMotionHumanActionContext = followerAt(0.09, 0.025);
     const delay: number = 0.125;
-    const phases = AutoMovieMotionHumanPhases.sequence(follower, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "link" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(follower, {
       phases: [
         { name: "wait", length: 0.25, fixed: true },
         { name: "link", length: 3, fixed: true },
         { name: "settle", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const props = {
       phases,
       partner: leader.subject,
@@ -1714,13 +1714,13 @@ describe("step follow timed link", () => {
     const early = prematurelyEnded.errors[0];
     assert.ok(early?.kind === "parameter" && early.axis === "end", "release must admit the delayed ending plant");
 
-    const leaderPairedClock = AutoMovieMotionHumanPhases.sequence(leader, {
+    const leaderPairedClock: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "walk" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(leader, {
       phases: [
         { name: "wait", length: 0.5, fixed: true },
         { name: "walk", length: 3, fixed: true },
         { name: "settle", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const pairedWalk = requireMotionValue(AutoMovieMotionHumanStep.locomote(leader, {
       phases: leaderPairedClock,
       mode: "walk",
@@ -1737,14 +1737,14 @@ describe("step follow timed link", () => {
         { time: "end", posture: raised },
       ],
     }));
-    const followerPairedClock = AutoMovieMotionHumanPhases.sequence(follower, {
+    const followerPairedClock: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "link" | "releaseEarly" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(follower, {
       phases: [
         { name: "wait", length: 0.25, fixed: true },
         { name: "link", length: 0.25, fixed: true },
         { name: "releaseEarly", length: 2.75, fixed: true },
         { name: "settle", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const preload: number = 0.012;
     const pairInput: IAutoMovieMotionHumanMeeting.ILinkPair<"wait" | "link" | "settle" | "releaseEarly" | "start" | "end"> = {
       leader: {
@@ -2104,12 +2104,12 @@ describe("step locomote", () => {
       requireMotionValue(AutoMovieMotionHumanStep.prepareLocomote(context, request));
     const measured: IAutoMovieMotionHumanStep.ILocomoteMeasure =
       AutoMovieMotionHumanStep.measureLocomote(context, request);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "move"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: WAIT, fixed: true },
         { name: "move", length: prepared.end + WAIT, fixed: true },
       ],
-    });
+    }));
     const window = { phases, start: "move", end: "end" } as const;
     const direct: IAutoMovieMotionHumanPreparedPart =
       requireMotionValue(AutoMovieMotionHumanStep.locomote(context, { ...request, ...window }));
@@ -2146,13 +2146,13 @@ describe("step locomote", () => {
     context: IAutoMovieMotionHumanActionContext<IRequest>,
   ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
     const { seconds, ...request }: IRequest = context.params;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "move" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: WAIT, fixed: true },
         { name: "move", length: seconds, fixed: true },
         { name: "hold", length: 0.4, fixed: true },
       ],
-    });
+    }));
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanStep.locomote(context, {
@@ -2516,7 +2516,7 @@ describe("step locomote lead", () => {
       const landing: IAutoMovieMotionHumanStep.ILocomoteFootfall = measure.value.footfalls[0]!;
       assert.equal(landing.side, lead);
 
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "wait", length: wait, fixed: true, event: false },
           {
@@ -2526,7 +2526,7 @@ describe("step locomote lead", () => {
             event: false,
           },
         ],
-      });
+      }));
       const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
         context,
         {
@@ -2640,9 +2640,9 @@ describe("step locomote turn", () => {
   function locomote(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStep.IMeasureLocomote>,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "travel", length: 10, fixed: true }],
-    });
+    }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: requireMotionValue(AutoMovieMotionHumanStep.locomote(context, {
@@ -2784,14 +2784,14 @@ describe("step lunge", () => {
       {},
       { yaw: 90 },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "leave" | "land" | "back"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.25, fixed: true, event: false },
         { name: "leave", length: 0.5, fixed: true, event: false },
         { name: "land", length: 0.75, fixed: true, event: false },
         { name: "back", length: 0.25, fixed: true, event: false },
       ],
-    });
+    }));
     const travel: number = 0.25;
     const props = {
       phases,
@@ -2979,7 +2979,7 @@ describe("step over", () => {
     assert.ok(nclose(nominal.lead, 0.34 * duration, 1e-12) &&
       nclose(nominal.trail, 0.32 * duration, 1e-12), "the lead and trail take 34% and 32% of the nominal crossing");
 
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "leadSwing" | "leadSupport" | "trailSwing" | "settled"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.25, fixed: true, event: false },
         { name: "leadSwing", length: 0.75, fixed: true, event: false },
@@ -2987,7 +2987,7 @@ describe("step over", () => {
         { name: "trailSwing", length: 0.75, fixed: true, event: false },
         { name: "settled", length: 0.5, fixed: true, event: false },
       ],
-    });
+    }));
     const props = {
       phases,
       obstacle: "kerb",
@@ -3132,13 +3132,13 @@ describe("step profile medium", () => {
     };
     const prepared = requireMotionValue(AutoMovieMotionHumanStep.prepareLocomote(context, profiled));
     const measured = AutoMovieMotionHumanStep.measureLocomote(context, profiled);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "move" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.5, fixed: true },
         { name: "move", length: prepared.end + 0.1, fixed: true },
         { name: "settle", length: 1, fixed: true },
       ],
-    });
+    }));
     const place = () => requireMotionValue(prepared.place({ phases, start: "move", end: "settle" }));
     const first = place();
     const replay = place();
@@ -3187,12 +3187,12 @@ describe("step profile medium", () => {
       ...straight,
       medium: [{ type: "wind", velocity: { x: 0, y: 0, z: -airSpeed } }],
     }));
-    const clock = AutoMovieMotionHumanPhases.sequence(context, {
+    const clock: IAutoMovieMotionHumanPhases<"start" | "end" | "walk" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "walk", length: calm.end + 0.1, fixed: true },
         { name: "hold", length: 1, fixed: true },
       ],
-    });
+    }));
     function pitch(gait: IAutoMovieMotionHumanStep.IPreparedLocomotion): number {
       const base = requireMotionValue(gait.place({ phases: clock, start: "walk", end: "hold" }));
       const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
@@ -3291,7 +3291,7 @@ describe("step short", () => {
         },
       },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "walk",
@@ -3299,7 +3299,7 @@ describe("step short", () => {
           fixed: true,
         },
       ],
-    });
+    }));
     const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanBase.travel(context, {
       ...route,
       phases,
@@ -3457,13 +3457,13 @@ describe("step shuffle", () => {
       {},
     );
     const phases: IAutoMovieMotionHumanPhases<"lift" | "follow" | "rest" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lift", length: 0.2, event: false },
           { name: "follow", length: 0.2, event: false },
           { name: "rest", length: 0.2, event: false },
         ],
-      });
+      }));
     const travel: IAutoMovieVector3 = { x: 0, y: 0, z: 0.3 };
     const props: IAutoMovieMotionHumanStep.IShuffle<"lift" | "follow" | "rest" | "start" | "end"> = {
       phases,
@@ -3585,14 +3585,14 @@ describe("step shuffle", () => {
     // Two steps of 0.3 s each on 0.6 s phases: the second repeats the first one
     // span later.
     const halves: IAutoMovieMotionHumanPhases<"a" | "b" | "c" | "d" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "a", length: 0.15, event: false },
           { name: "b", length: 0.15, event: false },
           { name: "c", length: 0.15, event: false },
           { name: "d", length: 0.15, event: false },
         ],
-      });
+      }));
     const repeated: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.shuffle(
       context,
       {
@@ -4299,10 +4299,10 @@ describe("step slip", () => {
               const walk = requireMotionValue(AutoMovieMotionHumanStep.prepareLocomote(context, {
                 mode: "walk", speed: 0.85, path: [{ x: 0, y: 0, z: 1.5 }], ground,
               }));
-              const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: [
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [
                 { name: "walk", length: walk.end, fixed: true },
                 { name: "settle", length: 0.3, fixed: true },
-              ] });
+              ] }));
               return AutoMovieMotionHumanAuthoring.prepare(context, {
                 phases, base: requireMotionValue(walk.place({ phases, start: "start", end: "settle" })), parts: [],
               });
@@ -4313,9 +4313,9 @@ describe("step slip", () => {
         : ready.play({
             anchor: "firstSlip", name: continuation?.uphill === true ? "uphillEntry" : "slip", params: {},
             template: (context) => {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "slide"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [{ name: "slide", length: duration, fixed: true }],
-              });
+              }));
               const uphill: boolean = continuation?.uphill === true;
               if (uphill || continuation?.velocity !== undefined)
                 return AutoMovieMotionHumanAuthoring.prepare(context, {
@@ -4374,9 +4374,9 @@ describe("step slip", () => {
       surface: IAutoMovieRigidTransform,
       coefficient: number,
     ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "continue"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "continue", length, fixed: true }],
-      });
+      }));
       return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanStep.slip(context, {

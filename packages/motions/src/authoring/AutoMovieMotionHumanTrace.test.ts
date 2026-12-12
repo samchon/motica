@@ -116,7 +116,7 @@ describe("trace along", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -124,7 +124,7 @@ describe("trace along", () => {
           { name: "after", length: 0.5, still: true },
         ],
       },
-    );
+    ));
     const origin: IAutoMovieVector3 = {
       x: -0.15,
       y: 0.75 * body.measure.stature,
@@ -274,12 +274,12 @@ describe("trace along", () => {
     assert.ok(nclose(sized, 4), "length is the path over the speed");
     assert.ok(refused(() =>
         along({
-          phases: AutoMovieMotionHumanPhases.sequence(context, {
+          phases: requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [
               { name: "trace", length: sized, fixed: true },
               { name: "after", length: 0.5, still: true },
             ],
-          }),
+          })),
         }),
       ) === undefined, "a window of that length is admitted");
 
@@ -287,7 +287,7 @@ describe("trace along", () => {
       const refusal: IAutoMovieMotionError | null = traceRefusal(make());
       return refusal === null ? undefined : `${refusal.kind}:${refusal.axis}`;
     }
-    const short: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const short: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -295,13 +295,13 @@ describe("trace along", () => {
           { name: "after", length: 0.5, still: true },
         ],
       },
-    );
+    ));
     assert.deepEqual(refused(() => along({ phases: short })), "parameter:end", "a 10 ms window");
     assert.deepEqual(refused(() =>
         along({ path: { type: "polyline", points: [first, first, last] } }),
       ), "parameter:path.points[1]", "a repeated point");
     // A window long enough for the 3 m segment, so only the reach refuses.
-    const long: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const long: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -309,7 +309,7 @@ describe("trace along", () => {
           { name: "after", length: 0.5, still: true },
         ],
       },
-    );
+    ));
     assert.deepEqual(refused(() =>
         along({
           phases: long,
@@ -322,13 +322,13 @@ describe("trace along", () => {
     assert.deepEqual(refused(() => along({ effector: { type: "foot", side: "right" } })), "parameter:effector", "a foot");
 
     const keyedPhases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "before", length: 0.25, fixed: true },
           { name: "trace", length: 1, fixed: true },
           { name: "after", length: 0.5, still: true },
         ],
-      });
+      }));
     const via: IAutoMovieVector3 = { x: 0.06, y: 0, z: 0 };
     const keyedPath: IAutoMovieMotionHumanTracePolyline = {
       type: "polyline",
@@ -481,12 +481,12 @@ describe("trace amplitude", () => {
       };
     };
     const window = (seconds: number): IAutoMovieMotionHumanPhases<string> =>
-      AutoMovieMotionHumanPhases.sequence(context("novice"), {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context("novice"), {
         phases: [
           { name: "trace", length: seconds, fixed: true },
           { name: "after", length: 0.5, still: true },
         ],
-      });
+      }));
     const shoulder = body.poseResolution.prepareBones(["rightUpperArm"])
       .map(context("novice").entry.pose)[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
     const frame: IAutoMovieMotionFrameTarget = {
@@ -607,7 +607,7 @@ describe("trace circle", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -615,7 +615,7 @@ describe("trace circle", () => {
           { name: "after", length: 0.5, still: true },
         ],
       },
-    );
+    ));
     const centre: IAutoMovieVector3 = {
       x: -0.15,
       y: 0.55 * body.measure.stature,
@@ -765,7 +765,7 @@ describe("trace surface", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -773,7 +773,7 @@ describe("trace surface", () => {
           { name: "after", length: 0.5, still: true },
         ],
       },
-    );
+    ));
     const origin: IAutoMovieVector3 = {
       x: -0.15,
       y: 0.75 * body.measure.stature,
@@ -977,14 +977,14 @@ describe("trace swipe", () => {
     const first: IAutoMovieVector3 = { x: 0.04, y: 0, z: 0 };
     const last: IAutoMovieVector3 = { x: -0.04, y: 0, z: 0 };
     function phasesAt(length: number): IAutoMovieMotionHumanPhases<string> {
-      return AutoMovieMotionHumanPhases.sequence(context, {
+      return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "approach", length: 0.2, fixed: true },
           { name: "swipe", length, fixed: true },
           { name: "release", length: 0.3, fixed: true },
           { name: "withdrawn", length: 0, event: false },
         ],
-      });
+      }));
     }
     const phases: IAutoMovieMotionHumanPhases<string> = phasesAt(0.4);
     const request: AutoMovieMotionHumanTrace.ISwipe<string> = {
@@ -1466,13 +1466,13 @@ describe("trace tool", () => {
         props: [tool],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready" | "stroke" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "ready", length: 0.25, fixed: true },
         { name: "stroke", length: 0.75, fixed: true },
         { name: "settle", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const origin: IAutoMovieVector3 = toolPoint(
       { position: wrist.worldPosition, rotation: wrist.worldRotation },
       wristToTool,

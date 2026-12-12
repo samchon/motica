@@ -362,12 +362,12 @@ describe("handling handshake offer entry", () => {
       position(standBones, "leftUpperArm"),
     )(0.5);
     const phases: IAutoMovieMotionHumanPhases<"approach" | "touch" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(standing, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
         phases: [
           { name: "approach", length: 0.5, fixed: true, event: false },
           { name: "touch", length: 0.5, fixed: true },
         ],
-      });
+      }));
     const palms: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
       standing,
       {

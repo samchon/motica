@@ -36,19 +36,19 @@ interface IFootFrame {
  * pivot turns over `[on, off]`.
  */
 let context: IAutoMovieMotionHumanActionContext;
-let phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequence>;
+let phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult>["value"]>;
 let leg: (posture: IAutoMovieMotionHumanPosture, side: AutoMovieHumanSide) => IFootFrame;
 let ball: (goal: IFootFrame, side: AutoMovieHumanSide) => IAutoMovieVector3;
 beforeAll(async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   context = motionActionContext(body, {});
-  phases = AutoMovieMotionHumanPhases.sequence(context, {
+  phases = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lead", length: 0.3, still: true, event: false },
       { name: "on", length: 1.2, still: true },
       { name: "off", length: 0.3, still: true },
     ],
-  });
+  }));
   const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
   const feet = body.poseResolution.prepareBones(["leftFoot", "rightFoot"]);
   leg = (posture, side) => {

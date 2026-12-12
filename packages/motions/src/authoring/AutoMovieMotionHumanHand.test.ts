@@ -664,13 +664,13 @@ describe("hand drive held", () => {
       },
     );
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "squeeze", length: 0.2, fixed: true },
           { name: "held", length: 0.5, fixed: true },
           { name: "release", length: 0.2, fixed: true },
         ],
-      });
+      }));
     function drive(site: string): ReturnType<typeof AutoMovieMotionHumanHand.driveHeld> {
       return AutoMovieMotionHumanHand.driveHeld(context, {
         phases,
@@ -1201,7 +1201,7 @@ describe("hand fasten", () => {
     const index: IAutoMovieMotionHumanHand.IFrame = AutoMovieMotionHumanHandFrame.prepareOfPose(body, "right", "indexPad")(
       context.entry.pose,
     );
-    const phases: IAutoMovieMotionHumanPhases<Instant> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<Instant> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -1210,7 +1210,7 @@ describe("hand fasten", () => {
           { name: "release", length: RETURNED - DONE, fixed: true },
         ],
       },
-    );
+    ));
     return {
       context,
       request: {
@@ -1474,13 +1474,13 @@ describe("hand fasten turning button", () => {
       halfExtents: { x: 0.011, y: 0.004, z: 0.008 },
       transform: { position: centre, rotation },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "pinch" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [
         { name: "approach", length: 1, fixed: true },
         { name: "pinch", length: 1, fixed: true },
         { name: "release", length: 1, fixed: true },
       ],
-    });
+    }));
     const request = {
       phases,
       side: "right",
@@ -2515,14 +2515,14 @@ describe("hand instrument", () => {
   }
 
   function clock(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPhases<Instant> {
-    return AutoMovieMotionHumanPhases.sequence(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 1, fixed: true },
         { name: "beat", length: 0.5, fixed: true },
         { name: "lift", length: 0.5, fixed: true },
         { name: "back", length: 0.5, fixed: true },
       ],
-    });
+    }));
   }
 
   function site(id: string, translation: IAutoMovieVector3, kind: "button" | "bar"): IAutoMovieAffordance {
@@ -3283,14 +3283,14 @@ describe("hand sequence", () => {
       {},
       { posture: REST },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "prepare" | "touch" | "move" | "returned"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "prepare", length: 0.4, fixed: true },
         { name: "touch", length: 0.4, fixed: true },
         { name: "move", length: 0.4, fixed: true },
         { name: "returned", length: 0.4, fixed: true },
       ],
-    });
+    }));
     const tip: ReturnType<typeof AutoMovieMotionHumanHandFrame.prepareOfPose> =
       AutoMovieMotionHumanHandFrame.prepareOfPose(body, "left", "indexTip");
     const entry: IAutoMovieMotionHumanHand.IFrame = tip(context.entry.pose);
@@ -3834,7 +3834,7 @@ describe("instrument guitar contact", () => {
           props: [prop],
         },
       );
-      const phases: IAutoMovieMotionHumanPhases<Instant> = AutoMovieMotionHumanPhases.sequence(
+      const phases: IAutoMovieMotionHumanPhases<Instant> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
         context,
         {
           phases: [
@@ -3843,7 +3843,7 @@ describe("instrument guitar contact", () => {
             { name: "return", length: 0.5, fixed: true },
           ],
         },
-      );
+      ));
       const instrument: IAutoMovieMotionHumanHand.IVoiceInstrument = {
         type: "fretted",
         prop: "guitar",
@@ -4149,9 +4149,9 @@ describe("instrument pedal timing", () => {
         if (work.kind === "fit" && work.command === "AutoMovieMotionHumanFoot.pedal") ++fits;
       },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "play"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "play", length: 2, fixed: true }],
-    });
+    }));
     const request = {
       phases,
       side: "right",
@@ -4325,13 +4325,13 @@ describe("instrument piano contact", () => {
       notes: [{ pitch: 20, time: 0, duration: 0.25 }],
     });
     assert.ok(!tooLow.success && tooLow.errors[0]!.kind === "parameter" && tooLow.errors[0]!.axis === "notes[0].pitch", "the stock piano starts at A0");
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "beat" | "return"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 1, fixed: true },
         { name: "beat", length: 1, fixed: true },
         { name: "return", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanHand.voice(
       context,
       {
@@ -4437,13 +4437,13 @@ describe("instrument voice timing guitar", () => {
         ],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "play" | "return"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 0.5, fixed: true },
         { name: "play", length: 1.25, fixed: true },
         { name: "return", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const notes = [
       {
         pitch: 55,
@@ -4584,13 +4584,13 @@ describe("instrument voice timing piano", () => {
       prop: "piano",
       travel,
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "play" | "return"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 0.5, fixed: true },
         { name: "play", length: 1.25, fixed: true },
         { name: "return", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const note = {
       pitch: 60,
       time: 0.25,

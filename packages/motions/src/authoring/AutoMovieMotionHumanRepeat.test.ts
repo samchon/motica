@@ -184,13 +184,13 @@ describe("repeat arm", () => {
     });
     const phases: IAutoMovieMotionHumanPhases<
       "reach" | "wave" | "rest" | "start" | "end"
-    > = AutoMovieMotionHumanPhases.sequence(context, {
+    > = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: 0.6, fixed: true },
         { name: "wave", length: 1.6, fixed: true },
         { name: "rest", length: 0.4, fixed: true },
       ],
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     function act(part: IAutoMovieMotionHumanPreparedPart) {
       const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
@@ -352,13 +352,13 @@ describe("repeat joint", () => {
     };
     const base = preparedMotion.part();
     const phases: IAutoMovieMotionHumanPhases<"lead" | "nod" | "rest" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lead", length: 0.4, fixed: true },
           { name: "nod", length: 1.2, fixed: true },
           { name: "rest", length: 0.4, fixed: true },
         ],
-      });
+      }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanRepeat.of(context, {
       phases,
       stroke: { type: "joint", angles: { neck: [NOD, 0, 0] } },
@@ -510,13 +510,13 @@ describe("repeat joint orbit", () => {
     );
     const phases: IAutoMovieMotionHumanPhases<
       "lead" | "roll" | "hold" | "start" | "end"
-    > = AutoMovieMotionHumanPhases.sequence(context, {
+    > = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lead", length: 0.25, fixed: true },
         { name: "roll", length: 3, fixed: true },
         { name: "hold", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const count: number = 3;
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanRepeat.of(
       context,

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
@@ -63,12 +64,12 @@ test("checks the offset sphere's material tangency before deflection", async () 
   };
   const impact: number = 0.5;
   const context = motionActionContext(body, {}, { props: [ball] });
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "arrive" | "touch"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "arrive", length: impact, fixed: true },
       { name: "touch", length: 0.25, fixed: true },
     ],
-  });
+  }));
   const incoming: IAutoMovieMotionPropLaunch = {
     prop: ball.subject,
     time: 0,

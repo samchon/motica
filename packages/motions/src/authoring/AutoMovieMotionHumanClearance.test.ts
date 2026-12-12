@@ -112,7 +112,7 @@ describe("clearance keep", () => {
       ...motionActionContext(body, {}, { posture: standing }),
       obstacles: (): readonly IAutoMovieMotionHumanObstacle[] => [wall],
     };
-    const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -121,7 +121,7 @@ describe("clearance keep", () => {
           { name: "c", length: 0.5, fixed: true, event: false },
         ],
       },
-    );
+    ));
     const base = preparedMotion.part();
     const subjects: readonly IAutoMovieMotionHumanClearance.ISubject[] = [
       { type: "obstacles" },
@@ -557,9 +557,9 @@ describe("walk arm swing clearance", () => {
       ...walk,
       obstacles: () => [wall],
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1.25, fixed: true }],
-    });
+    }));
     const query: Pick<IAutoMovieMotionHumanClearance.IQuery, "parts" | "subjects"> = {
       parts: ["head"],
       subjects: [{ type: "obstacles" }],

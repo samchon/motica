@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -104,7 +105,7 @@ describe("AutoMovieMotionHumanReach.openPalmReturn clasp", () => {
         ],
       }));
     const frame = shared.frames.initiator!;
-    const phases = AutoMovieMotionHumanPhases.sequence<"approach" | "ready" | "relax">(
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "ready" | "relax"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult<"approach" | "ready" | "relax">(
       context,
       {
         phases: [
@@ -113,7 +114,7 @@ describe("AutoMovieMotionHumanReach.openPalmReturn clasp", () => {
           { name: "relax", length: 0.65, fixed: true },
         ],
       },
-    );
+    ));
     function part(clasp: IAutoMovieMotionHumanReach.IOpenPalmClasp): ReturnType<typeof AutoMovieMotionHumanReach.openPalmReturn> {
       return AutoMovieMotionHumanReach.openPalmReturn(context, {
         side: "right",

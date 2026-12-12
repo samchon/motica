@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
@@ -24,7 +25,7 @@ test("maps meeting refusals to the authored holds and extra load while keeping t
   const props: IAutoMovieMotionHumanBearing.ICouple<string> = {
     role: "bearer",
     partners,
-    phases: AutoMovieMotionHumanPhases.sequence(context, { phases: [{ name: "hold", length: 2 }] }),
+    phases: requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [{ name: "hold", length: 2 }] })),
     start: "start",
     end: "end",
     key: {

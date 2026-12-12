@@ -63,9 +63,9 @@ describe("guard hold", () => {
     function clock(
       context: IAutoMovieMotionHumanActionContext<object>,
     ): IAutoMovieMotionHumanPhases<"hold" | "start" | "end"> {
-      return AutoMovieMotionHumanPhases.sequence(context, {
+      return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "hold", length: 0.5, fixed: true, event: false }],
-      });
+      }));
     }
 
     function hold(
@@ -176,12 +176,12 @@ describe("guard take", () => {
   test("The fighting stance forms from a square stance facing +Z with a left lead", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "form" | "set"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "form", length: 0.6, fixed: true, event: false },
         { name: "set", length: 1, fixed: true },
       ],
-    });
+    }));
     function compose() {
       const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,

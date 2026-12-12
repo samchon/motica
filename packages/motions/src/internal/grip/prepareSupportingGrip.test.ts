@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
@@ -43,9 +44,9 @@ test("places a supporting grip on the lead hand's fitted rigid prop", async () =
     props: [bar],
     holds: { right: "bar" },
   });
-  const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
     phases: [{ name: "travel", length: 1, fixed: true }],
-  });
+  }));
   const translated: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(entry, {
     phases,
     keys: [

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import {
   describe,
@@ -223,12 +224,12 @@ describe("variation fault", () => {
       source: { type: "cited", citation: "a test hold" },
       axis: "timing",
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context(0), {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold" | "swing"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context(0), {
       phases: [
         { name: "hold", length: { type: "range", range: hold } },
         { name: "swing", length: { type: "transport", reach: 0.5 }, fixed: true },
       ],
-    });
+    }));
     const transport: number = requireMotionValue(AutoMovieMotionHumanVariation.transport(
       context(0),
       {

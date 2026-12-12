@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
@@ -24,13 +25,13 @@ export function footwearEntryFixture(body: IAutoMovieMotionHumanBody): {
   held: IAutoMovieMotionHumanPosture;
 } {
   const standing = motionActionContext(body, {});
-  const down = AutoMovieMotionHumanPhases.sequence(standing, {
+  const down: IAutoMovieMotionHumanPhases<"start" | "end" | "lower" | "touch" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
     phases: [
       { name: "lower", length: 3.2, fixed: true, event: false },
       { name: "touch", length: 2.5, fixed: true, event: false },
       { name: "settle", length: 1, fixed: true, event: false },
     ],
-  });
+  }));
   const sit = AutoMovieMotionHumanAuthoring.prepare(standing, {
     phases: down,
     base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(standing, {

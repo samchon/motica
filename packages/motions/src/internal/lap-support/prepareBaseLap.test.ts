@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import type { IAutoMovieMotionError } from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
@@ -53,13 +54,13 @@ describe("prepareBaseLap", () => {
       params: { partner: "host", hold: 0.5 },
     }));
     const seated: number = reference.events.find((e: typeof reference.events[number]): boolean => e.name === "seated")!.time;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "seated" | "wrongSeated"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lead", length: seated, fixed: true, event: false },
         { name: "seated", length: 0.2, fixed: true },
         { name: "wrongSeated", length: reference.end - seated - 0.2, fixed: true },
       ],
-    });
+    }));
 
     const prepared: NonNullable<ReturnType<typeof prepareBaseLap>["value"]> = requireMotionValue(prepareBaseLap(context, {
       phases,

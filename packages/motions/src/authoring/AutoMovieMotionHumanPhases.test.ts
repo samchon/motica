@@ -26,14 +26,12 @@ import {
 import {
   resolve as humanSkillResolve,
 } from "../internal/striking-timing/human-skill/resolve";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanVariation } from "./AutoMovieMotionHumanVariation";
-import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * The phase builder lays a reach to a contact and back on one clock at the
@@ -168,40 +166,36 @@ describe("phases at", () => {
       };
       const caught: IAutoMovieMotionHumanPhases<
         "track" | "close" | "absorb" | "start" | "end"
-      > = AutoMovieMotionHumanPhases.sequence(context, {
+      > = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "track", length: 0.5 },
           { name: "close", length: { type: "at", time: 1.0 } },
           { name: "absorb", length: 0.3, fixed: true },
         ],
-      });
+      }));
       assert.ok(nclose(caught.time("absorb"), 1.0) &&
           caught.time("close") < 1.0 &&
           nclose(caught.end, 1.3), `${level}: the pinned phase ends at its second`);
       const chained: IAutoMovieMotionHumanPhases<
         "track" | "first" | "second" | "start" | "end"
-      > = AutoMovieMotionHumanPhases.sequence(context, {
+      > = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "track", length: 0.4 },
           { name: "first", length: { type: "at", time: 0.8 } },
           { name: "second", length: { type: "at", time: 1.0 } },
         ],
-      });
+      }));
       assert.ok(nclose(chained.time("second"), 0.8) && nclose(chained.end, 1.0), `${level}: chained pins end at their seconds`);
     }
 
-    let found: HumanMotionAbort | null = null;
-    try {
-      AutoMovieMotionHumanPhases.sequence(motionActionContext(body, {}), {
+    const failed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"track" | "close">> = AutoMovieMotionHumanPhases.sequenceResult(motionActionContext(body, {}), {
         phases: [
           { name: "track", length: 1.2, fixed: true },
           { name: "close", length: { type: "at", time: 1.0 } },
         ],
       });
-    } catch (error: unknown) {
-      if (!(isHumanMotionAbort(error))) throw error;
-      found = error;
-    }
+    assert.equal(failed.value, null);
+    const found: IAutoMovieMotionError = readMotionFinding(failed);
     assert.ok(found !== null &&
         found.kind === "parameter" &&
         found.axis === "phases[1].length" &&
@@ -324,12 +318,12 @@ describe("phases cycle", () => {
       return Math.min(gap, 1 - gap) < 1e-9;
     };
 
-    const locked = AutoMovieMotionHumanPhases.sequence(context, {
+    const locked: IAutoMovieMotionHumanPhases<"start" | "end" | "rise" | "sit"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "rise", length: span(0.5, 1) },
         { name: "sit", length: span(1, 1.5) },
       ],
-    });
+    }));
     assert.ok(nclose(locked.time("sit"), (1 - 0.475) * PERIOD) &&
         nclose(locked.end - locked.time("sit"), 0.5 * PERIOD) &&
         on(locked.time("sit"), 0) &&
@@ -340,7 +334,7 @@ describe("phases cycle", () => {
       ["novice", 0, 0.5, 3],
       ["elite", 1, 2, 2],
     ] as const) {
-      const led = AutoMovieMotionHumanPhases.sequence(
+      const led: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "rise" | "sit"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
         { ...context, skill: motionActionContext.skill(proficiency, "unit") },
         {
           manner: { pace },
@@ -350,7 +344,7 @@ describe("phases cycle", () => {
             { name: "sit", length: span(1, 1.5) },
           ],
         },
-      );
+      ));
       assert.ok(nclose(led.time("rise"), 0.5 / pace) &&
           nclose(led.time("sit"), (closingTurn - OFFSET) * PERIOD - START) &&
           on(led.time("sit"), 0) &&
@@ -358,27 +352,27 @@ describe("phases cycle", () => {
           nclose(led.end - led.time("sit"), 0.5 * PERIOD), `${level} at pace ${pace}: the spans close on the stride's shares`);
     }
 
-    const refusal = (
-      run: () => unknown,
-    ): HumanMotionAbort | null =>
-      captureRefusal(isHumanMotionAbort, run);
-    const reversed = refusal(() =>
-      AutoMovieMotionHumanPhases.sequence(context, {
+    function refusal(result: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"rise">>): IAutoMovieMotionError {
+      assert.equal(result.value, null);
+      return readMotionFinding(result);
+    }
+    const reversed: IAutoMovieMotionError = refusal(
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "rise", length: span(0.5, 0.5) }],
       }),
     );
-    const alone = refusal(() =>
-      AutoMovieMotionHumanPhases.sequence(aloneContext, {
+    const alone: IAutoMovieMotionError = refusal(
+      AutoMovieMotionHumanPhases.sequenceResult(aloneContext, {
         phases: [{ name: "rise", length: span(0, 0.5) }],
       }),
     );
-    const missing = refusal(() =>
-      AutoMovieMotionHumanPhases.sequence(context, {
+    const missing: IAutoMovieMotionError = refusal(
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "rise", length: span(0, 0.5, "canter") }],
       }),
     );
-    const halted = refusal(() =>
-      AutoMovieMotionHumanPhases.sequence(context, {
+    const halted: IAutoMovieMotionError = refusal(
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "rise", length: span(0.5, 1, "halt") }],
       }),
     );
@@ -711,7 +705,7 @@ describe("phases sequence", () => {
       level: "novice" | "trained" | "elite",
       still: boolean,
     ): IAutoMovieMotionHumanPhases<(typeof INSTANTS)[number] | "braced"> =>
-      AutoMovieMotionHumanPhases.sequence(
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
         {
           ...motionActionContext(body, {}),
           skill: humanSkillResolve({ type: "level", level }, "unit"),
@@ -725,7 +719,7 @@ describe("phases sequence", () => {
           ],
           names: { steady: "braced" },
         },
-      );
+      ));
 
     const held = lay("trained", true);
     const sums: readonly number[] = [
@@ -788,7 +782,7 @@ describe("phases sequence", () => {
     // A pace of 2 halves every moving phase and, with no Flow, every hold; a
     // fixed phase keeps its seconds.
     const paced = (pace: number) =>
-      AutoMovieMotionHumanPhases.sequence(trained, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(trained, {
         phases: [
           { name: "walk", length: WALK, fixed: true, event: false },
           { name: "grip", length: GRIP },
@@ -796,7 +790,7 @@ describe("phases sequence", () => {
           { name: "release", length: RELEASE },
         ],
         manner: { pace },
-      });
+      }));
     const neutral = paced(1);
     const fast = paced(2);
     const span = (
@@ -819,7 +813,7 @@ describe("phases sequence", () => {
 
     // A ranged phase is the performer's own time, which the pace scales too.
     const ranged = (pace: number): number =>
-      AutoMovieMotionHumanPhases.sequence(trained, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(trained, {
         phases: [
           {
             name: "sweep",
@@ -836,10 +830,10 @@ describe("phases sequence", () => {
           },
         ],
         manner: { pace },
-      }).end;
+      })).end;
     assert.ok(nclose(ranged(2), ranged(1) / 2, 1e-12), "a pace of 2 halves a ranged phase");
 
-    const synchronized = AutoMovieMotionHumanPhases.sequence(
+    const synchronized: IAutoMovieMotionHumanPhases<"start" | "end" | "carry" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       { ...trained, tempo: 1.5 },
       {
         manner: { pace: 2 },
@@ -848,17 +842,17 @@ describe("phases sequence", () => {
           { name: "release", length: 0.8 },
         ],
       },
-    );
+    ));
     assert.ok(nclose(synchronized.time("release"), 1.2, 1e-12) &&
         nclose(synchronized.end, 1.8, 1e-12), "the synchronized phase applies action tempo alone");
 
-    const touch = AutoMovieMotionHumanPhases.sequence(trained, {
+    const touch: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "touch" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(trained, {
       phases: [
         { name: "reach", length: 1, fixed: true, event: false },
         { name: "touch", length: 0, fixed: true },
         { name: "release", length: 3, fixed: true },
       ],
-    });
+    }));
     assert.deepEqual(touch.events(), [
         { name: "touch", time: 1 },
         { name: "release", time: 1 },
@@ -904,13 +898,13 @@ describe("phases shape", () => {
   test("A shape is a scalar keyed at instants: held before its first key and after its last, a quintic via-point spline between them that never overshoots its keys; progress over a non-time scalar is the same profile over a span of values", async () => {
     const body = await humanFixtureBody("m-average");
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(motionActionContext(body, {}), {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(motionActionContext(body, {}), {
         phases: [
           { name: "reach", length: 0.4, fixed: true },
           { name: "arch", length: 0.6, fixed: true },
           { name: "snap", length: 0.3, fixed: true },
         ],
-      });
+      }));
     // The keys fall where each phase closes: `arch` opens at 0.4 s.
     const arch: (t: number) => number = requireMotionValue(phases.shape({
       keys: [

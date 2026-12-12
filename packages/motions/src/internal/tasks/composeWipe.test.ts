@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
@@ -37,13 +38,13 @@ describe("composeWipe", (): void => {
     };
     const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWipe.IParams> =
       motionActionContext(body, params);
-    const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: 0.5, event: false },
         { name: "strokeStart", length: 1 },
         { name: "strokeEnd", length: 0.5 },
       ],
-    });
+    }));
     const spans: IAutoMovieMotionHumanReach.ITracedGoal["span"][] = [];
     const result: ReturnType<typeof composeWipe> = composeWipe(context, {
       side: "right",

@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
@@ -32,9 +34,9 @@ describe("prepareReadAuthoredHumanDisplay", () => {
       name: "stand",
       params: { sway: 0 },
       template(context: IAutoMovieMotionHumanActionContext) {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "held", length: 2, fixed: true, event: false }],
-        });
+        }));
         return AutoMovieMotionHumanAuthoring.prepare(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),

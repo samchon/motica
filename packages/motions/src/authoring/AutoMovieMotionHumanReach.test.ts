@@ -279,9 +279,9 @@ describe("reach ankle cross", () => {
       seat,
       back,
     }));
-    const down = AutoMovieMotionHumanPhases.sequence(entry, {
+    const down: IAutoMovieMotionHumanPhases<"start" | "end" | "lower"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [{ name: "lower", length: seating.end, fixed: true, event: false }],
-    });
+    }));
     const seated = AutoMovieMotionHumanAuthoring.prepare(entry, {
       phases: down,
       base: seating.part,
@@ -615,13 +615,13 @@ describe("reach closed collar", () => {
     assert.ok(
       0 < measured.opening && measured.opening < measured.clear && measured.clear < measured.end,
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 1, fixed: true, event: false },
         { name: "opening", length: 1, fixed: true, event: false },
         { name: "clear", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanReach.thread(
       context,
       {
@@ -1297,13 +1297,13 @@ describe("reach face", () => {
   }
 
   function facePhases(context: IAutoMovieMotionHumanActionContext): Phases {
-    return AutoMovieMotionHumanPhases.sequence(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: ARRIVE, fixed: true, event: false },
         { name: "arrive", length: LEAVE - ARRIVE, fixed: true },
         { name: "leave", length: 2, fixed: true },
       ],
-    });
+    }));
   }
 
   function prepareShown(
@@ -2042,13 +2042,13 @@ describe("reach meet", () => {
       },
     };
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "approach", length: 0.5, fixed: true, event: false },
           { name: "arrive", length: 0.5, fixed: true },
           { name: "separate", length: 0.5, fixed: true },
         ],
-      });
+      }));
     const entry: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
     );
@@ -2263,9 +2263,9 @@ describe("reach neck loop", () => {
       subject: DRESSER,
       props: [prop],
     });
-    const close = AutoMovieMotionHumanPhases.sequence(staged, {
+    const close: IAutoMovieMotionHumanPhases<"start" | "end" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(staged, {
       phases: [{ name: "close", length: 1, fixed: true, event: false }],
-    });
+    }));
     const bearing: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanCustody.share(staged, {
       phases: close,
       prop: prop.subject,
@@ -2328,14 +2328,14 @@ describe("reach neck loop", () => {
     assert.equal(refusal.kind, "affordance");
     assert.equal(refusal.path, "opening");
 
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lift" | "lifted" | "placed" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lift", length: 1, fixed: true, event: false },
         { name: "lifted", length: 1, fixed: true, event: false },
         { name: "placed", length: 0.25, fixed: true, event: false },
         { name: "release", length: 0.5, fixed: true, event: false },
       ],
-    });
+    }));
     const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
       context,
       {
@@ -2639,14 +2639,14 @@ describe("reach over head", () => {
     const measured = requireMotionValue(AutoMovieMotionHumanReach.measureOverHead(context, input));
     assert.ok(0 < measured.lifted && measured.lifted < measured.placed);
     assert.ok(measured.placed < measured.release);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "above" | "seated" | "open"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 2, fixed: true, event: false },
         { name: "above", length: 1, fixed: true, event: false },
         { name: "seated", length: 0.4, fixed: true, event: false },
         { name: "open", length: 0.6, fixed: true, event: false },
       ],
-    });
+    }));
     const props = {
       ...input,
       phases,
@@ -3302,11 +3302,11 @@ describe("reach remove closed collar", () => {
         template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared => {
           const measure = requireMotionValue(AutoMovieMotionHumanReach.measureThread(context, request));
           assert.ok(measure.opening > 0 && measure.clear > measure.opening && measure.end > measure.clear);
-          const phases = AutoMovieMotionHumanPhases.sequence(context, { phases: [
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "capture" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [
             { name: "approach", length: 1, fixed: true, event: false },
             { name: "capture", length: 1, fixed: true, event: false },
             { name: "clear", length: 1, fixed: true, event: false },
-          ] });
+          ] }));
           const removed: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanReach.thread(context, {
             ...request, phases, times: { opening: "capture", clear: "clear" },
           }));
@@ -3576,14 +3576,14 @@ describe("reach remove helmet", () => {
             const measured = requireMotionValue(AutoMovieMotionHumanReach.measureOverHead(context, input));
             assert.ok(0 < measured.placed && measured.placed < measured.lifted);
             assert.ok(measured.lifted < measured.release);
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "capture" | "clear" | "carry"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "approach", length: 1, fixed: true, event: false },
                 { name: "capture", length: 1, fixed: true, event: false },
                 { name: "clear", length: 0.5, fixed: true, event: false },
                 { name: "carry", length: 0.5, fixed: true, event: false },
               ],
-            });
+            }));
             const props = { ...input, phases, times: { placed: "capture", lifted: "clear", release: "carry" } } as const;
             const reversed = readMotionFinding(
               AutoMovieMotionHumanReach.overHead(context, {
@@ -3896,13 +3896,13 @@ describe("reach strike", () => {
         },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "contact" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 0.4, fixed: true, event: false },
         { name: "contact", length: 0.3, fixed: true, event: false },
         { name: "release", length: 0.4, fixed: true, event: false },
       ],
-    });
+    }));
     const at: number = phases.time("contact");
     const start: number = phases.time("start");
     const end: number = phases.time("end");
@@ -4246,7 +4246,7 @@ describe("reach thread", () => {
       const measured = requireMotionValue(AutoMovieMotionHumanReach.measureThread(entry, input));
       assert.ok(0 < measured.opening && measured.opening < measured.clear);
       assert.ok(measured.clear < measured.end);
-      const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
         phases: [
           {
             name: "approach",
@@ -4267,7 +4267,7 @@ describe("reach thread", () => {
             event: false,
           },
         ],
-      });
+      }));
       const props = {
         ...input,
         phases,
@@ -4387,13 +4387,13 @@ describe("reach thread", () => {
       garment: cloth.subject,
       opening: opening.id,
     } as const;
-    const phases = AutoMovieMotionHumanPhases.sequence(softEntry, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(softEntry, {
       phases: [
         { name: "approach", length: 1, fixed: true, event: false },
         { name: "opening", length: 1, fixed: true, event: false },
         { name: "clear", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     for (const prepare of [
       () => AutoMovieMotionHumanReach.measureThread(softEntry, input),
       () =>
@@ -4495,7 +4495,7 @@ describe("reach thread footwear", () => {
   const passage = once(async () => {
     const { body, entry, shoe, held, input } = await stage();
     const measured = await measure();
-    const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "insert" | "seated"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [
         {
           name: "approach",
@@ -4516,7 +4516,7 @@ describe("reach thread footwear", () => {
           event: false,
         },
       ],
-    });
+    }));
     const counter = { frames: 0 };
     const settled: IAutoMovieMotionHumanActionContext = {
       ...entry,
@@ -4733,9 +4733,9 @@ describe("reach thread glove", () => {
   ): AutoMovieMotionHumanPerformance {
     const particles = source === undefined ? undefined : requireMotionValue(source.soft(glove.subject));
     function stopped(context: IAutoMovieMotionHumanActionContext, length: number): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "wait", length, fixed: true, event: false }],
-      });
+      }));
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -4753,14 +4753,14 @@ describe("reach thread glove", () => {
         }).play({
           name: "insert", params: {},
           template(context: IAutoMovieMotionHumanActionContext) {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "ready" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "approach", length: 0.62, fixed: true, event: false },
                 { name: "ready", length: 0.23, fixed: true, event: false },
                 { name: "opening", length: 0.28, fixed: true, event: false },
                 { name: "clear", length: 0.12, fixed: true, event: false },
               ],
-            });
+            }));
             const part = particles === undefined ? undefined : AutoMovieMotionHumanReach.thread(context, {
                 phases, times: { opening: "opening", clear: "clear" },
                 limb: "leftArm", garment: glove.subject, opening: "cuff",
@@ -5326,14 +5326,14 @@ describe("reach thread glove stalls", () => {
         props: [fabric.prop],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "ready" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 0.70, fixed: true, event: false },
         { name: "ready", length: 0.40, fixed: true, event: false },
         { name: "opening", length: 0.45, fixed: true, event: false },
         { name: "clear", length: 0.22, fixed: true, event: false },
       ],
-    });
+    }));
     function thread(
       stalls: IAutoMovieMotionHumanReach.IThreadGloveStalls,
       particles: (t: number) => readonly number[],
@@ -5578,9 +5578,9 @@ describe("reach thread material", () => {
       const rim: ((t: number) => IAutoMovieVector3[]) | undefined =
         source === undefined ? undefined : requireMotionValue(source.softRim(prop.subject, "sleeve"));
       const wait = (context: IAutoMovieMotionHumanActionContext, length: number): IAutoMovieMotionHumanPrepared => {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "wait", length, fixed: true, event: false }],
-        });
+        }));
         return AutoMovieMotionHumanAuthoring.prepare(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -5600,14 +5600,14 @@ describe("reach thread material", () => {
           }).play({
             name: "pass", params: {},
             template(context: IAutoMovieMotionHumanActionContext) {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "ready" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [
                   { name: "approach", length: 0.53, fixed: true, event: false },
                   { name: "ready", length: 0.21, fixed: true, event: false },
                   { name: "opening", length: 0.24, fixed: true, event: false },
                   { name: "clear", length: 0.05, fixed: true, event: false },
                 ],
-              });
+              }));
               const part = rim === undefined ? undefined : AutoMovieMotionHumanReach.thread(context, {
                   phases, times: { opening: "opening", clear: "clear" },
                   limb: "leftArm", garment: prop.subject, opening: "sleeve",
@@ -5873,11 +5873,11 @@ describe("reach thread sock", () => {
             depth: 0.45,
           },
         }));
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "sitting"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [
             { name: "sitting", length: measured.end, fixed: true, event: false },
           ],
-        });
+        }));
         return AutoMovieMotionHumanAuthoring.prepare(context, {
           phases,
           base: measured.part,
@@ -6044,9 +6044,9 @@ describe("reach thread sock", () => {
         name: "hold",
         params: {},
         template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "hold", length: end, fixed: true, event: false }],
-          });
+          }));
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
             base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -6059,12 +6059,12 @@ describe("reach thread sock", () => {
             name: "withdraw",
             params: {},
             template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "withdraw" | "point"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [
                   { name: "withdraw", length: 1, fixed: true, event: false },
                   { name: "point", length: 0.2, fixed: true, event: false },
                 ],
-              });
+              }));
               const shoulder: IAutoMovieVector3 = vector.add(
                 helper.at,
                 neutral.bones(wearer.subject)(0)[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition,
@@ -6092,14 +6092,14 @@ describe("reach thread sock", () => {
       const threading = AutoMovieMotionHumanChain.subject(wearer.subject).play(sit).play({
         name: "thread", params: {},
         template(context: IAutoMovieMotionHumanActionContext) {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "ready" | "opening" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [
               { name: "approach", length: ready, fixed: true, event: false },
               { name: "ready", length: opening - ready, fixed: true, event: false },
               { name: "opening", length: clear - opening, fixed: true, event: false },
               { name: "clear", length: dwell, fixed: true, event: false },
             ],
-          });
+          }));
           const part = particles === undefined ? undefined : AutoMovieMotionHumanReach.thread(context, {
               phases, times: { opening: "opening", clear: "clear" }, limb: "leftLeg",
               garment: sock.subject, opening: "cuff",
@@ -6115,9 +6115,9 @@ describe("reach thread sock", () => {
       const wearerTrack = transport === undefined ? threading : threading.until({ type: "share", ratio: 1 }).play({
         name: "transport", anchor: "wearing", params: {},
         template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "carry"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [{ name: "carry", length: transportDuration, fixed: true }],
-          });
+          }));
           const entered = AutoMovieMotionHumanBase.entered(context, { phases });
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases, parts: [],
@@ -6511,11 +6511,11 @@ describe("reach thread trousers", () => {
             depth: 0.45,
           },
         }));
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "sitting"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [
             { name: "sitting", length: measured.end, fixed: true, event: false },
           ],
-        });
+        }));
         return AutoMovieMotionHumanAuthoring.prepare(context, {
           phases,
           base: measured.part,
@@ -6721,9 +6721,9 @@ describe("reach thread trousers", () => {
           AutoMovieMotionHumanChain.subject(holder.subject).play({
             name: "hold", params: {},
             template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [{ name: "hold", length: end, fixed: true, event: false }],
-              });
+              }));
               return AutoMovieMotionHumanAuthoring.prepare(context, {
                 phases, base: AutoMovieMotionHumanBase.entered(context, { phases }), parts: [],
               });
@@ -6732,7 +6732,7 @@ describe("reach thread trousers", () => {
           AutoMovieMotionHumanChain.subject(wearer.subject).play(sit).play({
             name: "thread", params: {},
             template(context: IAutoMovieMotionHumanActionContext) {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "ready" | "opening" | "cuff" | "clear"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [
                   { name: "approach", length: ready, fixed: true, event: false },
                   { name: "ready", length: opening - ready, fixed: true, event: false },
@@ -6740,7 +6740,7 @@ describe("reach thread trousers", () => {
                   { name: "cuff", length: finish - crossing, fixed: true, event: false },
                   { name: "clear", length: 0.09, fixed: true, event: false },
                 ],
-              });
+              }));
               const part = source === undefined ? undefined : AutoMovieMotionHumanReach.thread(context, {
                   phases, times: { opening: "opening", clear: "clear" }, limb: "leftLeg",
                   garment: prop.subject, opening: "waist",
@@ -6909,14 +6909,14 @@ describe("reach trace", () => {
   ): IAutoMovieMotionHumanPhases<
     "reach" | "settle" | "trace" | "back" | "start" | "end"
   > {
-    return AutoMovieMotionHumanPhases.sequence(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: 0.6, fixed: true, event: false },
         { name: "settle", length: 0.1, fixed: true },
         { name: "trace", length: trace, fixed: true },
         { name: "back", length: 0.6, fixed: true },
       ],
-    });
+    }));
   }
 
   test("A `trace` stage carries the arm's effector along a path, joined to the goal stage that brings it onto the path's start", async () => {
@@ -7104,13 +7104,13 @@ describe("reach wrap", () => {
         };
       },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(measured, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "advance" | "embrace" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(measured, {
       phases: [
         { name: "advance", length: 1, fixed: true },
         { name: "embrace", length: 1, fixed: true },
         { name: "release", length: 1, fixed: true },
       ],
-    });
+    }));
     const props = {
       phases,
       time: "embrace",
@@ -7557,13 +7557,13 @@ describe("posture two arm prepared playback", () => {
     };
     type Instant = "approach" | "arrive" | "separate";
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "approach", length: 0.5, fixed: true, event: false },
           { name: "arrive", length: 0.5, fixed: true },
           { name: "separate", length: 0.5, fixed: true },
         ],
-      });
+      }));
     const entry: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
     );

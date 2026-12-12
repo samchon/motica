@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -20,13 +21,13 @@ const identity = { x: 0, y: 0, z: 0, w: 1 };
 describe("reachPoint", async () => {
   const body = await humanFixtureBody("m-average");
   const context = motionActionContext(body, {});
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "pointAt" | "relaxAt"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lead", length: 0.6, fixed: true, event: false },
       { name: "pointAt", length: 0.6, fixed: true },
       { name: "relaxAt", length: 0.4, fixed: true },
     ],
-  });
+  }));
 
   test("aligns the wrist-to-index-knuckle ray along the shoulder-to-target line and refuses reversed times or targets behind the shoulder", () => {
     const targetPoint = { x: -0.2, y: 1.35, z: 1.2 };

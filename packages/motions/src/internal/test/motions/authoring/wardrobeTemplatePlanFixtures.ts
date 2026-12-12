@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import {
   AutoMovieArchetypeCyclingHelmet,
   AutoMovieArchetypeFrame,
@@ -118,9 +119,9 @@ export namespace wardrobeTemplatePlanFixtures {
     }));
     const shoe: IAutoMovieMotionHumanProp = { ...local, frame };
     const context = motionActionContext(body, {}, { posture, props: [shoe] });
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "ready", length: 1, fixed: true, event: false }],
-    });
+    }));
     const closure: IAutoMovieMotionHumanPrepared =
       AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,

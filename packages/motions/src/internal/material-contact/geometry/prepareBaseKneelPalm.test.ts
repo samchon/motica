@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
@@ -40,13 +41,13 @@ describe("prepareBaseKneelPalm", () => {
       ...baseCtx,
       prop: (name: string) => ({ ...baseCtx.prop(name), restsThrough: () => true }),
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "settled" | "palm"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 1.0, fixed: true, event: false },
         { name: "settled", length: 0.5, fixed: true },
         { name: "palm", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const supports: NonNullable<ReturnType<typeof prepareBasePhaseSupport>["value"]> =
       requireMotionValue(prepareBasePhaseSupport(ctx, phases.end));
     const props = {

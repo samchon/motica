@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -49,13 +50,13 @@ describe("limits narrow", () => {
       {},
     );
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "a", length: 0.5, fixed: true, event: false },
           { name: "b", length: 1, fixed: true, event: false },
           { name: "c", length: 0.5, fixed: true, event: false },
         ],
-      });
+      }));
     const own: IAutoMovieMotionHumanLimits.IJoint = {
       flexion: { minimum: 0, maximum: 150 },
       abduction: { minimum: 0, maximum: 0 },

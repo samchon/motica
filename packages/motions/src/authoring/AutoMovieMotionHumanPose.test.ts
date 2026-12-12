@@ -479,12 +479,12 @@ describe("pose exercise", () => {
       },
     );
     const phases: IAutoMovieMotionHumanPhases<PushUpInstant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lower", length: 1, fixed: true },
           { name: "bottom", length: 1, fixed: true },
         ],
-      });
+      }));
     const { regions, sockets }: IAutoMovieHumanoidSurfaces.ISurfaces = body.surfaces;
     const sites: readonly IStation[] = [
       { frame: regions.palmLeft, effector: { type: "hand", side: "left" } },
@@ -694,12 +694,12 @@ describe("pose exercise", () => {
   type CurlInstant = "start" | "curl" | "middle" | "end";
 
   function curlPhases(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPhases<CurlInstant> {
-    return AutoMovieMotionHumanPhases.sequence(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "curl", length: 1, fixed: true },
         { name: "middle", length: 1, fixed: true },
       ],
-    });
+    }));
   }
 
   const UP: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };

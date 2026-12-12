@@ -58,9 +58,9 @@ describe("carrying rigid load", () => {
       { props: [prop] },
     );
     const phases: IAutoMovieMotionHumanPhases<"start" | "grip" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "grip", length: 1, fixed: true }],
-      });
+      }));
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     const grips: IAutoMovieMotionHumanPreparedPart =

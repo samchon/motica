@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -51,14 +52,14 @@ describe("cut phase", () => {
     targetMarker: string = "leftHeelStrike1",
   ): AutoMovieMotionHumanPerformance {
     function source(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "opening" | "leftHeelStrike1" | "leftHeelStrikeLead" | "leftHeelStrike2"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "opening", length: 0.25, fixed: true },
           { name: "leftHeelStrike1", length: 0.25, fixed: true },
           { name: "leftHeelStrikeLead", length: 0.25, fixed: true },
           { name: "leftHeelStrike2", length: 0.5, fixed: true },
         ],
-      });
+      }));
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -77,7 +78,7 @@ describe("cut phase", () => {
     }
 
     function target(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "opening", length: 0.125, fixed: true },
           { name: "leftHeelStrikeLead", length: 0.125, fixed: true },
@@ -90,7 +91,7 @@ describe("cut phase", () => {
             fixed: true,
           },
         ],
-      });
+      }));
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),

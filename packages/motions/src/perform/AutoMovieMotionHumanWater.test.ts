@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -152,11 +153,11 @@ describe("perform human water immersed", () => {
         base: { kind: "immersed" },
         supports: [],
       });
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "water"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "water", length: params.duration, fixed: true, event: false },
         ],
-      });
+      }));
       return AutoMovieMotionHumanEvaluator.prepareRead(
         body,
         AutoMovieMotionHumanAuthoring.prepare(context, {

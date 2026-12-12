@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanPhases } from "@automovie/interface";
@@ -14,12 +15,12 @@ describe("prepareStepFollow", async (): Promise<void> => {
     {},
   );
   const phases: IAutoMovieMotionHumanPhases<"walk" | "settle" | "start" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "walk", length: 1, fixed: true },
         { name: "settle", length: 0.5, fixed: true },
       ],
-    });
+    }));
 
   test("refuses following oneself via the phase window before querying placed actions", (): void => {
     const result: ReturnType<typeof prepareStepFollow> = prepareStepFollow(context, {

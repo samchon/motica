@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -43,12 +44,12 @@ describe("prepareStrikeSpeed", async () => {
           : undefined,
     }),
   };
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wind" | "hit"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "wind", length: 0.5, fixed: true, event: false },
       { name: "hit", length: 1.5, fixed: true },
     ],
-  });
+  }));
 
   function strike(
     drive: IAutoMovieMotionHumanReach.IDrive,

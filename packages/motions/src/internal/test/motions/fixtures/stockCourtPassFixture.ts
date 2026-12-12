@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
 import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieMotionHumanActionContext,
@@ -86,9 +88,9 @@ export namespace stockCourtPassFixture {
   export function standWithHeldBall(
     context: IAutoMovieMotionHumanActionContext<{ hold: number }>,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: context.params.hold, fixed: true }],
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     const occupied = new Set<AutoMovieMotionHumanChannel>();
     for (const side of ["left", "right"] as const) {

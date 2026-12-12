@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -129,9 +130,9 @@ describe("riding rows", () => {
             },
     );
     const banking = motionActionContext(body, params, { ...seated, props });
-    const phases = AutoMovieMotionHumanPhases.sequence(banking, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "bank"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(banking, {
       phases: [{ name: "bank", length: 2, fixed: true }],
-    });
+    }));
     const plan: IAutoMovieMotionHumanPrepared =
       AutoMovieMotionHumanAuthoring.prepare(banking, {
         phases,

@@ -100,13 +100,13 @@ describe("AutoMovieMotionHumanGrip.on", () => {
     // has no room for such an offset, so the test does not use one.
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "contact" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: 1, fixed: true },
         { name: "contact", length: 1, fixed: true },
         { name: "release", length: 1, fixed: true },
       ],
-    });
+    }));
     const options = {
       phases,
       target: { type: "site", site: "abdomen" },
@@ -1529,12 +1529,12 @@ describe("grip on moving", () => {
           name: "grip",
           params: {},
           template: (context) => {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [
                 { name: "reach", length: closure, fixed: true, event: false },
                 { name: "close", length: braking, fixed: true, event: false },
               ],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases }),

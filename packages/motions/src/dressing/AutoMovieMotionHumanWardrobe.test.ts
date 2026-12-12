@@ -366,9 +366,9 @@ describe("dressing wardrobe template plan helmet", () => {
     const helmet: IAutoMovieMotionHumanProp = stagedWardrobeHelmet(crown);
     const entry: IAutoMovieMotionHumanActionContext =
       motionActionContext(body, {}, { props: [helmet] });
-    const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [{ name: "ready", length: 1, fixed: true, event: false }],
-    });
+    }));
     const grip: IAutoMovieMotionHumanPrepared =
       AutoMovieMotionHumanAuthoring.prepare(entry, {
         phases,
@@ -478,9 +478,9 @@ describe("dressing wardrobe template plan neck loop", () => {
       { props: [prop] },
     );
     const phases: IAutoMovieMotionHumanPhases<"start" | "close" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(staged, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(staged, {
         phases: [{ name: "close", length: 1, fixed: true, event: false }],
-      });
+      }));
     const grip: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
       staged,
       {

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import assert from "node:assert/strict";
@@ -41,10 +42,10 @@ test("keeps the same planted balance correction through the final interval", asy
     root: { ...standing.root, y: standing.root.y - 0.1, z: standing.root.z + 0.28 },
   };
   const owner: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { posture });
-  const phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequence<"hold">> =
-    AutoMovieMotionHumanPhases.sequence(owner, {
+  const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"hold">>["value"]> =
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(owner, {
       phases: [{ name: "hold", length: 1, fixed: true, event: false }],
-    });
+    }));
   const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
     AutoMovieMotionHumanAuthoring.prepareResult(owner, {
       phases,
@@ -258,13 +259,13 @@ describe("balance", () => {
     assert.ok(unpoised?.kind === "base" && unpoised.axis === "posture", "a point outside the family is refused");
 
     // 5: keep.
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "on" | "off"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lead", length: 0.3, still: true, event: false },
         { name: "on", length: 1.2, still: true },
         { name: "off", length: 0.3, still: true },
       ],
-    });
+    }));
     const on: number = phases.time("on");
     const off: number = phases.time("off");
     const middle: number = (on + off) / 2;

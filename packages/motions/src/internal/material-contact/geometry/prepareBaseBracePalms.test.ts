@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
@@ -43,12 +45,12 @@ describe("prepareBaseBracePalms", () => {
       ...baseCtx,
       prop: (name: string) => ({ ...baseCtx.prop(name), restsThrough: () => true }),
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "set"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 1.0, fixed: true, event: false },
         { name: "set", length: 1.0, fixed: true },
       ],
-    });
+    }));
     const distinctPads = {
       left: { prop: "rail", site: "padLeft" },
       right: { prop: "rail", site: "padRight" },

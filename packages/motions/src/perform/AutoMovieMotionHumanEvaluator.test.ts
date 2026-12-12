@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -165,9 +167,9 @@ describe("perform evaluator tracks", () => {
     assert.ok(nclose(prepareKnee([base, joint(10, "add", 0.5)])(0.5)!, 45), "a weight scales an added track");
     assert.ok(nclose(prepareKnee([base, joint(60, "replace", 0.5)])(0.5)!, 50), "a weight blends a replacing hinge");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "steady"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "steady", length: 1, fixed: true }],
-    });
+    }));
     const added: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(context, {
       phases,
       start: "start",
@@ -268,9 +270,9 @@ describe("perform prepared kept legs", () => {
     }
 
     const base = prepareHumanPlan(plan);
-    const phases = AutoMovieMotionHumanPhases.sequence(standing, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
       phases: [{ name: "hold", length: end, fixed: true, event: false }],
-    });
+    }));
     const motion = AutoMovieMotionHumanAuthoring.prepare(standing, {
       phases,
       base: {

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -30,12 +31,12 @@ test("alternates shuffle landings and preserves the final stance separation", as
 
 test("places the arrival at the lateral distance divided by the authored speed", async () => {
   const { context, route } = await shuffle();
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "slide" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "slide", length: 1, fixed: true },
       { name: "settle", length: 0.2, fixed: true },
     ],
-  });
+  }));
   const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(stepLocomote(context, {
     ...route,
     phases,

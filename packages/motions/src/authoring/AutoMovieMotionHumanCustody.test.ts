@@ -130,12 +130,12 @@ describe("custody bend", () => {
         holds: { right: pole.subject },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "bend"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 0.4, fixed: true },
         { name: "bend", length: 0.6, fixed: true },
       ],
-    });
+    }));
     const plant: IAutoMovieRigidTransform = {
       position: { ...grip.position, y: grip.position.y - top * 0.96 },
       rotation: AutoMovieEngineQuaternion.identity(),
@@ -254,13 +254,13 @@ describe("custody carry", () => {
       },
     );
     const props: IAutoMovieMotionHumanCustody.ICarry<Instant> = {
-      phases: AutoMovieMotionHumanPhases.sequence(context, {
+      phases: requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "approach", length: 0.6, fixed: true },
           { name: "hold", length: 0.5, fixed: true },
           { name: "release", length: 0.4, fixed: true },
         ],
-      }),
+      })),
       prop: "tray",
       sides: ["right"],
       start: "approach",
@@ -353,9 +353,9 @@ describe("custody carry upright", () => {
         holds: { right: "tray" },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "carry"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "carry", length: 1, fixed: true }],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanCustody.prepareCarry(context, {
       phases,
       prop: "tray",
@@ -420,12 +420,12 @@ describe("custody cradle", () => {
         holds: { right: infant.subject },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "rock"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "settle", length: 2, fixed: true },
         { name: "rock", length: 2, fixed: true },
       ],
-    });
+    }));
     const props = {
       phases,
       prop: infant.subject,
@@ -597,13 +597,13 @@ describe("custody fixed held regrip", () => {
         params: {},
         template(context): IAutoMovieMotionHumanPrepared {
           assert.deepEqual(context.entry.holdSites?.right, { site: "near", grip: "power", axialRoll: false });
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "shift" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [
               { name: "lead", length: 0.25, fixed: true },
               { name: "shift", length: 0.5, fixed: true },
               { name: "settle", length: 0.25, fixed: true },
             ],
-          });
+          }));
           return AutoMovieMotionHumanAuthoring.prepare(context, {
             phases,
             base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -799,13 +799,13 @@ describe("custody fixed held regrip", () => {
       ...fixture,
       prop: (): IAutoMovieMotionHumanPropReader => pinned,
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "shift" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lead", length: 0.25, fixed: true },
         { name: "shift", length: 0.5, fixed: true },
         { name: "settle", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const props = {
       phases,
       prop: cylinder.subject,
@@ -966,13 +966,13 @@ describe("custody give receive", () => {
     context: IAutoMovieMotionHumanActionContext,
     dwell: number,
   ): IAutoMovieMotionHumanPhases<Instant> {
-    return AutoMovieMotionHumanPhases.sequence(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 0.6, fixed: true, event: false },
         { name: "contact", length: dwell, fixed: true, event: false },
         { name: "release", length: 0.4, fixed: true, event: false },
       ],
-    });
+    }));
   }
 
   /** Isolate custody from meeting placement with two pre-established roles. */
@@ -1489,12 +1489,12 @@ describe("custody juggle catch", () => {
         holds: { right: prop.subject },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "prepare" | "pass"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "prepare", length: 1.5, fixed: true },
         { name: "pass", length: 1.2, fixed: true },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanCustody.juggle(context, {
       phases,
       props: [prop.subject],
@@ -1924,13 +1924,13 @@ describe("custody move recourse", () => {
         holds: { right: prop.subject },
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "low" | "raised"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: 2, fixed: true },
         { name: "low", length: 2, fixed: true },
         { name: "raised", length: 1, fixed: true },
       ],
-    });
+    }));
     const low: IAutoMovieRigidTransform = {
       position: { x: shoulder.x, y: shoulder.y - 0.85, z: shoulder.z + 0.3 },
       rotation: neutral.rotation,
@@ -3675,9 +3675,9 @@ describe("custody share composed grip", () => {
       context: IAutoMovieMotionHumanActionContext,
       entry: boolean,
     ): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "hold", length: 1, fixed: true, event: false }],
-      });
+      }));
       const base = AutoMovieMotionHumanBase.entered(context, { phases });
       if (entry)
         for (const grip of grips)
@@ -3805,12 +3805,12 @@ describe("custody strike", () => {
         props: [ball],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "windup" | "impact"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "windup", length: 0.5, fixed: true },
         { name: "impact", length: 0.3, fixed: true, event: false },
       ],
-    });
+    }));
     const prepare = (
       aim: IAutoMovieMotionHumanCustody.IStrikeAim,
       action: IAutoMovieMotionHumanActionContext = context,
@@ -4105,7 +4105,7 @@ describe("custody toss", () => {
     context: IAutoMovieMotionHumanActionContext,
     params: IParams,
   ): IAutoMovieMotionHumanCustody.IToss<Instant> {
-    const phases: IAutoMovieMotionHumanPhases<Instant> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<Instant> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -4116,7 +4116,7 @@ describe("custody toss", () => {
           { name: "settle", length: 0.4375, fixed: true, event: false },
         ],
       },
-    );
+    ));
     return {
       phases,
       prop: "ball",
@@ -4526,13 +4526,13 @@ describe("sport defender possession playback", () => {
   function rebound(
     context: IAutoMovieMotionHumanActionContext<IRelease>,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "released" | "regained"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: RELEASE, fixed: true, event: false },
         { name: "released", length: RECOVERY - RELEASE, fixed: true },
         { name: "regained", length: DURATION - RECOVERY, fixed: true },
       ],
-    });
+    }));
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     const wrist: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
@@ -4749,7 +4749,7 @@ describe("sport defender possession playback chained", () => {
         name: "repeat-rebound",
         params: {},
         template: (context): IAutoMovieMotionHumanPrepared => {
-          const phases = AutoMovieMotionHumanPhases.sequence(context, {
+          const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "first" | "firstBack" | "second" | "secondBack" | "shot"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
             phases: [
               { name: "wait", length: 0.32, fixed: true },
               { name: "first", length: 0.37, fixed: true },
@@ -4758,7 +4758,7 @@ describe("sport defender possession playback chained", () => {
               { name: "secondBack", length: 0.25, fixed: true },
               { name: "shot", length: 0.65, fixed: true },
             ],
-          });
+          }));
           const base: IAutoMovieMotionHumanPreparedPart =
             AutoMovieMotionHumanBase.entered(context, { phases });
           const under: IAutoMovieMotionHumanActionContext =

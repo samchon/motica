@@ -36,13 +36,13 @@ describe("weaponStrike", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "windup", length: 0.1, fixed: true },
         { name: "delivery", length: 0.25, fixed: true },
         { name: "impact", length: 0.5, fixed: true },
       ],
-    });
+    }));
   const shoulder: IAutoMovieVector3 = body.poseResolution
     .prepareBones(["rightUpperArm"])
     .map(context.entry.pose)[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;

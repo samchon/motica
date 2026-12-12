@@ -100,13 +100,13 @@ describe("warp effector", () => {
       motionActionContext(body, {}, { subject: "a", posture: rest });
     type Instant = "lead" | "warp" | "hold" | "start" | "end";
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lead", length: FROM, fixed: true },
           { name: "warp", length: AT - FROM, fixed: true },
           { name: "hold", length: 2 - AT, fixed: true },
         ],
-      });
+      }));
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const demand = body.poseResolution.prepareBones([
       "rightHand",
@@ -504,13 +504,13 @@ describe("warp root", () => {
     }
     type Instant = "lead" | "warp" | "hold" | "start" | "end";
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lead", length: FROM, fixed: true },
           { name: "warp", length: AT - FROM, fixed: true },
           { name: "hold", length: 2 - AT, fixed: true },
         ],
-      });
+      }));
     function authoredRoot(seconds: number): IAutoMovieVector3 {
       return { x: rest.root.x, y: rest.root.y, z: rest.root.z + SPEED * seconds };
     }

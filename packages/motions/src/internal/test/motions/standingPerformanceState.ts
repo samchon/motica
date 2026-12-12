@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "./requireMotionValue";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformer,
@@ -38,9 +40,9 @@ export async function standingPerformanceState(
     name: "stand",
     params: options,
     template(context: IAutoMovieMotionHumanActionContext) {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "held", length: 1, fixed: true, event: false }],
-      });
+      }));
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),

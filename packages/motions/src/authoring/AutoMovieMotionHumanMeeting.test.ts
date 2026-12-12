@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import type { IAutoMovieResult } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -740,14 +741,14 @@ describe("meeting link", () => {
     };
     const route: IAutoMovieMotionHumanBase.IRouted =
       requireMotionValue(AutoMovieMotionHumanBase.route(entry, { target }));
-    const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "joined" | "midway" | "apart"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [
         { name: "wait", length: 0.2, fixed: true },
         { name: "joined", length: route.duration / 2, fixed: true },
         { name: "midway", length: route.duration / 2, fixed: true },
         { name: "apart", length: 0.4, fixed: true },
       ],
-    });
+    }));
     const open: number = phases.time("joined");
     const close: number = phases.time("apart");
     const middle: number = (open + close) / 2;
@@ -1334,12 +1335,12 @@ describe("meeting link two hands", () => {
         ],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "hold", length: 0.4, fixed: true },
         { name: "settle", length: 0.4, fixed: true },
       ],
-    });
+    }));
     const linked: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(
       context,
       {
@@ -1760,12 +1761,12 @@ describe("meeting mixed rig link", () => {
       {},
       { subject: "leader", offset: 8 },
     );
-    const leadingClock = AutoMovieMotionHumanPhases.sequence(leader, {
+    const leadingClock: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(leader, {
       phases: [
         { name: "settle", length: 0.5, fixed: true },
         { name: "walk", length: 3.5, fixed: true },
       ],
-    });
+    }));
     const distance: number = 0.8;
     const speed: number = 1.05;
     const followingStride: number = (leaderBody.measure.hipHeight / followerBody.measure.hipHeight) ** 0.75;
@@ -1817,12 +1818,12 @@ describe("meeting mixed rig link", () => {
       {},
       { subject: "follower", offset: 8.25, at: mark },
     );
-    const followingClock = AutoMovieMotionHumanPhases.sequence(follower, {
+    const followingClock: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(follower, {
       phases: [
         { name: "settle", length: 0.25, fixed: true },
         { name: "walk", length: 3.5, fixed: true },
       ],
-    });
+    }));
     // A shared speed and size-adjusted step scale give the two native walks the
     // same step count while their own measured stance and leg lengths differ;
     // the follower keeps the leader's step times, as a pair holding hands does.

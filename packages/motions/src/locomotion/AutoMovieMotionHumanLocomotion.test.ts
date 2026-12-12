@@ -814,12 +814,12 @@ describe("sport aquatic triathlon closeout", () => {
         return prop;
       },
     };
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [{ name: "ride", length: end - start, fixed: true, event: false }],
       },
-    );
+    ));
     const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanBase.ride(
       context,
       {

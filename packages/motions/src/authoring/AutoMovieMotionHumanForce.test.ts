@@ -173,13 +173,13 @@ describe("force", () => {
       { subject: "tori" },
     );
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(puller, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(puller, {
         phases: [
           { name: "grip", length: 0.2, fixed: true },
           { name: "pull", length: 0.6, fixed: true },
           { name: "rest", length: 0.2, fixed: true },
         ],
-      });
+      }));
     const props: IAutoMovieMotionHumanForce.IPull<string> = {
       phases,
       subject: "uke",
@@ -262,9 +262,9 @@ describe("force", () => {
       };
     }
     const answer: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(puller, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(puller, {
         phases: [{ name: "answer", length: 2, fixed: true }],
-      });
+      }));
     // 10 N at the sternum shifts the centre of pressure about 1.5 cm, well
     // inside the heels behind the ankles.
     const light: IAutoMovieMotionHumanActionContext = pulledBy(10);

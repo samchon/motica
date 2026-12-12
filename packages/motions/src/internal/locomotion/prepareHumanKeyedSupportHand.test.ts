@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
@@ -38,9 +39,9 @@ test.each(["bear", "grip"] as const)("pins a fixed hand between keyed postures d
     AutoMovieEngineQuaternion.rotateVector(hand.worldRotation, palm.normal),
     -1,
   );
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "hold", length: 1, fixed: true }],
-  });
+  }));
   const support: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanBase.support(context, {
     phases,
     contacts: [{

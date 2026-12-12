@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import type {
   IAutoMovieMotionError,
@@ -20,12 +21,12 @@ test("keeps the fitted support when the dependent preparation refuses", async ()
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const phases: IAutoMovieMotionHumanPhases<"support" | "work"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "support", length: 1, fixed: true },
         { name: "work", length: 1, fixed: true },
       ],
-    });
+    }));
   const base: IAutoMovieMotionHumanPreparedPart = preparedMotion.part({
     events: [{ name: "supported", time: 0 }],
   });

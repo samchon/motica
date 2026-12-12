@@ -126,12 +126,12 @@ describe("intercept give", () => {
     const context = AutoMovieMotionHumanAuthoring.over(initial, [hold]);
     const phases: IAutoMovieMotionHumanPhases<
       "reach" | "contact" | "start" | "end"
-    > = AutoMovieMotionHumanPhases.sequence(context, {
+    > = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: CONTACT, fixed: true },
         { name: "contact", length: 0.6, fixed: true },
       ],
-    });
+    }));
     function number(
       key: "give.frequency" | "give.damping" | "give.depth",
     ): number {
@@ -707,12 +707,12 @@ describe("intercept take", () => {
         work.push(entry);
       },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "intercept"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: CONTACT, fixed: true },
         { name: "intercept", length: TAIL, fixed: true },
       ],
-    });
+    }));
     const meeting: IAutoMovieMotionHumanIntercept.IIntercept =
       requireMotionValue(AutoMovieMotionHumanIntercept.solve(context, {
         prop: "ball",

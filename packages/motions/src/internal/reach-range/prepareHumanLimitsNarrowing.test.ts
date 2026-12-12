@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanLimits } from "@automovie/interface";
@@ -12,13 +14,13 @@ import { readHumanLimits } from "./readHumanLimits";
 describe("prepareHumanLimitsNarrowing", async () => {
   const body = await humanFixtureBody("m-average");
   const baseContext = motionActionContext(body, {});
-  const phases = AutoMovieMotionHumanPhases.sequence(baseContext, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "open" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(baseContext, {
     phases: [
       { name: "lead", length: 0.25, fixed: true, event: false },
       { name: "open", length: 1.25, fixed: true },
       { name: "close", length: 0.5, fixed: true },
     ],
-  });
+  }));
 
   test("admits a timed narrowing inside the body's joint range", async () => {
     const body = await humanFixtureBody("m-average");

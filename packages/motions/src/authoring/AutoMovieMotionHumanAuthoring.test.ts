@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -51,13 +52,13 @@ describe("act influence", () => {
   test("A prepared pose addition opens and closes smoothly over a held base", async () => {
     const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
     const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "move" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.5, fixed: true },
         { name: "move", length: 1, fixed: true },
         { name: "rest", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const base = preparedMotion.part({
       tracks: [
         {
@@ -205,13 +206,13 @@ describe("act report", () => {
     const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
     const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
     const base = preparedMotion.part();
-    const phases =
-      AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "taken"> =
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "reach", length: 1.2, fixed: true, event: false },
           { name: "taken", length: 0.8, fixed: true },
         ],
-      });
+      }));
     const giver: IAutoMovieMotionHumanPreparedPart = preparedMotion.part({
       events: [{ name: "closed", time: 1.4 }],
       claims: [claim("cup", "handle", 0.5, 2)],
@@ -449,12 +450,12 @@ describe("act report", () => {
 test("Authored part outcomes retain diagnostics and the supported display", async () => {
   const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
   const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "support" | "unplayedPhase"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "support", length: 1, fixed: true },
       { name: "unplayedPhase", length: 1, fixed: true },
     ],
-  });
+  }));
   const base: ReturnType<typeof preparedMotion.part> = preparedMotion.part({ events: [{ name: "supported", time: 0 }] });
   const prefix: ReturnType<typeof preparedMotion.part> = preparedMotion.part({ events: [{ name: "placed", time: 0.5 }] });
   const later: ReturnType<typeof preparedMotion.part> = preparedMotion.part({ events: [{ name: "unplayedPart", time: 1 }] });
@@ -546,9 +547,9 @@ describe("act stack", () => {
   test("Prepared parts compose in order within each evaluation stage", async () => {
     const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
     const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "act"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "act", length: 2, fixed: true }],
-    });
+    }));
     function joint(bone: AutoMovieHumanoidBone, angle: number, blend: "replace" | "add", weight = 1) {
       return preparedMotion.part({
         tracks: [
@@ -681,9 +682,9 @@ describe("act weapon", () => {
   test("Preparing an act assembles its bone-local weapon capsules and strike record", async () => {
     const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
     const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "act"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "act", length: 2, fixed: true, event: false }],
-    });
+    }));
     const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
     const record: IAutoMovieMotionHumanStrikingRecord.IRecord = {
       limb: "rightHand",

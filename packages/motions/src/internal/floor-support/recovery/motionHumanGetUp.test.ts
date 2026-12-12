@@ -34,14 +34,14 @@ describe("motionHumanGetUp", async () => {
     {},
     { posture: lying, base: { kind: "lying" } },
   );
-  const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "rising", length: 0.87, event: false },
       { name: "seated", length: 0.87 },
       { name: "squatting", length: 0.87 },
       { name: "standing", length: 0 },
     ],
-  });
+  }));
   const route: IAutoMovieMotionHumanBase.IRiseStage<string>[] = [
     { stage: "sit", time: "seated" },
     { stage: "squat", time: "squatting" },

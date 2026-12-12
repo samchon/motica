@@ -126,7 +126,7 @@ describe("fall", () => {
       nclose(measured.speed, canopyTerminal, 1e-5) && measured.land > measured.open + inflation, "opens at the requested height and settles to the canopy's speed");
 
     const lead: number = 0.25;
-    const phases = AutoMovieMotionHumanPhases.sequence(high, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "exit" | "deploy" | "full"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(high, {
       phases: [
         { name: "wait", length: lead, fixed: true, event: false },
         { name: "exit", length: measured.open, fixed: true, event: false },
@@ -138,7 +138,7 @@ describe("fall", () => {
           event: false,
         },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.fall(
       high,
       {
@@ -410,7 +410,7 @@ describe("flight", () => {
     // 4: the arc's root.
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "wait", length: 0.25, fixed: true, event: false },
           { name: "airborne", length: 0.04, fixed: true },
@@ -421,7 +421,7 @@ describe("flight", () => {
           { name: "contact", length: 0.2, fixed: true },
           { name: "release", length: 0.4, fixed: true },
         ],
-      });
+      }));
     const start: number = phases.time("airborne");
     const contact: number = phases.time("contact");
     const velocity: IAutoMovieVector3 = { x: 0.4, y: 2.2, z: 1.1 };
@@ -683,12 +683,12 @@ describe("flight dive lineup", () => {
     const release: number = 0.32;
     const gravity: number = 8;
     const velocity: IAutoMovieVector3 = { x: 0.75, y: 1.65, z: 1.1 };
-    const before = AutoMovieMotionHumanPhases.sequence(context, {
+    const before: IAutoMovieMotionHumanPhases<"start" | "end" | "push" | "air"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "push", length: release, fixed: true, event: false },
         { name: "air", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     const origin: IAutoMovieVector3 = context.entry.posture.root;
     const lifted: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
       origin,
@@ -721,7 +721,7 @@ describe("flight dive lineup", () => {
     ));
     const line: number = entry.time - 0.15;
     const stop: number = entry.time + 0.8;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "launch" | "gather" | "lined" | "water" | "stopped"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "launch", length: release, fixed: true, event: false },
         { name: "gather", length: line - release, fixed: true, event: false },
@@ -729,7 +729,7 @@ describe("flight dive lineup", () => {
         { name: "water", length: 0.8, fixed: true, event: false },
         { name: "stopped", length: 0.1, fixed: true, event: false },
       ],
-    });
+    }));
     const dry = requireMotionValue(prepareLineup({ phases, end: "lined" }));
     const wet = requireMotionValue(entry.prepareImmersion({
       phases,
@@ -847,12 +847,12 @@ describe("flight feet first immersion", () => {
         ],
       },
     );
-    const preflight = AutoMovieMotionHumanPhases.sequence(context, {
+    const preflight: IAutoMovieMotionHumanPhases<"start" | "end" | "push" | "air"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "push", length: release, fixed: true, event: false },
         { name: "air", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     const root: IAutoMovieVector3 = context.entry.posture.root;
     const releaseRoot: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
       root,
@@ -926,7 +926,7 @@ describe("flight feet first immersion", () => {
     const late: number = entry.time - 0.001;
     const shallow: number = entry.time + braking / 3;
     const stop: number = entry.time + braking;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "launch" | "shape" | "shapeKey" | "lined" | "late" | "shallow" | "stopped"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "launch", length: release, fixed: true, event: false },
         { name: "shape", length: key - release, fixed: true, event: false },
@@ -936,7 +936,7 @@ describe("flight feet first immersion", () => {
         { name: "shallow", length: stop - shallow, fixed: true, event: false },
         { name: "stopped", length: 0.2, fixed: true, event: false },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepared.prepareImmersion({
       phases,
       start: "lined",
@@ -1148,12 +1148,12 @@ describe("flight feet first water entry", () => {
       {},
       { at: { x: 0, y: height, z: 0 } },
     );
-    const clock = AutoMovieMotionHumanPhases.sequence(context, {
+    const clock: IAutoMovieMotionHumanPhases<"start" | "end" | "push" | "air"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "push", length: release, fixed: true, event: false },
         { name: "air", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     const root: IAutoMovieVector3 = context.entry.posture.root;
     const end: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
       root,
@@ -1319,12 +1319,12 @@ describe("flight mat arrival", () => {
       {},
       { at: { x: 0, y: 0.38, z: 0 }, props: [mat, outside] },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "fall" | "bearing"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "fall", length: 0.8, fixed: true, event: false },
         { name: "bearing", length: 0.4, fixed: true, event: false },
       ],
-    });
+    }));
     const origin: IAutoMovieVector3 = context.entry.posture.root;
     const velocity: IAutoMovieVector3 = { x: 0, y: -0.8, z: 0 };
     const pitch = AutoMovieEngineQuaternion.prepareAxisAngle({
@@ -1520,12 +1520,12 @@ describe("flight neutral", () => {
     const extension: number = equilibrium + Math.hypot(equilibrium, g * taut / omega);
     const turn: number = Math.atan2(g * taut, -omega * equilibrium) / omega;
     assert.ok(nclose(measure.taut, taut, 1e-12) && nclose(measure.lowest, taut + turn, 1e-12) && nclose(measure.drop, length + extension, 1e-12), "the measured capture and turning point agree with free fall and energy");
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "cord"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.4, fixed: true, event: false },
         { name: "cord", length: 2, fixed: true, event: false },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.tether(
       context,
       { ...props, phases, start: "cord", end: "end" },
@@ -1584,12 +1584,12 @@ describe("flight neutral", () => {
       await humanFixtureBody("m-average"),
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "push" | "flight"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "push", length: 0.5, fixed: true, event: false },
         { name: "flight", length: 0.25, fixed: true, event: false },
       ],
-    });
+    }));
     const velocity: IAutoMovieVector3 = { ...ZERO, y: 0.8 };
     const props: IAutoMovieMotionHumanFlight.ITakeoff<"start" | "push" | "flight" | "end"> = {
       phases,
@@ -1682,9 +1682,9 @@ describe("flight neutral", () => {
       {},
       { base: { kind: "airborne" }, velocity: { ...ZERO, y: -speed } },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(falling, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "land"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(falling, {
       phases: [{ name: "land", length: 1, fixed: true, event: false }],
-    });
+    }));
     const landed: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.land(
       falling,
       { phases, time: "start", end: "end", feet: "both" },
@@ -1703,13 +1703,13 @@ describe("flight neutral", () => {
       { offset: 7 },
     );
     const g: number = AutoMovieEngineGravity.STANDARD;
-    const cue = AutoMovieMotionHumanPhases.sequence(context, {
+    const cue: IAutoMovieMotionHumanPhases<"start" | "end" | "before" | "flight" | "land"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "before", length: 0.2, fixed: true, event: false },
         { name: "flight", length: (2 * speed) / g, fixed: true, event: false },
         { name: "land", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     const input: IAutoMovieMotionHumanFlight.IImpact<"start" | "before" | "flight" | "land" | "end"> = {
       phases: cue,
       launch: { type: "velocity", velocity: { ...ZERO, y: speed } },
@@ -1808,13 +1808,13 @@ describe("flight neutral", () => {
       { seat, push, time: start },
     ));
     assert.ok(nclose(measured.velocity.x, 1, 1e-7) && nclose(measured.velocity.y, 0, 1e-7), "release adds the push to the seat's rate");
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold" | "leave" | "touch"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "hold", length: start, fixed: true, event: false },
         { name: "leave", length: measured.duration, fixed: true, event: false },
         { name: "touch", length: 1, fixed: true, event: false },
       ],
-    });
+    }));
     const props: IAutoMovieMotionHumanFlight.ILeap<"start" | "hold" | "leave" | "touch" | "end"> = {
       phases,
       start: "leave",
@@ -1929,12 +1929,12 @@ describe("flight one foot support", () => {
       { name: "strike", length: 0.16, fixed: true, event: false },
       { name: "pivot", length: 0.15, fixed: true, event: false },
     ] as const;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         ...bearingPhases,
         { name: "release", length: 0.14, fixed: true, event: false },
       ],
-    });
+    }));
     const coast = requireMotionValue(AutoMovieMotionHumanFlight.arc(context, {
       phases,
       start: "start",
@@ -2005,9 +2005,9 @@ describe("flight one foot support", () => {
       vclose(rate(start), incoming, 0.002) && vclose(rate(end), into, 0.002) &&
       vclose(socket(bones(end), "ballRight"), socket(bones(end - eps), "ballRight"), 0.005)
     ), "all three tangent components survive both seams");
-    const terminalPhases = AutoMovieMotionHumanPhases.sequence(context, {
+    const terminalPhases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: bearingPhases,
-    });
+    }));
     const terminalCoast = requireMotionValue(AutoMovieMotionHumanFlight.arc(context, {
       phases: terminalPhases,
       start: "start",
@@ -2066,9 +2066,9 @@ describe("flight one foot support", () => {
         }))?.path, "rightLeg.point", "a longer release must stay within the bearing leg's reach");
 
     function hold(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "hold", length: 1, fixed: true, event: false }],
-      });
+      }));
       return AutoMovieMotionHumanAuthoring.prepare(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -2183,12 +2183,12 @@ describe("flight one foot transitions", () => {
         },
       },
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "push" | "flight"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "push", length: 0.4, fixed: true, event: false },
         { name: "flight", length: 0.2, fixed: true, event: false },
       ],
-    });
+    }));
     const departure: IAutoMovieVector3 = { x: 0, y: 0.55, z: 0.08 };
     const push = {
       phases,
@@ -2298,9 +2298,9 @@ describe("flight one foot transitions", () => {
         supports: [],
       },
     );
-    const landingPhases = AutoMovieMotionHumanPhases.sequence(falling, {
+    const landingPhases: IAutoMovieMotionHumanPhases<"start" | "end" | "recover"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(falling, {
       phases: [{ name: "recover", length: 0.85, fixed: true, event: false }],
-    });
+    }));
     const target = {
       type: "world",
       transform: {
@@ -2448,11 +2448,11 @@ describe("flight transitions", () => {
         nclose(timing.heights[1]!, props.apex, 1e-12) &&
         nclose(timing.apexes[0]! - timing.takeoffs[0]!, firstSpeed / g, 1e-12) &&
         nclose(timing.takeoffs[1]!, deepest + (Math.PI * depth) / (2 * secondSpeed), 1e-5), "heights and intervals agree with the projectile and spring energy");
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "bout"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "bout", length: timing.duration, fixed: true, event: false },
       ],
-    });
+    }));
     const absentBed: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanFlight.bounce(context, {
       ...props, phases, start: "start", end: "end", bed: { type: "root", entity: "absent" },
     }));
@@ -2510,12 +2510,12 @@ describe("flight transitions", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context: IAutoMovieMotionHumanActionContext =
       motionActionContext(body, {}, { at: { x: 1, y: 3, z: 2 } });
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "descent"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.25, fixed: true, event: false },
         { name: "descent", length: 3, fixed: true, event: false },
       ],
-    });
+    }));
     const drop: number = 0.5;
     const stop: number = 1;
     const hold: number = 0.2;
@@ -2649,7 +2649,7 @@ describe("flight transitions", () => {
       {},
       { props: [rope] },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(posed, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(posed, {
       phases: [
         { name: "held", length: timed.release, fixed: true, event: false },
         {
@@ -2659,7 +2659,7 @@ describe("flight transitions", () => {
           event: false,
         },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.swing(
       posed,
       {
@@ -2791,11 +2791,11 @@ describe("flight transitions", () => {
     assert.ok(surface.success && surface.value !== null && surface.value.duration > 0, "the surface height admits an exterior landing");
     const frame = AutoMovieMotionHumanFlight.measureRotate(context, { ...props, land, landing: "body" });
     assert.ok(!frame.success && frame.errors[0]?.axis === "land", "the exact frame rejects the same horizontal miss");
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "air"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "air", length: measured.duration, fixed: true, event: false },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFlight.rotate(
       context,
       { ...props, phases, start: "start", end: "end" },
@@ -2874,12 +2874,12 @@ describe("flight transitions", () => {
       land: world({ x: root.x, y: 0, z: root.z }),
     };
     function clock(flight: number): IAutoMovieMotionHumanPhases<"start" | "push" | "flight" | "end"> {
-      return AutoMovieMotionHumanPhases.sequence<"push" | "flight">(context, {
+      return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult<"push" | "flight">(context, {
         phases: [
           { name: "push", length: 0.5, event: false },
           { name: "flight", length: flight, fixed: true, event: false },
         ],
-      });
+      }));
     }
     function launch(phases: ReturnType<typeof clock>): IAutoMovieMotionHumanPreparedPart {
       return requireMotionValue(AutoMovieMotionHumanFlight.takeoff(context, {
@@ -3127,7 +3127,7 @@ describe("water entry", () => {
     );
     const braking: number = (2 * (highest - wrist.y + 0.2)) / -entryVelocity.y;
     const shallow: number = (highest - wrist.y) / -entryVelocity.y;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "linedUp" | "shallowStop" | "stopped"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: lineUp, fixed: true, event: false },
         {
@@ -3144,7 +3144,7 @@ describe("water entry", () => {
         },
         { name: "stopped", length: 0.25, fixed: true, event: false },
       ],
-    });
+    }));
     const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepared.prepareImmersion({
       phases,
       start: "linedUp",
@@ -3324,16 +3324,16 @@ describe("perform flight rotation", () => {
       fixed: true,
       event: false,
     } as const;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         wait,
         { name: "air", length: END - START, fixed: true, event: false },
       ],
-    });
+    }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, {
-        phases: AutoMovieMotionHumanPhases.sequence(context, { phases: [wait] }),
+        phases: requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, { phases: [wait] })),
       }),
       parts: [
         requireMotionValue(AutoMovieMotionHumanFlight.rotate(context, {
@@ -3354,9 +3354,9 @@ describe("perform flight rotation", () => {
   function hold(
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1, fixed: true, event: false }],
-    });
+    }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -3545,9 +3545,9 @@ describe("perform flight successor landing", () => {
           name: "ready",
           params: {},
           template: (context) => {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "ready", length: takeoff, fixed: true }],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),
@@ -3563,9 +3563,9 @@ describe("perform flight successor landing", () => {
           name: "air",
           params: {},
           template: (context) => {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "air"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "air", length: flight, fixed: true }],
-            });
+            }));
             const posture = {
               ...context.entry.posture,
               joints: Object.fromEntries(context.entry.pose.joints.map((joint) => [
@@ -3593,9 +3593,9 @@ describe("perform flight successor landing", () => {
           name: "receive",
           params: {},
           template: (context) => {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "receive"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "receive", length: absorption, fixed: true }],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
               base: requireMotionValue(AutoMovieMotionHumanFlight.land(context, {
@@ -3612,9 +3612,9 @@ describe("perform flight successor landing", () => {
           name: "settled",
           params: {},
           template: (context) => {
-            const phases = AutoMovieMotionHumanPhases.sequence(context, {
+            const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "settled"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
               phases: [{ name: "settled", length: 0.25, fixed: true }],
-            });
+            }));
             return AutoMovieMotionHumanAuthoring.prepare(context, {
               phases,
               base: AutoMovieMotionHumanBase.entered(context, { phases, standing: true }),

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPhases } from "@automovie/interface";
@@ -13,13 +14,13 @@ describe("prepareBaseCrawlDescent", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {}, { seed: "crawl-descent", base: { kind: base } });
     const phases: IAutoMovieMotionHumanPhases<"start" | "lower" | "palms" | "down" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lower", length: toPalms, fixed: true, event: false },
           { name: "palms", length: settle, fixed: true },
           { name: "down", length: 0, fixed: true },
         ],
-      });
+      }));
     return { context, phases };
   }
   function finding(result: ReturnType<typeof prepareBaseCrawlDescent>): readonly [string, string] {

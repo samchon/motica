@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -1817,9 +1818,9 @@ describe("handling side handle rails", () => {
           .play({
             name: "stand",
             template: (context: IAutoMovieMotionHumanActionContext<{ hold: number }>) => {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [{ name: "hold", length: context.params.hold, fixed: true }],
-              });
+              }));
               const base = AutoMovieMotionHumanBase.entered(context, { phases });
               return AutoMovieMotionHumanAuthoring.prepare(context, {
                 phases,

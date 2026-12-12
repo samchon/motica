@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -207,12 +208,12 @@ describe("group crowd contact", () => {
       },
     };
     const { duration }: Extract<ReturnType<typeof AutoMovieMotionHumanBase.route>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.route(context, route));
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "walk", length: duration, fixed: true },
         { name: "rest", length: 0.5, still: true },
       ],
-    });
+    }));
     const base: Extract<ReturnType<typeof AutoMovieMotionHumanBase.travel>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.travel(context, {
       ...route,
       phases,
@@ -615,12 +616,12 @@ describe("group crowd station", () => {
       })),
     };
     const { duration }: Extract<ReturnType<typeof AutoMovieMotionHumanBase.route>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.route(context, route));
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "walk", length: duration, fixed: true },
         { name: "rest", length: 0.5, still: true },
       ],
-    });
+    }));
     const base: Extract<ReturnType<typeof AutoMovieMotionHumanBase.travel>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.travel(context, {
       ...route,
       phases,

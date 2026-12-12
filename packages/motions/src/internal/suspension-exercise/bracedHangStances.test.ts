@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
@@ -13,9 +14,9 @@ import { requireMotionValue } from "../test/motions/requireMotionValue";
 describe("bracedHangStances", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context = motionActionContext(body, {});
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "hold", length: 1.5, fixed: true }],
-  });
+  }));
   const staged: IHangStaged[] = [
     {
       subject: "wall",

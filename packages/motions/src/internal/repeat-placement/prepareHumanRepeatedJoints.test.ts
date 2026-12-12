@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -14,13 +15,13 @@ describe("prepareHumanRepeatedJoints", () => {
   test("creates additive joint tracks that return to zero at cycle boundaries and emits numbered decisive events", async () => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, {}, { seed: "joint-repeat" });
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "open" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 0.2, fixed: true, event: false },
         { name: "open", length: 1.6, fixed: true },
         { name: "close", length: 0.2, fixed: true },
       ],
-    });
+    }));
 
     const swingPart: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanRepeatedJoints(
       ctx,

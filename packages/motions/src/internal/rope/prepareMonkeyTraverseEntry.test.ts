@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
@@ -71,9 +72,9 @@ describe("prepareMonkeyTraverseEntry", () => {
     const rfTarget = holds.at({ x: -0.45, y: 2.2, z: 0 }, UP);
     const lfTarget = holds.at({ x: -0.65, y: 2.2, z: 0 }, UP);
 
-    const phases = AutoMovieMotionHumanPhases.sequence(setupCtx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hang"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(setupCtx, {
       phases: [{ name: "hang", length: 1.0, fixed: true, event: false }],
-    });
+    }));
     const hangPrepared = AutoMovieMotionHumanAuthoring.prepare(setupCtx, {
       phases,
       base: {

@@ -108,12 +108,12 @@ export namespace stepLocomoteGroundChecks {
     planned: IAutoMovieMotionHumanStep.IPreparedLocomotion,
   ): IAutoMovieMotionHumanPrepared {
     const phases: IAutoMovieMotionHumanPhases<"walk" | "hold"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "walk", length: planned.end, fixed: true },
           { name: "hold", length: 0.2, fixed: true },
         ],
-      });
+      }));
     return AutoMovieMotionHumanAuthoring.prepare(context, {
       phases,
       base: requireMotionValue(planned.place({ phases, start: "start", end: "hold" })),

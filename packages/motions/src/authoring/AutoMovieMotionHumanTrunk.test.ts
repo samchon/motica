@@ -1370,9 +1370,9 @@ describe("trunk within", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", fixed: true, length: 1.4 }],
-    });
+    }));
     const base: IAutoMovieMotionHumanPreparedPart = preparedMotion.part({
       contacts: context.entry.supports.map((support) => ({
         ...support,
@@ -1569,9 +1569,9 @@ describe("trunk within head", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", fixed: true, length: 1.4 }],
-    });
+    }));
     const tolerance: number = AutoMovieMotionHumanDefaults.number(context, {
       key: "contact.point",
     }).value;
@@ -1770,9 +1770,9 @@ describe("trunk within read", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", fixed: true, length: 1.4 }],
-    });
+    }));
     const arm: number = body.measure.upperArm + body.measure.forearm;
     const shoulder = body.poseResolution.prepareBones(["rightUpperArm"]).map(
       context.entry.pose,
