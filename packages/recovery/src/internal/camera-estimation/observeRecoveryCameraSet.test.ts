@@ -6,6 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import { createRecoveryMapInput } from "../test/recovery/createRecoveryMapInput";
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
 import { observeRecoveryCameraSet } from "./observeRecoveryCameraSet";
 import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
@@ -29,6 +30,23 @@ describe("observeRecoveryCameraSet", (): void => {
   const twoSecond = viewAt(1, 56);
   const blank = set.views[0];
   const seedBudget = { ...set.seedBudget, maxFeatures: 2 };
+
+  test("keeps completed views and pairs with only the comparisons already made", (): void => {
+    const result: ReturnType<typeof observeRecoveryCameraSet> = observeRecoveryCameraSet(
+      [twoFirst, twoSecond, viewAt(2, 56)],
+      set.seedPolicy,
+      seedBudget,
+      24,
+      (phase: string, completed: number): ReturnType<typeof recoveryCancellation> | undefined =>
+        phase === "descriptor-matching" && completed === 1 ? recoveryCancellation(phase) : undefined,
+    );
+    assert.ok(!result.success);
+    assert.equal(result.errors[0]?.path, "descriptor-matching");
+    assert.equal(result.value?.features.length, 3);
+    assert.equal(result.value?.pairs.length, 1);
+    assert.deepEqual([result.value?.pairs[0]?.first, result.value?.pairs[0]?.second], [0, 1]);
+    assert.equal(result.value?.descriptorComparisons, 8);
+  });
 
   test("charges exactly the reciprocal descriptor comparisons of each feature pair", (): void => {
     type View = IAutoMovieRecoveryCameraMapInput["views"][number];
