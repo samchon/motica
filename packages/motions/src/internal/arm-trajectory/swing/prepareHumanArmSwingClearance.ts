@@ -60,14 +60,6 @@ const POSED_LEFT: ReturnType<typeof preparePosedHumanArmClearance> =
 const POSED_RIGHT: ReturnType<typeof preparePosedHumanArmClearance> =
   preparePosedHumanArmClearance("right");
 
-interface IBodySwing {
-  readonly resolve: ReturnType<typeof prepareResolveHumanPosture>;
-  readonly posing: ReturnType<typeof preparePoseBones>;
-  readonly placement: ReturnType<typeof prepareHumanColliderPlacement>;
-  readonly precision: number;
-  readonly arms: Readonly<Partial<Record<AutoMovieHumanSide, ISwungArm>>>;
-}
-
 /**
  * The exact pose search, or a final-arm certificate in a stride-maximum
  * reduction.
@@ -83,244 +75,235 @@ export function prepareHumanArmSwingClearance(
   const placement: ReturnType<typeof prepareHumanColliderPlacement> = prepareHumanColliderPlacement(body);
   const precision: number = humanArmSwingPrecision(body);
   return (sides: readonly AutoMovieHumanSide[]): ReturnType<ReturnType<typeof prepareHumanArmSwingClearance>> => {
-    const arms: Partial<Record<AutoMovieHumanSide, ISwungArm>> = {};
+    const prepared: Partial<Record<AutoMovieHumanSide, ISwungArm>> = {};
     if (sides.length !== 0) {
       const bones: IAutoMovieResolvedBones = posing(resolve(
         prepareStandStance(body)({ x: 0, y: 0, z: 0 }, 0, body.relaxed),
       ).pose);
       const standing: IPrepareHumanArmRoomRead = { bones, placed: placement(bones) };
       for (const side of new Set(sides))
-        arms[side] = prepareSwungArm(body, standing, side);
+        prepared[side] = prepareSwungArm(body, standing, side);
     }
-    const prepared: IBodySwing = { resolve, posing, placement, precision, arms };
     return (
       cap: number = HUMAN_ARM_SWING_SPAN,
       order: readonly AutoMovieHumanSide[] = sides,
-    ): IPreparedSwingClearance => bindSwing(body, prepared, order, cap);
-  };
-}
-
-function bindSwing(
-  body: IAutoMovieMotionHumanBody,
-  prepared: IBodySwing,
-  sides: readonly AutoMovieHumanSide[],
-  cap: number,
-): IPreparedSwingClearance {
-  const { resolve, posing, placement, precision }: IBodySwing = prepared;
-  // A half turn spans the possible abduction from a hanging arm.
-  const limit: number = Math.min(cap, 180);
-  const arms: readonly ISwungArm[] = sides.map(
-    (side: AutoMovieHumanSide): ISwungArm => prepared.arms[side]!,
-  );
-  return {
-    baseline: (entered?: HumanArmSwingEntered): readonly Baseline[] =>
-      arms.map((arm: ISwungArm): Baseline => deeper(arm, entered)),
-    write,
-  };
-
-  function write(
-    posture: IAutoMovieMotionHumanPosture,
-    resolved?: IAutoMoviePose,
-    maxima?: Readonly<Record<AutoMovieHumanSide, number>>,
-    hinted?: HumanArmSwingAngles,
-    held?: readonly Baseline[],
-    entered?: HumanArmSwingEntered,
-  ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPosture, IAutoMovieMotionError>;
-  function write(
-    posture: IAutoMovieMotionHumanPosture,
-    resolved?: IAutoMoviePose,
-    maxima?: Readonly<Record<AutoMovieHumanSide, number>>,
-    hinted?: HumanArmSwingAngles,
-    held?: readonly Baseline[],
-    entered?: HumanArmSwingEntered,
-    at?: number,
-  ): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null>;
-  function write(
-    posture: IAutoMovieMotionHumanPosture,
-    resolved?: IAutoMoviePose,
-    maxima?: Readonly<Record<AutoMovieHumanSide, number>>,
-    hinted?: HumanArmSwingAngles,
-    held?: readonly Baseline[],
-    entered?: HumanArmSwingEntered,
-    at?: number,
-  ): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> {
-    let pose: IAutoMoviePose = resolved ?? resolve(posture).pose;
-    let currentRead: IPrepareHumanArmRoomRead | undefined;
-    const joints: IAutoMovieMotionHumanPosture["joints"] = {
-      ...posture.joints,
-    };
-    for (let index: number = 0; index < arms.length; index++) {
-      const side: ISwungArm = arms[index]!;
-      const { left, upper, lower, hand, read, posed, roomed }: ISwungArm = side;
-      if ((left ? posture.limbs.leftArm : posture.limbs.rightArm) !== undefined)
-        continue;
-      const arm: IAutoMovieMotionHumanArmClearance.IArm = read(pose);
-      // A later arm measures its room against the earlier arm's exact pose.
-      // Only the last arm can discard a phase that cannot raise its running maximum.
-      const maximum: number | undefined =
-        index + 1 === arms.length
-          ? left
-            ? maxima?.left
-            : maxima?.right
-          : undefined;
-      const original: number = abduction(posture.joints[upper]);
-      const baseAbduction: number = arm.upper[1];
-      const span: number =
-        at === undefined
-          ? limit
-          : Math.max(
-              0,
-              Math.min(
-                limit,
-                (body.projection.values(
-                  upper,
-                  arm.upper[0],
-                  baseAbduction + limit,
-                  arm.upper[2],
-                ).abduction ?? 0) - baseAbduction,
-              ),
-            );
-      function wins(added: number): boolean {
-        return (
-          maximum === undefined || baseAbduction + added - original > maximum
-        );
-      }
-      const canWin: boolean = wins(span);
-      if (at === undefined && !canWin) continue;
-
-      // Every candidate turns this arm alone, so the rest of the body is
-      // posed and placed once for the search (`prepareHumanArmRoom`), which
-      // reads each candidate's room as `HumanArmClearance.prepareRoom` does.
-      let readState: IPrepareHumanArmRoomRead | undefined = currentRead;
-      if (readState === undefined) {
-        const bones: IAutoMovieResolvedBones = posing(pose);
-        readState = { bones, placed: placement(bones) };
-        currentRead = readState;
-      }
-      const baseline: Baseline = held?.[index] ?? deeper(side, entered);
-      let room: ReturnType<ReturnType<typeof prepareHumanArmRoom>> | undefined;
-      const candidateUpper: [number, number, number] = [
-        arm.upper[0],
-        baseAbduction,
-        arm.upper[2],
-      ];
-      const candidateArm: IAutoMovieMotionHumanArmClearance.IArm = {
-        upper: candidateUpper,
-        lower: arm.lower,
-        hand: arm.hand,
+    ): IPreparedSwingClearance => {
+      // A half turn spans the possible abduction from a hanging arm.
+      const limit: number = Math.min(cap, 180);
+      const arms: readonly ISwungArm[] = order.map(
+        (side: AutoMovieHumanSide): ISwungArm => prepared[side]!,
+      );
+      return {
+        baseline: (entered?: HumanArmSwingEntered): readonly Baseline[] =>
+          arms.map((arm: ISwungArm): Baseline => deeper(arm, entered)),
+        write,
       };
-      function short(a: number): boolean {
-        candidateUpper[1] = baseAbduction + a;
-        if (room === undefined) {
-          room = roomed(
-            pose,
-            [],
-            baseline,
-            readState,
-            HUMAN_ARM_SWING_TOLERANCE,
-          );
-        }
-        return room(candidateArm, a === 0) > HUMAN_ARM_SWING_TOLERANCE;
-      }
-      // Check the base pose directly before constructing `roomed(pose, ...)`,
-      // avoiding `preparePose` and full-body obstacle hull framing whenever
-      // the arm already clears at `a = 0`.
-      const needsRoom: boolean =
-        Object.is(baseAbduction + 0, baseAbduction) &&
-        armMatchesPose(
-          pose,
-          upper,
-          lower,
-          hand,
-          arm.upper,
-          arm.lower,
-          arm.hand,
-        )
-          ? basePoseNeedsRoom(side, readState, baseline)
-          : short(0);
-      const capped: boolean = needsRoom && (span === 0 || short(span));
-      if (at !== undefined && capped)
-        return refuseHumanMotion({
-          kind: "reach",
-          axis: "clearance.armSwing",
-          value: cap,
-          reason: `at ${at.toFixed(3)} s the ${upper} cannot clear within ${cap} degrees of added abduction`,
-          fix: "allow more abduction or change the gait's arm angles",
-        });
-      if (!canWin) continue;
-      const added: number = !needsRoom
-        ? 0
-        : capped
-          ? span
-          : maximum === undefined || maximum === 0
-            ? hintedAngle(
-                short,
-                left ? hinted?.left : hinted?.right,
-                precision,
-                span,
-              )
-            : winningAngle(short, wins, precision, span);
-      const clearUpper: readonly [number, number, number] = [
-        arm.upper[0],
-        baseAbduction + added,
-        arm.upper[2],
-      ];
-      joints[upper] = clearUpper;
-      // The next arm reads the pose this arm was written into; when the arm
-      // stays bit-identical in `pose`, the already-posed bones and colliders
-      // remain exact for the next arm.
-      if (index + 1 < arms.length) {
-        if (
-          added !== 0 ||
-          !armMatchesPose(
-            pose,
-            upper,
-            lower,
-            hand,
-            clearUpper,
-            arm.lower,
-            arm.hand,
-          )
-        ) {
-          pose = posed(pose, {
-            upper: clearUpper,
+
+      function write(
+        posture: IAutoMovieMotionHumanPosture,
+        resolved?: IAutoMoviePose,
+        maxima?: Readonly<Record<AutoMovieHumanSide, number>>,
+        hinted?: HumanArmSwingAngles,
+        held?: readonly Baseline[],
+        entered?: HumanArmSwingEntered,
+      ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPosture, IAutoMovieMotionError>;
+      function write(
+        posture: IAutoMovieMotionHumanPosture,
+        resolved?: IAutoMoviePose,
+        maxima?: Readonly<Record<AutoMovieHumanSide, number>>,
+        hinted?: HumanArmSwingAngles,
+        held?: readonly Baseline[],
+        entered?: HumanArmSwingEntered,
+        at?: number,
+      ): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null>;
+      function write(
+        posture: IAutoMovieMotionHumanPosture,
+        resolved?: IAutoMoviePose,
+        maxima?: Readonly<Record<AutoMovieHumanSide, number>>,
+        hinted?: HumanArmSwingAngles,
+        held?: readonly Baseline[],
+        entered?: HumanArmSwingEntered,
+        at?: number,
+      ): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> {
+        let pose: IAutoMoviePose = resolved ?? resolve(posture).pose;
+        let currentRead: IPrepareHumanArmRoomRead | undefined;
+        const joints: IAutoMovieMotionHumanPosture["joints"] = {
+          ...posture.joints,
+        };
+        for (let index: number = 0; index < arms.length; index++) {
+          const side: ISwungArm = arms[index]!;
+          const { left, upper, lower, hand, read, posed, roomed }: ISwungArm = side;
+          if ((left ? posture.limbs.leftArm : posture.limbs.rightArm) !== undefined)
+            continue;
+          const arm: IAutoMovieMotionHumanArmClearance.IArm = read(pose);
+          // A later arm measures its room against the earlier arm's exact pose.
+          // Only the last arm can discard a phase that cannot raise its running maximum.
+          const maximum: number | undefined =
+            index + 1 === arms.length
+              ? left
+                ? maxima?.left
+                : maxima?.right
+              : undefined;
+          const original: number = abduction(posture.joints[upper]);
+          const baseAbduction: number = arm.upper[1];
+          const span: number =
+            at === undefined
+              ? limit
+              : Math.max(
+                  0,
+                  Math.min(
+                    limit,
+                    (body.projection.values(
+                      upper,
+                      arm.upper[0],
+                      baseAbduction + limit,
+                      arm.upper[2],
+                    ).abduction ?? 0) - baseAbduction,
+                  ),
+                );
+          function wins(added: number): boolean {
+            return (
+              maximum === undefined || baseAbduction + added - original > maximum
+            );
+          }
+          const canWin: boolean = wins(span);
+          if (at === undefined && !canWin) continue;
+
+          // Every candidate turns this arm alone, so the rest of the body is
+          // posed and placed once for the search (`prepareHumanArmRoom`), which
+          // reads each candidate's room as `HumanArmClearance.prepareRoom` does.
+          let readState: IPrepareHumanArmRoomRead | undefined = currentRead;
+          if (readState === undefined) {
+            const bones: IAutoMovieResolvedBones = posing(pose);
+            readState = { bones, placed: placement(bones) };
+            currentRead = readState;
+          }
+          const baseline: Baseline = held?.[index] ?? deeper(side, entered);
+          let room: ReturnType<ReturnType<typeof prepareHumanArmRoom>> | undefined;
+          const candidateUpper: [number, number, number] = [
+            arm.upper[0],
+            baseAbduction,
+            arm.upper[2],
+          ];
+          const candidateArm: IAutoMovieMotionHumanArmClearance.IArm = {
+            upper: candidateUpper,
             lower: arm.lower,
             hand: arm.hand,
-          });
-          currentRead = undefined;
+          };
+          function short(a: number): boolean {
+            candidateUpper[1] = baseAbduction + a;
+            if (room === undefined) {
+              room = roomed(
+                pose,
+                [],
+                baseline,
+                readState,
+                HUMAN_ARM_SWING_TOLERANCE,
+              );
+            }
+            return room(candidateArm, a === 0) > HUMAN_ARM_SWING_TOLERANCE;
+          }
+          // Check the base pose directly before constructing `roomed(pose, ...)`,
+          // avoiding `preparePose` and full-body obstacle hull framing whenever
+          // the arm already clears at `a = 0`.
+          const needsRoom: boolean =
+            Object.is(baseAbduction + 0, baseAbduction) &&
+            armMatchesPose(
+              pose,
+              upper,
+              lower,
+              hand,
+              arm.upper,
+              arm.lower,
+              arm.hand,
+            )
+              ? basePoseNeedsRoom(side, readState, baseline)
+              : short(0);
+          const capped: boolean = needsRoom && (span === 0 || short(span));
+          if (at !== undefined && capped)
+            return refuseHumanMotion({
+              kind: "reach",
+              axis: "clearance.armSwing",
+              value: cap,
+              reason: `at ${at.toFixed(3)} s the ${upper} cannot clear within ${cap} degrees of added abduction`,
+              fix: "allow more abduction or change the gait's arm angles",
+            });
+          if (!canWin) continue;
+          const added: number = !needsRoom
+            ? 0
+            : capped
+              ? span
+              : maximum === undefined || maximum === 0
+                ? hintedAngle(
+                    short,
+                    left ? hinted?.left : hinted?.right,
+                    precision,
+                    span,
+                  )
+                : winningAngle(short, wins, precision, span);
+          const clearUpper: readonly [number, number, number] = [
+            arm.upper[0],
+            baseAbduction + added,
+            arm.upper[2],
+          ];
+          joints[upper] = clearUpper;
+          // The next arm reads the pose this arm was written into; when the arm
+          // stays bit-identical in `pose`, the already-posed bones and colliders
+          // remain exact for the next arm.
+          if (index + 1 < arms.length) {
+            if (
+              added !== 0 ||
+              !armMatchesPose(
+                pose,
+                upper,
+                lower,
+                hand,
+                clearUpper,
+                arm.lower,
+                arm.hand,
+              )
+            ) {
+              pose = posed(pose, {
+                upper: clearUpper,
+                lower: arm.lower,
+                hand: arm.hand,
+              });
+              currentRead = undefined;
+            }
+          }
         }
+        return { success: true, value: { ...posture, joints } };
       }
-    }
-    return { success: true, value: { ...posture, joints } };
-  }
-}
-
-/** Bind one selected side to the body's shared standing measurement. */
-function prepareSwungArm(
-  body: IAutoMovieMotionHumanBody,
-  standing: IPrepareHumanArmRoomRead,
-  side: AutoMovieHumanSide,
-): ISwungArm {
-  const left: boolean = side === "left";
-  const arm: ISwungArm = {
-    left,
-    upper: left ? "leftUpperArm" : "rightUpperArm",
-    lower: left ? "leftLowerArm" : "rightLowerArm",
-    hand: left ? "leftHand" : "rightHand",
-    elbowIndex: AutoMovieEngineBoneIndex[left ? "leftLowerArm" : "rightLowerArm"],
-    wristIndex: AutoMovieEngineBoneIndex[left ? "leftHand" : "rightHand"],
-    otherUpper: left ? "rightUpperArm" : "leftUpperArm",
-    otherLower: left ? "rightLowerArm" : "leftLowerArm",
-    forearmRadius: body.measure.forearmRadius,
-    quiet: stance(body, side, standing),
-    read: left ? READ_LEFT : READ_RIGHT,
-    posed: left ? POSED_LEFT : POSED_RIGHT,
-    roomed: prepareHumanArmRoom(body, side),
-    obstacles: prepareHumanArmObstacles(body, [left ? "right" : "left"]),
-    overshoot: prepareHumanArmOvershoot(body, side, [], false),
-    tangle: autoMovieMotionHumanAuditTanglePrepareArm(body, side),
+    };
   };
-  return arm;
+
+  /** Bind one selected side to the body's shared standing measurement. */
+  function prepareSwungArm(
+    body: IAutoMovieMotionHumanBody,
+    standing: IPrepareHumanArmRoomRead,
+    side: AutoMovieHumanSide,
+  ): ISwungArm {
+    const left: boolean = side === "left";
+    const arm: ISwungArm = {
+      left,
+      upper: left ? "leftUpperArm" : "rightUpperArm",
+      lower: left ? "leftLowerArm" : "rightLowerArm",
+      hand: left ? "leftHand" : "rightHand",
+      elbowIndex: AutoMovieEngineBoneIndex[left ? "leftLowerArm" : "rightLowerArm"],
+      wristIndex: AutoMovieEngineBoneIndex[left ? "leftHand" : "rightHand"],
+      otherUpper: left ? "rightUpperArm" : "leftUpperArm",
+      otherLower: left ? "rightLowerArm" : "leftLowerArm",
+      forearmRadius: body.measure.forearmRadius,
+      quiet: stance(body, side, standing),
+      read: left ? READ_LEFT : READ_RIGHT,
+      posed: left ? POSED_LEFT : POSED_RIGHT,
+      roomed: prepareHumanArmRoom(body, side),
+      obstacles: prepareHumanArmObstacles(body, [left ? "right" : "left"]),
+      overshoot: prepareHumanArmOvershoot(body, side, [], false),
+      tangle: autoMovieMotionHumanAuditTanglePrepareArm(body, side),
+    };
+    return arm;
+  }
 }
 
 /**

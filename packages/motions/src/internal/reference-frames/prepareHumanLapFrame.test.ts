@@ -139,7 +139,7 @@ test("finds the downward front of a quarter-turned thigh from one displayed bone
     link: "leftUpperLeg",
     share: 0.5,
   });
-  assert.equal(under(0.5), "front");
+  assert.equal(requireMotionValue(under(0.5)), "front");
   assert.deepEqual(reads, [3.5]);
   assert.equal(demands.length, 1);
   assert.deepEqual(demands[0], ["leftUpperLeg"]);

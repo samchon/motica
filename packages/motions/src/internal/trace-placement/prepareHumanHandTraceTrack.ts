@@ -567,10 +567,14 @@ export function prepareHumanHandTraceTrack(
       bend: held.elbow,
       rotation: held.rotation,
     });
+    const bend: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> | undefined =
+      rule?.bend({ position: goal.point, rotation: goal.rotation! });
+    warnings.push(...(bend?.warnings ?? []));
+    if (bend !== undefined && !bend.success) return bend;
     context.work?.({ kind: "fit", operation: "fitHumanLimb", command });
     const refit: ReturnType<typeof readHumanValidation<ReturnType<typeof fit>>> = readHumanValidation(context, (): ReturnType<typeof fit> => fit(pose(middle), {
       point: goal.point,
-      bend: rule?.bend({ position: goal.point, rotation: goal.rotation! }) ?? goal.bend,
+      bend: bend?.value ?? goal.bend,
       ...(rule === undefined ? {} : { elbow: "placed" }),
     }, []), middle);
     if (!refit.success)

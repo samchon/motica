@@ -286,6 +286,8 @@ function planWalk(
     duration,
     (t: number): IAutoMovieMotionHumanPosture => full(t, clock?.toFilm(t)),
     clearance,
+    0,
+    clock == null ? undefined : (t: number): number => context.offset + clock.toFilm(t),
   );
 
   if (!carried.success)

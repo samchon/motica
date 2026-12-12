@@ -2,8 +2,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
 } from "@automovie/interface";
-import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
-
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
 
 /** Bind a prop for a Frame measure that reports absence as data. */
 export function readHumanFrameProp(
@@ -13,8 +12,7 @@ export function readHumanFrameProp(
   try {
     return context.prop(subject);
   } catch (error: unknown) {
-    if (isHumanMotionAbort(error) && error.structural &&
-        error.kind === "affordance" && error.value === subject)
+    if (isHumanMissing(error, "prop", subject))
       return undefined;
     throw error;
   }

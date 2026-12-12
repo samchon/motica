@@ -260,6 +260,7 @@ export function prepareHumanWalk(
     (t: number): IAutoMovieMotionHumanPosture => read(t, [], undefined, context.entry.posture),
     clearance,
     start,
+    (t: number): number => context.offset + t,
   );
   if (!carried.success) return withContactWarnings(carried, pitch);
   const first: IHumanWalkStep = plan.steps[0]!;

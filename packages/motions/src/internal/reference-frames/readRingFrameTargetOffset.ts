@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionError,
@@ -23,13 +24,16 @@ export function readRingFrameTargetOffset(
   );
   if (!share.success) return share;
   const angle: number = 2 * Math.PI * share.value;
-  const centre = target.of;
-  const site: IAutoMovieAffordance | undefined =
-    target.radius === undefined && centre.type === "site" && centre.entity !== undefined
-      ? context.prop(centre.entity).prop.affordances?.find(
-          (site) => site.id === centre.site,
-        )
-      : undefined;
+  const centre: typeof target.of = target.of;
+  let site: IAutoMovieAffordance | undefined;
+  if (target.radius === undefined && centre.type === "site" && centre.entity !== undefined) {
+    const bound: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding({ prop: context.prop }, centre.entity);
+    if (!bound.success) return bound;
+    site = bound.value.prop.affordances?.find(
+      (candidate: IAutoMovieAffordance): boolean => candidate.id === centre.site,
+    );
+  }
   const size: number | undefined =
     site?.kind === "circular-aperture" ? site.radius : undefined;
   const radius: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(

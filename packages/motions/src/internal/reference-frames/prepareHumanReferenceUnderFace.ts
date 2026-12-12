@@ -1,5 +1,9 @@
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+import { locateHumanFrameFailure } from "./locateHumanFrameFailure";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieMotionFrameTargetSegment,
   IAutoMovieMotionHumanActionContext,
@@ -22,15 +26,20 @@ export function prepareHumanReferenceUnderFace(
     IAutoMovieMotionHumanFrame.IUnderProps,
     "link" | "share" | "entity"
   >,
-): (t: number) => NonNullable<IAutoMovieMotionFrameTargetSegment["face"]> {
-  const bind = prepareFirstHumanBinding(() => {
+): (t: number) => IAutoMovieResult<NonNullable<IAutoMovieMotionFrameTargetSegment["face"]>, IAutoMovieMotionError, null> {
+  type Read = (t: number) => IAutoMovieResult<NonNullable<IAutoMovieMotionFrameTargetSegment["face"]>, IAutoMovieMotionError, null>;
+  const bind: () => Read = prepareFirstHumanBinding((): Read => {
     const entity: string = props.entity ?? context.subject;
-    const partner: IAutoMovieMotionHumanPerformerReader | undefined =
-      entity === context.subject ? undefined : context.performer(entity);
+    const bound: ReturnType<typeof readHumanPerformerBinding> | undefined =
+      entity === context.subject ? undefined : readHumanPerformerBinding({ performer: context.performer }, entity);
+    if (bound !== undefined && !bound.success)
+      return (t: number): ReturnType<Read> =>
+        locateHumanFrameFailure(bound, context.subject, context.offset + t);
+    const partner: IAutoMovieMotionHumanPerformerReader | undefined = bound?.value;
     const body: IAutoMovieMotionHumanActionContext["body"] =
       partner?.body ?? context.body;
     const link: AutoMovieHumanoidBone = props.link as AutoMovieHumanoidBone;
-    const point = preparePointHumanLink(body, link);
+    const point: ReturnType<typeof preparePointHumanLink> = preparePointHumanLink(body, link);
     const faces = HUMAN_UNDER_FACES.map((face) => ({
       face,
       normal: AutoMovieEngineQuaternion.rotateVector(
@@ -40,14 +49,14 @@ export function prepareHumanReferenceUnderFace(
     }));
     let frame: (t: number) => IAutoMovieRigidTransform;
     if (partner === undefined) {
-      const posture = prepareHumanFramePosture(context, undefined);
-      const at = prepareHumanPostureLinkFrame(body, link);
-      frame = (t) => at(posture(t));
+      const posture: ReturnType<typeof prepareHumanFramePosture> = prepareHumanFramePosture(context, undefined);
+      const at: ReturnType<typeof prepareHumanPostureLinkFrame> = prepareHumanPostureLinkFrame(body, link);
+      frame = (t: number): IAutoMovieRigidTransform => at(posture(t));
     } else {
-      const at = prepareHumanPerformerReferenceReader(entity, partner).link(link);
-      frame = (t) => at(context.offset + t);
+      const at: ReturnType<ReturnType<typeof prepareHumanPerformerReferenceReader>["link"]> = prepareHumanPerformerReferenceReader(entity, partner).link(link);
+      frame = (t: number): IAutoMovieRigidTransform => at(context.offset + t);
     }
-    return (t: number): NonNullable<IAutoMovieMotionFrameTargetSegment["face"]> => {
+    return (t: number): ReturnType<Read> => {
       const { rotation }: IAutoMovieRigidTransform = frame(t);
       let lowest: NonNullable<IAutoMovieMotionFrameTargetSegment["face"]> = "front";
       let least: number = Infinity;
@@ -58,8 +67,8 @@ export function prepareHumanReferenceUnderFace(
           lowest = face;
         }
       }
-      return lowest;
+      return { success: true, value: lowest };
     };
   });
-  return (t) => bind()(t);
+  return (t: number): ReturnType<Read> => bind()(t);
 }

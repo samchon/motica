@@ -1,15 +1,16 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
 import { prepareHumanPostureBones } from "./prepareHumanPostureBones";
 import { prepareReadHumanCarrier } from "./prepareReadHumanCarrier";
-import { readHumanFramePerformer as performerOf } from "./readHumanFramePerformer";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+import type { IReferencePlacedBody } from "./IReferencePlacedBody";
 
 /** Bind the acting posture or named performer's posed body at a delayed second. */
 export function prepareReferencePlacedBody(
@@ -20,10 +21,7 @@ export function prepareReferencePlacedBody(
     delay?: number;
     links?: readonly AutoMovieHumanoidBone[];
   },
-): {
-  body: IAutoMovieMotionHumanBody;
-  bones: (t: number) => IAutoMovieResolvedBones;
-} {
+): IAutoMovieResult<IReferencePlacedBody, IAutoMovieMotionError, null> {
   const entity: string = props.entity ?? context.subject;
   if (entity === context.subject) {
     const posture: (t: number) => IAutoMovieMotionHumanPosture =
@@ -36,22 +34,19 @@ export function prepareReferencePlacedBody(
       context.body,
       props.links,
     );
-    return {
+    return { success: true, value: {
       body: context.body,
       bones: (t: number): IAutoMovieResolvedBones => posed(posture(t)),
-    };
+    } };
   }
-  const reader: IAutoMovieMotionHumanPerformerReader | undefined = performerOf(
-    context,
-    entity,
-  );
-  if (reader === undefined)
-    throw new Error(`The context has no performer ${entity} to place`);
+  const reader: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding({ performer: context.performer }, entity);
+  if (!reader.success) return reader;
   const offset: number = context.offset;
   const delay: number = props.delay ?? 0;
-  const bones: (t: number) => IAutoMovieResolvedBones = reader.prepareBones();
-  return {
-    body: reader.body,
+  const bones: (t: number) => IAutoMovieResolvedBones = reader.value.prepareBones(props.links);
+  return { ...reader, value: {
+    body: reader.value.body,
     bones: (t: number): IAutoMovieResolvedBones => bones(offset + t - delay),
-  };
+  } };
 }

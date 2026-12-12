@@ -3,14 +3,12 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionFrameTargetSegment,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionTarget,
   IAutoMovieQuaternion,
   IAutoMovieResult,
-  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -183,7 +181,7 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The occurrence's seeded series.
    * @param props The centre, placement and radius refusal axis.
    * @returns A target that follows the surface at its read second.
-   * @throws {Error} For a negative radius.
+   *   A negative radius returns a parameter failure.
    */
   export function surfacePatch(
     context: Pick<IAutoMovieMotionHumanActionContext, "series">,
@@ -260,11 +258,9 @@ export namespace AutoMovieMotionHumanFrame {
    *
    * @param props The shape, count, centre, spacing and facing.
    * @returns The places, world metres, in order.
-   * @throws {Error} `parameter` (axis `count`) for a count
-   *   that is not a whole number of at least 1, and (axis `spacing`) for a
-   *   spacing that is not positive: give positive values.
+   *   An invalid count or spacing returns a parameter finding for each invalid field.
    */
-  export function formation(props: IAutoMovieMotionHumanFrame.IFormation): IAutoMovieRigidTransform[] {
+  export function formation(props: IAutoMovieMotionHumanFrame.IFormation): ReturnType<typeof frameFormation> {
     return frameFormation(props);
   }
 
@@ -279,7 +275,7 @@ export namespace AutoMovieMotionHumanFrame {
    *
    * @param context The action's context.
    * @param props The two targets.
-   * @returns The reader, at `t` seconds of the action: metres, not negative.
+   * @returns The distance in metres or the findings from unavailable targets at `t`.
    */
   export function prepareDistance(
     context: IAutoMovieMotionHumanActionContext,
@@ -299,7 +295,7 @@ export namespace AutoMovieMotionHumanFrame {
    *
    * @param context The action's context.
    * @param props The target.
-   * @returns The reader, at `t` seconds of the action: whether it is level.
+   * @returns The level test or the findings from an unavailable target at `t`.
    */
   export function prepareLevel(
     context: IAutoMovieMotionHumanActionContext,
@@ -322,7 +318,7 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The action's context.
    * @param props The link and the share along it.
    * @returns The reader, at `t` seconds of the action: the lowest face.
-   * @throws {Error} As `prepareAt`, for the link's faces.
+   *   A missing performer returns a participant failure.
    */
   export function prepareUnder(
     context: IAutoMovieMotionHumanActionContext,
@@ -330,7 +326,7 @@ export namespace AutoMovieMotionHumanFrame {
       IAutoMovieMotionHumanFrame.IUnderProps,
       "link" | "share" | "entity"
     >,
-  ): (t: number) => NonNullable<IAutoMovieMotionFrameTargetSegment["face"]> {
+  ): ReturnType<typeof prepareHumanReferenceUnderFace> {
     return prepareHumanReferenceUnderFace(context, props);
   }
 
@@ -357,7 +353,7 @@ export namespace AutoMovieMotionHumanFrame {
    *   where the prop has no such surface or the surface states no extent (a
    *   point-only site). A refused articulation returns the site's findings
    *   and no face for a contact.
-   * @throws {Error} When the performance has no prop of that subject.
+   *   A missing prop returns an affordance failure.
    */
   export function prepareFace(
     context: IAutoMovieMotionHumanActionContext,
@@ -382,7 +378,7 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The action's context.
    * @param props The target and the reaction delay.
    * @returns The reader, at `t` seconds of the action: the frame, world metres.
-   * @throws {Error} `affordance` (axis `target.prop`) for
+   *   The reader returns `affordance` (axis `target.prop`) for
    *   a held prop no hand of the performer holds at its entry, `parameter`
    *   (axis `target.side`) for a place on the body (`carry`, `hang`, `clasp`,
    *   `behindHead`, `chinOnFists`, `aboveKnee`, `presented`, `shoulder`) with
@@ -393,7 +389,7 @@ export namespace AutoMovieMotionHumanFrame {
    *   A share outside [0, 1], a nonpositive ring radius, a coincident aim or a
    *   roll guide parallel to the aim within the angle refinement also refuses.
    *   A lap with no horizontal direction from hips to knees refuses with `base`.
-   * @throws {Error} When the target names an entity, a link or a site the
+   *   A sample also fails when the target names an entity, a link or a site the
    *   performance does not have.
    */
   export function prepareAt(
@@ -421,7 +417,7 @@ export namespace AutoMovieMotionHumanFrame {
    * @returns The reader, at `t` seconds of the action: world metres, metres per
    *   second, radians per second and metres per second squared, with the
    *   findings reported by the sampled frames.
-   * @throws {Error} As {@link prepareAt}.
+   *   Failed observations retain their findings as in {@link prepareAt}.
    */
   export function prepareSample(
     context: IAutoMovieMotionHumanActionContext,
@@ -444,8 +440,7 @@ export namespace AutoMovieMotionHumanFrame {
    * @param props The target and the frame it is expressed in.
    * @returns The reader, at `t` seconds of the action: the target's frame
    *   relative to `in`, metres.
-   * @throws {Error} As {@link prepareAt}.
-   * @throws {Error} As {@link prepareAt}.
+   *   Failed observations retain their findings as in {@link prepareAt}.
    */
   export function prepareRelative(
     context: IAutoMovieMotionHumanActionContext,
@@ -480,7 +475,7 @@ export namespace AutoMovieMotionHumanFrame {
    *   zero direction or (axis `distance`) a length that is not positive, and
    *   `reach` (axis `direction`) when the ray passes the body within its length
    *   (fix: aim the ray at the body from outside it, or lengthen it).
-   * @throws {Error} When the entity is no performer of the action.
+   *   A missing performer returns a participant failure.
    */
   export function prepareHit(
     context: IAutoMovieMotionHumanActionContext,
@@ -507,8 +502,7 @@ export namespace AutoMovieMotionHumanFrame {
    * @param context The action's context, whose entry heading `entry` reads.
    * @param props The screenplay target and the facing.
    * @returns The frame target.
-   * @throws {Error} `parameter` (axis `target`) for a
-   *   target that names nothing to read (`none`).
+   *   A target that names nothing returns a parameter failure.
    */
   export function of(
     context: IAutoMovieMotionHumanActionContext,
@@ -539,12 +533,13 @@ export namespace AutoMovieMotionHumanFrame {
    * refinement from world up. The point must meet the position refinement
    * from the plane and lie within the declared footprint, including its edge.
    * A missing prop or surface answers false. An unstated width or depth is
-   * unbounded when the surface supplies no outline or extent.
+   * unbounded when the surface supplies no outline or extent. A refused
+   * articulation retains the test on the displayed top when available.
    */
   export function prepareOnTop(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFrame.IOnTopProps,
-  ): (query: IAutoMovieMotionHumanFrame.IOnTopQuery) => boolean {
+  ): ReturnType<typeof prepareHumanOnTop> {
     return prepareHumanOnTop(context, props);
   }
 
@@ -584,7 +579,7 @@ export namespace AutoMovieMotionHumanFrame {
   export function prepareBoardEdge(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFrame.IBoardEdgeProps,
-  ): (query: IAutoMovieMotionHumanFrame.IBoardEdgeQuery) => boolean {
+  ): ReturnType<typeof prepareReferenceBoardEdge> {
     return prepareReferenceBoardEdge(context, props);
   }
 

@@ -1,4 +1,8 @@
+import { locateHumanFrameFailure } from "./locateHumanFrameFailure";
+import type { IReferencePlacedBody } from "./IReferencePlacedBody";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieCurlChainUntilContact,
   IAutoMovieMotionHumanActionContext,
@@ -19,12 +23,18 @@ export function prepareReferenceBodyColliders(
     delay?: number;
     without?: readonly AutoMovieHumanoidBone[];
   },
-): (t: number) => IAutoMovieCurlChainUntilContact.ICollider[] {
-  const { body, bones } = prepareReferencePlacedBody(context, props);
+): (t: number) => IAutoMovieResult<IAutoMovieCurlChainUntilContact.ICollider[], IAutoMovieMotionError, null> {
+  type Read = IAutoMovieResult<IAutoMovieCurlChainUntilContact.ICollider[], IAutoMovieMotionError, null>;
+  const bound: ReturnType<typeof prepareReferencePlacedBody> = prepareReferencePlacedBody(context, props);
+  if (!bound.success)
+    return (t: number): Read =>
+      locateHumanFrameFailure(bound, context.subject, context.offset + t - (props.delay ?? 0));
+  const { body, bones }: IReferencePlacedBody = bound.value;
   const place: ReturnType<typeof prepareHumanColliderPlacement> =
     prepareHumanColliderPlacement(body);
-  return (t: number): IAutoMovieCurlChainUntilContact.ICollider[] =>
-    place(bones(t))
+  return (t: number): Read => ({
+    ...bound,
+    value: place(bones(t))
       .filter(
         (part: IHumanColliderPlacementPlaced): boolean =>
           props.without?.includes(part.bone) !== true,
@@ -38,5 +48,6 @@ export function prepareReferenceBodyColliders(
             frame: part.pose,
           }),
         ),
-      );
+      ),
+  });
 }

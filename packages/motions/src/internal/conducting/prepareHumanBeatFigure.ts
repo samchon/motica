@@ -24,7 +24,6 @@ import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanN
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 
 /**
  * Bind the baton, meter and cues to the root-local beat figure.
@@ -45,19 +44,17 @@ export function prepareHumanBeatFigure(
   const holders: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("baton holders", AutoMovieMotionHumanEntry.holding(context, baton).length, {
     kind: "range", minimum: 1, maximum: 1, unit: "hands",
   });
-  if (!holders.success) return humanValidationFailure(context, holders.errors);
+  if (!holders.success) return withContactWarnings(humanValidationFailure(context, holders.errors), held);
   const tipSite: ReturnType<typeof AutoMovieMotionHumanObject.check> = AutoMovieMotionHumanObject.check(context, { prop: baton, sites: ["tip"] });
   if (!tipSite.success) {
-    if (tipSite.errors.some((error: IAutoMovieMotionError): boolean => error.path === "prop"))
-      requireHumanValidation(tipSite, "baton", "prop");
-    return { ...tipSite, errors: tipSite.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
-      ({ ...error, axis: "baton", path: "baton", source: error.source ?? error })) };
+    return withContactWarnings({ ...tipSite, errors: tipSite.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
+      ({ ...error, axis: "baton", path: "baton", source: error.source ?? error })) }, held);
   }
   const meter: number = ictuses.length;
   const barCount: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("bars", bars, {
     kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
   });
-  if (!barCount.success) return humanValidationFailure(context, barCount.errors);
+  if (!barCount.success) return withContactWarnings(humanValidationFailure(context, barCount.errors), held, tipSite);
   const clock: ReturnType<typeof AutoMovieMotionHumanPhases.beats> = AutoMovieMotionHumanPhases.beats(context, {
       source:
         lock === undefined
@@ -71,18 +68,17 @@ export function prepareHumanBeatFigure(
       count: barCount.value * meter,
       meter,
     });
-  if (clock.value === null) return noHumanMotionValue(clock);
+  if (clock.value === null) return withContactWarnings(noHumanMotionValue(clock), held, tipSite);
   const { beats, spans }: IAutoMovieMotionHumanPhasesBeats = clock.value;
   const opening: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("first beat", beats[0]!, {
     kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
   });
   if (!opening.success) {
     const failure: ReturnType<typeof humanValidationFailure> = humanValidationFailure(context, opening.errors);
-    return {
+    return withContactWarnings({
       ...failure,
       errors: [...(clock.success ? [] : clock.errors), ...failure.errors],
-      ...(clock.warnings === undefined ? {} : { warnings: clock.warnings }),
-    };
+    }, held, tipSite, clock);
   }
   const first: number = opening.value;
   const period: number = spans.at(-1) ?? first;

@@ -15,7 +15,7 @@ import {
   prepareFirstHumanBinding,
 } from "./prepareFirstHumanBinding";
 import { prepareRefusedFrameTarget } from "./prepareRefusedFrameTarget";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
@@ -27,8 +27,8 @@ export function prepareWornFrameTarget(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTargetWorn,
 ): EntityStage {
-  const bound: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(undefined, (): IAutoMovieMotionHumanPropReader => context.prop(target.prop));
+  const bound: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding({ prop: context.prop }, target.prop);
   if (!bound.success) return prepareRefusedFrameTarget(context.subject, bound);
   const reader: IAutoMovieMotionHumanPropReader = bound.value;
   const wear: IAutoMovieMotionHumanProp.IWorn | undefined = reader.prop.worn;

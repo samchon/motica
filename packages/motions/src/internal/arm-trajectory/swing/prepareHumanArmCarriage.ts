@@ -1,3 +1,4 @@
+import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionError,
@@ -36,6 +37,7 @@ import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHum
  * Parameter projection: Optional genuine ROM projector borrowed only for this
  * operation.
  * Parameter clearance: The occurrence's cap on added abduction, degrees.
+ * Parameter filmAt: Convert the gait sample to its film second when its clock is known.
  * Returns: The reader of the degrees of abduction per arm, at the instants read,
  * the phases of one of the take's full strides, and the take's complete posture
  * before carriage, optionally borrowing the current FK3/ROM4 operation
@@ -46,6 +48,7 @@ export function prepareHumanArmCarriage(
   sides: readonly AutoMovieHumanSide[],
   projection?: IAutoMovieMotionHumanPosture.Projection,
   clearance?: IAutoMovieMotionHumanDefault.INumbered,
+  filmAt?: (t: number) => number,
 ): (
   times: readonly number[],
   posture: IAutoMovieMotionHumanActionPlan.Read,
@@ -88,7 +91,8 @@ export function prepareHumanArmCarriage(
         undefined,
         authored ? t : undefined,
       );
-      if (!checked.success) return checked;
+      if (!checked.success)
+        return filmAt === undefined ? checked : locateHumanFrameFailure(checked, "", filmAt(t));
       const clear: IAutoMovieMotionHumanPosture["joints"] = checked.value.joints;
       if (left)
         most.left = Math.max(

@@ -31,10 +31,17 @@ export function prepareHumanFrameDifference(
     if (!center.success) return center;
     const here: IAutoMovieRigidTransform = copy(center.value);
     const earlier: ReturnType<HumanFrameAtResult> = at(film - step, t - step, input);
-    if (!earlier.success) return withContactWarnings(earlier, center);
-    const prior: IAutoMovieRigidTransform = copy(earlier.value);
+    const prior: IAutoMovieRigidTransform | undefined = earlier.success ? copy(earlier.value) : undefined;
     const later: ReturnType<HumanFrameAtResult> = at(film + step, t + step, input);
-    if (!later.success) return withContactWarnings(later, center, earlier);
+    if (prior === undefined || !later.success)
+      return withContactWarnings({
+        success: false,
+        value: null,
+        errors: [
+          ...(earlier.success ? [] : earlier.errors),
+          ...(later.success ? [] : later.errors),
+        ],
+      }, center, earlier, later);
     return withContactWarnings({ ...later, value: difference(prior, here, later.value) }, center, earlier);
   };
 }

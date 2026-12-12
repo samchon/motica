@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineRigidTransform,
@@ -9,7 +10,6 @@ import type {
   IAutoMovieMotionFrameTargetLink,
   IAutoMovieMotionFrameTargetOffset,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieResolvedBone,
   IAutoMovieResult,
   IAutoMovieRigidTransform,
@@ -47,6 +47,9 @@ export function readHeldFrameTarget(
     type: "link",
     link: side === "left" ? "leftHand" : "rightHand",
   };
+  const bound: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, prop, context.entry.time - context.offset);
+  if (!bound.success) return bound;
   // Bind the actual displayed entry, before a new part fits the working arm.
   const bone: IAutoMovieResolvedBone =
     preparePoseBones(context.body, [link.link])(
@@ -58,8 +61,7 @@ export function readHeldFrameTarget(
   };
   const item: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
     readHumanValidation(context, (): IAutoMovieRigidTransform => {
-      const reader: IAutoMovieMotionHumanPropReader = context.prop(prop);
-      return reader.frame(context.entry.time);
+      return bound.value.frame(context.entry.time);
     }, context.entry.time - context.offset);
   if (!item.success) return item;
   return {

@@ -43,7 +43,7 @@ import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 import { BRACE_PALM_OPPOSITION } from "./BRACE_PALM_OPPOSITION";
 import { HUMAN_MATERIAL_CONTACT_NORMAL } from "./HUMAN_MATERIAL_CONTACT_NORMAL";
 import type { IBracePalm } from "./IBracePalm";
-import { prepareHumanMaterialContactBody } from "./prepareHumanMaterialContactBody";
+import { prepareHumanMaterialContactRegions } from "./prepareHumanMaterialContactRegions";
 import { prepareHumanMaterialContactPoint } from "./prepareHumanMaterialContactPoint";
 
 /** Bind the two stationary pads, then fit the palms on the lowered stance. */
@@ -242,13 +242,12 @@ export function prepareBaseBracePalms<Instant extends string>(
         { position: { x: 0, y: 0, z: 0 }, rotation: identity },
         face.outline,
       );
-    const palmContact: ReturnType<typeof prepareHumanMaterialContactBody> =
-      prepareHumanMaterialContactBody(body, [handBone], query);
-    if (!palmContact.success) return withContactWarnings(palmContact, opening);
-    const fingerContact: ReturnType<typeof prepareHumanMaterialContactBody> =
-      prepareHumanMaterialContactBody(body, fingers, query);
-    if (!fingerContact.success) return withContactWarnings(fingerContact, opening);
-    return withContactWarnings({ ...palmContact, value: {
+    const regions: ReturnType<typeof prepareHumanMaterialContactRegions> =
+      prepareHumanMaterialContactRegions(body, query);
+    if (!regions.success) return withContactWarnings(regions, opening);
+    const palmContact: ReturnType<typeof regions.value> = regions.value([handBone]);
+    const fingerContact: ReturnType<typeof regions.value> = regions.value(fingers);
+    return withContactWarnings({ ...regions, value: {
       side,
       bones: [handBone, ...fingers],
       target: {
@@ -262,10 +261,10 @@ export function prepareBaseBracePalms<Instant extends string>(
         const gap: number =
           bearing === undefined ? Infinity : AutoMovieEngineVector3.length(bearing.point);
         const opposition: number = AutoMovieEngineVector3.dot(hand.normal, outward);
-        const material: ReturnType<typeof palmContact.value> =
-          palmContact.value(shown, face.frame);
-        const digit: ReturnType<typeof fingerContact.value> =
-          fingerContact.value(shown, face.frame);
+        const material: ReturnType<typeof palmContact> =
+          palmContact(shown, face.frame);
+        const digit: ReturnType<typeof fingerContact> =
+          fingerContact(shown, face.frame);
         if (
           material === undefined ||
           gap > AutoMovieEngineFilmTolerance.SITE ||

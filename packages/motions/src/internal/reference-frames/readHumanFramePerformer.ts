@@ -1,3 +1,4 @@
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformerReader,
@@ -18,7 +19,8 @@ function performerOf(
 ): IAutoMovieMotionHumanPerformerReader | undefined {
   try {
     return context.performer(subject);
-  } catch {
+  } catch (error: unknown) {
+    if (!isHumanMissing(error, "performer", subject)) throw error;
     return undefined;
   }
 }

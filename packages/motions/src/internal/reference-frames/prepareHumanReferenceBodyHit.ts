@@ -31,20 +31,8 @@ export function prepareHumanReferenceBodyHit(
   const subject: string = props.entity ?? context.subject;
   // What its preparation refuses is refused at the ray's read, after the
   // ray's own refusals.
-  const cast: ReturnType<typeof prepareReferenceBodyCast> = ((): ReturnType<
-    typeof prepareReferenceBodyCast
-  > => {
-    try {
-      return prepareReferenceBodyCast(context, {
-        ...props,
-        reach: distance,
-      });
-    } catch (refusal: unknown) {
-      return (): never => {
-        throw refusal;
-      };
-    }
-  })();
+  const cast: ReturnType<typeof prepareReferenceBodyCast> =
+    prepareReferenceBodyCast(context, { ...props, reach: distance });
   return (
     ray: Pick<
       IAutoMovieMotionHumanFrame.IHit,
@@ -70,8 +58,9 @@ export function prepareHumanReferenceBodyHit(
         reason: "a ray runs some distance",
         fix: "give a positive length in metres",
       }, film);
-    const found: IAutoMovieMotionHumanColliders.IHit | undefined =
-      cast(ray.time, ray.from, ray.direction);
+    const result: ReturnType<typeof cast> = cast(ray.time, ray.from, ray.direction);
+    if (!result.success) return result;
+    const found: IAutoMovieMotionHumanColliders.IHit | undefined = result.value;
     if (found === undefined)
       return refuseHumanMotion({
         kind: "reach",
@@ -93,7 +82,7 @@ export function prepareHumanReferenceBodyHit(
         AutoMovieEngineVector3.length(v) > 1e-9,
     )!;
     return {
-      success: true,
+      ...result,
       value: frameHumanSurface(
         found.point,
         y,

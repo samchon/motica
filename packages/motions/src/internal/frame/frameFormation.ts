@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanFrame,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -6,24 +8,28 @@ import type {
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { humanFrameTurn } from "../reference-frames/humanFrameTurn";
-import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * Lay out places for a group on the floor: a line, a column, a circle, an
  * arc or a grid of `count` places around a centre, each place's +Z its
  * facing.
  */
-export function frameFormation(props: IAutoMovieMotionHumanFrame.IFormation): IAutoMovieRigidTransform[] {
-  const count: number = HumanMotionBound.integer(
-    "count",
-    props.count,
+export function frameFormation(props: IAutoMovieMotionHumanFrame.IFormation): IAutoMovieResult<IAutoMovieRigidTransform[], IAutoMovieMotionError, null> {
+  const size: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
+    "count", props.count, { kind: "range", minimum: 1, maximum: null, unit: "", whole: true },
   );
-  const spacing: number = HumanMotionBound.above(
-    "spacing",
-    props.spacing,
-    0,
-    "m",
+  const gap: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
+    "spacing", props.spacing, { kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum" },
   );
+  if (!size.success || !gap.success)
+    return {
+      success: false,
+      value: null,
+      errors: [...(size.success ? [] : size.errors), ...(gap.success ? [] : gap.errors)],
+    };
+  const count: number = size.value;
+  const spacing: number = gap.value;
   const heading: number = props.heading ?? 0;
   const round: boolean = props.shape === "circle" || props.shape === "arc";
   const facing: "heading" | "center" | "outward" =
@@ -55,7 +61,7 @@ export function frameFormation(props: IAutoMovieMotionHumanFrame.IFormation): IA
     const step: number = span / gaps;
     const radius: number =
       props.radius ?? spacing / ((step * Math.PI) / 180);
-    return Array.from({ length: count }, (_, i: number) => {
+    return { success: true, value: Array.from({ length: count }, (_: unknown, i: number): IAutoMovieRigidTransform => {
       const angle: number =
         props.shape === "circle"
           ? step * i
@@ -72,7 +78,7 @@ export function frameFormation(props: IAutoMovieMotionHumanFrame.IFormation): IA
         },
         heading + angle,
       );
-    });
+    }) };
   }
   const columns: number =
     props.shape === "line"
@@ -81,7 +87,7 @@ export function frameFormation(props: IAutoMovieMotionHumanFrame.IFormation): IA
         ? 1
         : (props.columns ?? Math.ceil(Math.sqrt(count)));
   const rows: number = Math.ceil(count / columns);
-  return Array.from({ length: count }, (_, i: number) => {
+  return { success: true, value: Array.from({ length: count }, (_: unknown, i: number): IAutoMovieRigidTransform => {
     const row: number = Math.floor(i / columns);
     const column: number = i % columns;
     return put(
@@ -92,5 +98,5 @@ export function frameFormation(props: IAutoMovieMotionHumanFrame.IFormation): IA
       },
       heading,
     );
-  });
+  }) };
 }

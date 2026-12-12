@@ -819,7 +819,7 @@ describe("repeat meeting", () => {
       (goal: IAutoMovieMotionHumanEffectorGoal): ReturnType<IHumanStrokeArm["reader"]> => ({
         success: true,
         value: (_posture: IAutoMovieMotionHumanPosture, seconds: number): IAutoMovieHumanLimbGoal => {
-          const point: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, { target: goal.target })(seconds).position;
+          const point: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: goal.target })(seconds)).position;
           return { point, bend: { x: point.x, y: point.y - 0.3, z: point.z } };
         },
       });
@@ -892,7 +892,7 @@ describe("repeat meeting", () => {
     // 4. Start and length.
     const speed: number = 0.5;
     assert.ok(vclose(
-        AutoMovieMotionHumanFrame.prepareAt(taker, { target: requireMotionValue(AutoMovieMotionHumanRepeat.start(taker, { stroke })) })(0).position,
+        requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(taker, { target: requireMotionValue(AutoMovieMotionHumanRepeat.start(taker, { stroke })) })(0)).position,
         shared.frames.taker!.position,
         1e-12,
       ) &&

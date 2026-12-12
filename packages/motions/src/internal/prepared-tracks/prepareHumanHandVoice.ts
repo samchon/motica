@@ -1,3 +1,4 @@
+import type { VoiceTrackBinding } from "./VoiceTrackBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineMath,
@@ -124,9 +125,9 @@ export function prepareHumanHandVoice<Instant extends string>(
       reason: "the instrument cannot take its frame from the hand being posed",
       fix: "support the instrument independently before playing it",
     }], start);
-  const binding: IVoiceTrackBinding = mounting === undefined
-    ? { input, frame: prepareHumanFrame(context, target)().at }
-    : { on: mounting.bone, place: prepareHumanPostureLinkFrame(context.body, mounting.bone) };
+  const binding: VoiceTrackBinding = mounting === undefined
+    ? { type: "input", input, frame: prepareHumanFrame(context, target)().at }
+    : { type: "mounted", on: mounting.bone, place: prepareHumanPostureLinkFrame(context.body, mounting.bone) };
   const mounted: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> | undefined =
     mounting === undefined ? undefined : AutoMovieEngineRigidTransform.prepareCompose(mounting.offset);
   const strings: Map<string, IAutoMovieAffordance> = new Map<string, IAutoMovieAffordance>(
@@ -384,14 +385,10 @@ interface IFittedKey {
   misses: ReturnType<ReturnType<typeof prepareInstrumentDigitFitsPrepare>["misses"]>;
 }
 
-type IVoiceTrackBinding =
-  | { input: IAutoMovieMotionHumanPreparedInput; on?: never; frame: IHumanFrameReader["at"] }
-  | { on: AutoMovieHumanoidBone; input?: never; place: ReturnType<typeof prepareHumanPostureLinkFrame> };
-
 function prepareHand(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-  binding: IVoiceTrackBinding,
+  binding: VoiceTrackBinding,
   strokes: readonly IPreparedStroke[],
   start: number,
   end: number,
@@ -453,7 +450,7 @@ function prepareHand(
     const bones = frameBones(pose);
     const hand: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[wrist]]!;
     const lower: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[elbow]]!;
-    const placed: ReturnType<IHumanFrameReader["at"]> = binding.on === undefined
+    const placed: ReturnType<IHumanFrameReader["at"]> = binding.type === "input"
       ? binding.frame(time)
       : { success: true, value: binding.place(posture) };
     if (!placed.success) return withContactWarnings(placed, { warnings });
@@ -533,14 +530,14 @@ function prepareHand(
     const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       body,
       limb,
-      ...(binding.input === undefined ? {} : { input: binding.input.name }),
+      ...(binding.type === "mounted" ? {} : { input: binding.input.name }),
       start,
       end,
       keys: limbKeys,
       command: "AutoMovieMotionHumanHand.voice",
       ...(context.work === undefined ? {} : { work: context.work }),
     });
-    return !fitted.success || binding.on === undefined ? fitted : { ...fitted, value: { ...fitted.value, on: binding.on } };
+    return !fitted.success || binding.type === "input" ? fitted : { ...fitted, value: { ...fitted.value, on: binding.on } };
   }
   const fit = prepareFitHumanDigits(body);
   let pointFit: ReturnType<typeof verify.preparePointFit> | undefined;
@@ -553,7 +550,7 @@ function prepareHand(
       beneath: [
         ...(context.beneath ?? []),
         prepareHumanPart({
-          inputs: binding.input === undefined ? [] : [binding.input],
+          inputs: binding.type === "mounted" ? [] : [binding.input],
           tracks: [{ ...arm, end: Infinity }],
         }),
       ],

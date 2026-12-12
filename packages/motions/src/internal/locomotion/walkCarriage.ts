@@ -21,6 +21,7 @@ import type { IWalkCarriagePlanEvent as IPlanEvent } from "./IWalkCarriagePlanEv
  * @param posture The take's posture before the carriage.
  * @param clearance The occurrence's limit on added abduction, degrees.
  * @param opening The walk's start in the posture reader's seconds.
+ * @param filmAt The film second of a sample on the walk clock.
  * @returns Degrees of abduction per arm.
  */
 export function walkCarriage(
@@ -30,6 +31,7 @@ export function walkCarriage(
   posture: IAutoMovieMotionHumanActionPlan["posture"],
   clearance: IAutoMovieMotionHumanDefault.INumbered,
   opening: number = 0,
+  filmAt?: (t: number) => number,
 ): IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> {
   // The spans: the start to the first left heel strike, each stride, and
   // the last strike to the end.
@@ -64,7 +66,7 @@ export function walkCarriage(
     times.push((time + next) / 2);
   });
   if (clearance.use.overridden) times.push(end);
-  return prepareHumanArmCarriage(body, ["left", "right"], undefined, clearance)(
+  return prepareHumanArmCarriage(body, ["left", "right"], undefined, clearance, filmAt)(
     times,
     posture,
   );

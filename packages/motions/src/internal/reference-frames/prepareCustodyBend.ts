@@ -36,7 +36,7 @@ import { prepareHumanBeneathObservation } from "./prepareHumanBeneathObservation
 import { readAdmittedHumanPosture } from "./readAdmittedHumanPosture";
 import { prepareLiveHumanFrame } from "./prepareLiveHumanFrame";
 import { prepareHumanPostureLinkFrame } from "./prepareHumanPostureLinkFrame";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
@@ -62,8 +62,8 @@ export function prepareCustodyBend<Instant extends string>(
       reason: "a pole bend needs a positive window",
       fix: "end the bend after its start",
     }, context.offset + end);
-  const bound: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> =
-    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(prop), start);
+  const bound: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, prop, start);
   if (!bound.success) return bound;
   const reader: IAutoMovieMotionHumanPropReader = bound.value;
   const holding: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(

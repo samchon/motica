@@ -14,6 +14,7 @@ import {
 import type {
   IAutoMovieMotionError,
   IAutoMovieResult,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -179,7 +180,7 @@ describe("trace along", () => {
         display(
           read(
             time,
-            inputs.map((input) => input(time)),
+            inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(time))),
             undefined,
             context.entry.posture,
           ),
@@ -688,7 +689,7 @@ describe("trace circle", () => {
       const pose = display(
         read(
           time,
-          inputs.map((input) => input(time)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(time))),
           undefined,
           context.entry.posture,
         ),
@@ -809,7 +810,7 @@ describe("trace surface", () => {
       const pose = display(
         read(
           time,
-          inputs.map((input) => input(time)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(time))),
           undefined,
           context.entry.posture,
         ),
@@ -1507,7 +1508,7 @@ describe("trace tool", () => {
     return (time: number): IAutoMovieRigidTransform => {
       const posture: IAutoMovieMotionHumanPosture = read(
         time,
-        inputs.map((input) => input(time)),
+        inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(time))),
         undefined,
         context.entry.posture,
       );

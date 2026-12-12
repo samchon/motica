@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
@@ -153,10 +154,10 @@ test("only the lower declared edge can bite within two centimetres of snow", ():
   const low = prepareReferenceBoardEdge(context, { board: "board", edge: "rightEdge" });
   const high = prepareReferenceBoardEdge(context, { board: "board", edge: "leftEdge" });
   for (const time of [0, 0.5, 1]) {
-    assert.equal(low({ time, snow: 0 }), true);
-    assert.equal(high({ time, snow: 0.125 }), false);
+    assert.equal(requireMotionValue(low({ time, snow: 0 })), true);
+    assert.equal(requireMotionValue(high({ time, snow: 0.125 })), false);
   }
-  assert.equal(low({ time: 1, snow: 0.019 }), true);
-  assert.equal(low({ time: 1, snow: 0.021 }), false);
-  assert.equal(prepareReferenceBoardEdge(context, { board: "bare", edge: "leftEdge" })({ time: 0, snow: 0 }), false);
+  assert.equal(requireMotionValue(low({ time: 1, snow: 0.019 })), true);
+  assert.equal(requireMotionValue(low({ time: 1, snow: 0.021 })), false);
+  assert.equal(requireMotionValue(prepareReferenceBoardEdge(context, { board: "bare", edge: "leftEdge" })({ time: 0, snow: 0 })), false);
 });

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
@@ -56,7 +57,7 @@ test("checks a yawed top in its own moving rectangle", (): void => {
     [0, { x: 1, y: 0.5 - 2 * slack, z: 2 }, false],
     [0.75, { x: 2.74, y: 0.5, z: 2 }, true],
     [0.75, { x: 2.76, y: 0.5, z: 2 }, false],
-  ] as const) assert.equal(contains({ time, point }), expected);
+  ] as const) assert.equal(requireMotionValue(contains({ time, point })), expected);
 });
 
 test("refuses vertical, missing and misnamed tops", (): void => {
@@ -65,10 +66,10 @@ test("refuses vertical, missing and misnamed tops", (): void => {
     [deck(yaw, 0.5), { prop: "not-a-deck" }],
     [deck(yaw, 0.5), { prop: "deck", site: "rail" }],
   ] as const) {
-    assert(!prepareHumanOnTop(context, props)({
+    assert(!requireMotionValue(prepareHumanOnTop(context, props)({
       time: 0,
       point: { x: 1, y: 0.5, z: 2 },
-    }));
+    })));
   }
 });
 

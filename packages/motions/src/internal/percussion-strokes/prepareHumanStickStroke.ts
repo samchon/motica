@@ -24,7 +24,6 @@ import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { withContactWarnings } from "../partner-contact/withContactWarnings";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 
 /**
@@ -155,8 +154,6 @@ export function prepareHumanStickStroke(
     checked: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,
     input: string,
   ): typeof checked {
-    if (checked.errors.some((error: IAutoMovieMotionError): boolean => error.path === "prop"))
-      requireHumanValidation(checked, input, "prop");
     return {
       ...checked,
       errors: checked.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => {

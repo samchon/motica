@@ -1,3 +1,4 @@
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -56,8 +57,8 @@ export function prepareShakenHandshake(
       : [partner, context.subject];
   // Both partners shake one hand: the named one, else the initiator's
   // dominant hand, which both read alike.
-  const initiating: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPerformerReader>> | undefined =
-    initiator === context.subject ? undefined : readHumanValidation(context, () => context.performer(initiator));
+  const initiating: ReturnType<typeof readHumanPerformerBinding> | undefined =
+    initiator === context.subject ? undefined : readHumanPerformerBinding(context, initiator);
   if (initiating?.success === false) return initiating;
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
     initiating?.value ?? context, context.params.hand,
@@ -73,11 +74,11 @@ export function prepareShakenHandshake(
   const result: ReturnType<typeof AutoMovieMotionHumanMeeting.share> =
     AutoMovieMotionHumanMeeting.dwell(natural.value) >= pump
       ? natural
-      : AutoMovieMotionHumanMeeting.share(context, {
+      : withContactWarnings(AutoMovieMotionHumanMeeting.share(context, {
           kind: "handshake",
           roles,
           hold: pump,
-        });
+        }), natural);
   if (!result.success) return result;
   const meeting: IAutoMovieMotionHumanMeeting.IShared = result.value;
   const dwell: number = AutoMovieMotionHumanMeeting.dwell(meeting);
@@ -112,12 +113,12 @@ export function prepareShakenHandshake(
   const own: string = context.subject === initiator ? "initiator" : "responder";
   const other: string = own === "initiator" ? "responder" : "initiator";
   const frame: IAutoMovieRigidTransform = meeting.frames[own]!;
-  const observed: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPerformerReader>> =
-    initiating ?? readHumanValidation(context, () => context.performer(partner));
+  const observed: ReturnType<typeof readHumanPerformerBinding> =
+    initiating ?? readHumanPerformerBinding(context, partner);
   if (!observed.success) return withContactWarnings(observed, result, clock);
   const reader: IAutoMovieMotionHumanPerformerReader = observed.value;
   const enteredPartner: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPosture | undefined>> =
-    readHumanValidation(context, () => reader.posture?.(context.offset));
+    readHumanValidation(context, (): IAutoMovieMotionHumanPosture | undefined => reader.posture?.(context.offset));
   if (!enteredPartner.success) return withContactWarnings(enteredPartner, result, clock);
   const posture: IAutoMovieMotionHumanPosture | undefined = enteredPartner.value;
   if (posture === undefined)

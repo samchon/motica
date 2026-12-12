@@ -1,3 +1,5 @@
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+import { locateHumanFrameFailure } from "./locateHumanFrameFailure";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
@@ -27,8 +29,12 @@ export function prepareHumanLapFrame(
   props: { before: HumanFrameBefore | undefined; delay: HumanFrameDelay },
 ): HumanFrameAtResult {
   const subject: string = entity ?? context.subject;
-  const partner: IAutoMovieMotionHumanPerformerReader | undefined =
-    subject === context.subject ? undefined : context.performer(subject);
+  const bound: ReturnType<typeof readHumanPerformerBinding> | undefined =
+    subject === context.subject ? undefined : readHumanPerformerBinding({ performer: context.performer }, subject);
+  if (bound !== undefined && !bound.success)
+    return (film: number): ReturnType<HumanFrameAtResult> =>
+      locateHumanFrameFailure(bound, context.subject, film);
+  const partner: IAutoMovieMotionHumanPerformerReader | undefined = bound?.value;
   const body: IAutoMovieMotionHumanActionContext["body"] = partner?.body ?? context.body;
   const left: IAutoMovieHumanoidSurfaces.IFrame = body.surfaces.regions.thighFrontLeft;
   const right: IAutoMovieHumanoidSurfaces.IFrame = body.surfaces.regions.thighFrontRight;
