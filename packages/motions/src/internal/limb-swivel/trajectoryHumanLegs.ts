@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanLimb,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
@@ -27,7 +29,7 @@ import { trajectoryLimbSwivelsSwivels } from "./trajectoryLimbSwivelsSwivels";
  */
 export function trajectoryHumanLegs(
   props: ITrajectoryHumanLegsProps,
-): TrajectoryHumanLegsSeeded {
+): IAutoMovieResult<TrajectoryHumanLegsSeeded, IAutoMovieMotionError, null> {
   const left: IAutoMovieSwivelSeed | null = prepareReadHumanLimbSeed(
     props.body,
     "leftLeg",
@@ -36,7 +38,7 @@ export function trajectoryHumanLegs(
     props.body,
     "rightLeg",
   )(props.entry);
-  const swivels: TrajectoryLimbSwivelsReader = trajectoryLimbSwivelsSwivels({
+  const path: ReturnType<typeof trajectoryLimbSwivelsSwivels> = trajectoryLimbSwivelsSwivels({
     body: props.body,
     // The legs' goals alone, with the root and the trunk that carry them: a
     // knot fits no arm, and reads no bone an arm goal places.
@@ -53,10 +55,12 @@ export function trajectoryHumanLegs(
     },
   });
 
-  return (
+  if (!path.success) return path;
+  const swivels: TrajectoryLimbSwivelsReader = path.value;
+  function stamp(
     posture: IAutoMovieMotionHumanPosture,
     t: number,
-  ): IAutoMovieMotionHumanPosture => {
+  ): IAutoMovieMotionHumanPosture {
     const { leftLeg, rightLeg }: IAutoMovieMotionHumanPosture["limbs"] =
       posture.limbs;
     if (leftLeg === undefined && rightLeg === undefined) return posture;
@@ -75,7 +79,8 @@ export function trajectoryHumanLegs(
           : { rightLeg: { ...rightLeg, seed: seeds.rightLeg } }),
       },
     };
-  };
+  }
+  return { ...path, value: stamp };
 }
 
 /**

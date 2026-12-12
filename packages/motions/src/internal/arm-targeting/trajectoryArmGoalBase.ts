@@ -7,6 +7,8 @@ import type {
 } from "@automovie/interface";
 
 import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
+import type { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanArmObservationLimbs } from "../arm-observation/prepareHumanArmObservationLimbs";
 import type { ITrajectoryArmGoalArm } from "./ITrajectoryArmGoalArm";
 import type { ITrajectoryArmGoalBaseScope } from "./ITrajectoryArmGoalBaseScope";
@@ -165,14 +167,18 @@ export function trajectoryArmGoalBase(
     ...(prepare === undefined && base?.prepare === undefined
       ? {}
       : {
-          prepare: (): IAutoMovieMotionHumanActionPlan => {
-            const preceding: IAutoMovieMotionHumanActionPlan | undefined =
+          prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+            const preceding: ReturnType<typeof readPreparedHumanPlan> | undefined =
               base?.prepare?.();
+            if (preceding?.success === false) return preceding;
+            const prepared: ReturnType<typeof readPreparedHumanPlan> | undefined =
+              preceding?.value.goals === undefined ? prepare?.call(plan) : undefined;
+            if (prepared?.success === false) return withContactWarnings(prepared, preceding);
             const goals: IAutoMovieMotionHumanActionPlan =
-              preceding?.goals ?? prepare?.call(plan) ?? plan;
+              preceding?.value.goals ?? prepared?.value ?? plan;
             const source: IAutoMovieMotionHumanActionPlan =
-              preceding ?? base ?? goals;
-            return {
+              preceding?.value ?? base ?? goals;
+            const value: IAutoMovieMotionHumanActionPlan = {
               ...motion,
               contacts: goals.contacts,
               goals,
@@ -182,6 +188,7 @@ export function trajectoryArmGoalBase(
               posture: prepareRead(source),
               preparePosture: (channels) => prepareRead(source, channels),
             };
+            return withContactWarnings({ success: true, value }, preceding, prepared);
           },
         }),
   };

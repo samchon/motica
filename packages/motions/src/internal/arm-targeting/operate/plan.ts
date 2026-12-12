@@ -377,11 +377,13 @@ function prepare(
     ...(motion.prepare === undefined
       ? {}
       : {
-          prepare: (): IAutoMovieMotionHumanActionPlan => ({
-            ...motion.prepare!(),
-            ...declared,
-          }),
+          prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+            mapPreparedHumanPlan(motion, (prepared: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan => ({
+              ...prepared,
+              ...declared,
+            })),
         }),
   };
   return withContactWarnings({ ...composed, value }, route, styled, aimed, drive, hinged, timed, phrase, preparedHand, { warnings: pitchWarnings });
 }
+import { mapPreparedHumanPlan } from "../../action-preparation/mapPreparedHumanPlan";

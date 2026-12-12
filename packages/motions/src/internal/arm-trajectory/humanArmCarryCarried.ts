@@ -3,6 +3,8 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmCarry,
   IAutoMovieMotionHumanArmClearance,
@@ -25,6 +27,8 @@ import { humanArmPlannedTogether } from "../arm-pose-planning/humanArmPlannedTog
 import { prepareHeld as humanHandAttitudePrepareHeld } from "../body-kinematics/human-hand-attitude/prepareHeld";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { HumanArmChainReader } from "./HumanArmChainReader";
 import { motionHumanArmCarryHung } from "./motionHumanArmCarryHung";
 import { prepareHumanArmCarryHungEntering } from "./prepareHumanArmCarryHungEntering";
 import { prepareHumanArmCarryPace } from "./prepareHumanArmCarryPace";
@@ -187,6 +191,7 @@ export function humanArmCarryCarried(
     members: readonly IAutoMovieMotionHumanArmCarry.ICarry[],
   ): ArmGroupResult {
     const solved: IAutoMovieMotionHumanArmTrajectory.Played[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
     let shown: IAutoMovieMotionHumanActionPlan.Read = before;
     for (const { member, at, own } of members
       .map(
@@ -203,7 +208,7 @@ export function humanArmCarryCarried(
           (a.member.side === "left" ? 0 : 1) -
             (b.member.side === "left" ? 0 : 1),
       )) {
-      const result = humanArmPlannedPlanned(
+      const result: ReturnType<typeof humanArmPlannedPlanned> = humanArmPlannedPlanned(
         member.body,
         own,
         [motionHumanArmCarryHung(member, own, shown)],
@@ -214,12 +219,13 @@ export function humanArmCarryCarried(
         decision,
       );
       if (!result.success)
-        return { ...result, value: solved.length === 0 ? null : solved };
+        return withContactWarnings({ ...result, value: solved.length === 0 ? null : solved }, { warnings });
+      if (result.warnings !== undefined) warnings.push(...result.warnings);
       const played: IAutoMovieMotionHumanArmTrajectory.Played = result.value[0]!;
       solved[at] = played;
       shown = prepareShown(shown, member.side, own, played);
     }
-    return { success: true, value: solved };
+    return withContactWarnings({ success: true, value: solved }, { warnings });
   }
   function goaled(
     posture: IAutoMovieMotionHumanPosture,
@@ -241,7 +247,7 @@ export function humanArmCarryCarried(
     posture: IAutoMovieMotionHumanPosture,
     t: number,
     projector?: IAutoMovieMotionHumanPosture.Projection | undefined,
-    chain?: ReturnType<typeof prepareHumanArmChainContinued>,
+    chain?: HumanArmChainReader,
     readGoal?: IAutoMovieMotionHumanArmCarry.ICarry["goal"],
   ): IHumanArmJointTrajectoryInput {
     const weight: number = props.weight(t);
@@ -315,7 +321,7 @@ export function humanArmCarryCarried(
       ready: (
         before: IAutoMovieMotionHumanPrimitive.Reader,
         base: IAutoMovieMotionHumanActionPlan,
-      ): IAutoMovieMotionHumanPrimitive => prepareReady(
+      ): ReturnType<typeof prepareReady> => prepareReady(
         before,
         played,
         prepareGoal?.(base) ?? readGoal,
@@ -330,10 +336,10 @@ export function humanArmCarryCarried(
     before: IAutoMovieMotionHumanPrimitive.Reader,
     played: IAutoMovieMotionHumanArmTrajectory.Played | undefined,
     readGoal: IAutoMovieMotionHumanArmCarry.ICarry["goal"],
-  ): IAutoMovieMotionHumanPrimitive {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPrimitive, IAutoMovieMotionError, null> {
     const swing: ReturnType<NonNullable<typeof hanging>["bind"]> | undefined =
       hanging?.bind(entering(before(props.start)));
-    const chain: ReturnType<typeof prepareHumanArmChainContinued> | undefined =
+    const prepared: ReturnType<typeof prepareHumanArmChainContinued> | undefined =
       span === undefined
         ? prepareHumanArmChainContinued(
             props.body,
@@ -343,6 +349,8 @@ export function humanArmCarryCarried(
             sides,
           )
         : undefined;
+    if (prepared?.success === false) return prepared;
+    const chain: HumanArmChainReader | undefined = prepared?.value;
     const follow: Follow | undefined =
       span !== undefined && played !== undefined && props.tracked === true
         ? prepareHumanArmFollowFollower(
@@ -373,16 +381,17 @@ export function humanArmCarryCarried(
             (t: number): IHumanArmJointTrajectoryInput =>
               input(before(t), t, undefined, chain, readGoal),
           );
-    return {
+    const value: IAutoMovieMotionHumanPrimitive = {
       ...windows,
       write: prepareWriter(played, readGoal, chain, follow, swing, trajectory),
     };
+    return withContactWarnings({ success: true, value }, prepared);
   }
 
   function prepareWriter(
     played: IAutoMovieMotionHumanArmTrajectory.Played | undefined,
     readGoal: IAutoMovieMotionHumanArmCarry.ICarry["goal"],
-    chain?: ReturnType<typeof prepareHumanArmChainContinued>,
+    chain?: HumanArmChainReader,
     follow?: Follow,
     swing?: ReturnType<NonNullable<typeof hanging>["bind"]>,
     trajectory?: HumanArmJointTrajectoryReader,

@@ -66,7 +66,7 @@ describe("trajectoryArmGoal", async () => {
   test("holds a fixed wrist site across the join of two certified spans, in any read order", () => {
     const findings: IAutoMovieMotionError[] = [];
     const held: IAutoMovieMotionHumanActionPlan = trace(0, findings);
-    const prepared: IAutoMovieMotionHumanActionPlan = held.prepare?.() ?? held;
+    const prepared: IAutoMovieMotionHumanActionPlan = requireMotionValue(readPreparedHumanPlan(held));
     assert.deepEqual(findings, []);
     for (const t of [0.4, 0, join, 0.125]) {
       const at: IAutoMovieVector3 = handAt(prepared.posture(t));
@@ -79,7 +79,9 @@ describe("trajectoryArmGoal", async () => {
     // 0.25 s, beyond 20 mm/s.
     const findings: IAutoMovieMotionError[] = [];
     const moving: IAutoMovieMotionHumanActionPlan = trace(10, findings);
-    moving.prepare?.();
+    const prepared: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(moving);
+    assert.equal(prepared.success, false);
+    findings.push(...prepared.errors);
     const refusal: IAutoMovieMotionError | undefined = findings.find(
       (error: IAutoMovieMotionError): boolean => error.severity === "error",
     );
@@ -90,3 +92,5 @@ describe("trajectoryArmGoal", async () => {
     assert.ok(refusal!.reason.includes("m/s"));
   });
 });
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { requireMotionValue } from "../test/motions/requireMotionValue";

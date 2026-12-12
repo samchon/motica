@@ -236,8 +236,8 @@ export function preparePlanNamedVault(
     }
     const plan: IAutoMovieMotionHumanActionPlan = {
       ...prepareVault(supported),
-      prepare: (): IAutoMovieMotionHumanActionPlan =>
-        prepareVault(supported.prepare?.() ?? supported),
+      prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+        mapPreparedHumanPlan(supported, prepareVault),
     };
     const clearance: ReturnType<typeof prepareCrossingClearance> = prepareCrossingClearance(context, [ref.prop]);
     const checked: ReturnType<NonNullable<typeof clearance.value>> = clearance.success ? clearance.value(plan) : clearance;
@@ -249,3 +249,4 @@ export function preparePlanNamedVault(
       : { ...verified, warnings: [...support.warnings, ...(verified.warnings ?? [])] };
   };
 }
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";

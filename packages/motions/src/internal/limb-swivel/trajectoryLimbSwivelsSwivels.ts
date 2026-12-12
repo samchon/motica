@@ -6,6 +6,8 @@ import {
 import type {
   AutoMovieHumanLimb,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanArmAngles,
   IAutoMovieMotionHumanArmTrajectory,
   IAutoMovieMotionHumanPosture,
@@ -26,7 +28,6 @@ import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLim
 import { prepareRefitHumanPosture } from "../body-kinematics/prepareRefitHumanPosture";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
-import { requireHumanValidation } from "../human-refusal-diagnostics/requireHumanValidation";
 import type { TrajectoryHumanElbowPathLimb } from "../walk-tempo/TrajectoryHumanElbowPathLimb";
 import { prepareTrajectoryHumanElbowPathSeed } from "../walk-tempo/prepareTrajectoryHumanElbowPathSeed";
 import { trajectoryHumanElbowPathLaid } from "../walk-tempo/trajectoryHumanElbowPathLaid";
@@ -82,7 +83,7 @@ import { trajectorySwivelStridesAfter } from "./trajectorySwivelStridesAfter";
  */
 export function trajectoryLimbSwivelsSwivels(
   props: ITrajectoryLimbSwivelsPrepare,
-): TrajectoryLimbSwivelsReader {
+): IAutoMovieResult<TrajectoryLimbSwivelsReader, IAutoMovieMotionError, null> {
   const {
     body,
     posture: goals,
@@ -541,7 +542,7 @@ export function trajectoryLimbSwivelsSwivels(
   // takes the hand's turn, its change of path is planned and the stretch's
   // knots place the arm where the plan puts it, the other limbs continued
   // (`trajectoryHumanElbowPathLaid`).
-  const knots: readonly IFit[] = requireHumanValidation(trajectoryHumanElbowPathLaid<IStrode>({
+  const laid: ReturnType<typeof trajectoryHumanElbowPathLaid<IStrode>> = trajectoryHumanElbowPathLaid<IStrode>({
     body,
     times,
     instants,
@@ -650,7 +651,9 @@ export function trajectoryLimbSwivelsSwivels(
         refused: false,
       };
     },
-  })).map(({ knot }: IStrode): IFit => knot);
+  });
+  if (!laid.success) return { ...laid, value: null };
+  const knots: readonly IFit[] = laid.value.map(({ knot }: IStrode): IFit => knot);
   const rates: readonly TrajectoryLimbSwivelKnotsRates[] =
     trajectoryLimbSwivelKnotsRates(knots, limbs);
   const segmentAt: (t: number) => number =
@@ -661,9 +664,7 @@ export function trajectoryLimbSwivelsSwivels(
     );
   if (times.length === 1) {
     const { seeds }: IFit = knots[0]!;
-    return (): Readonly<
-      Partial<Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed>>
-    > => seeds;
+    return { ...laid, value: (): ReturnType<TrajectoryLimbSwivelsReader> => seeds };
   }
   const between: readonly ReturnType<
     typeof prepareTrajectoryLimbSwivelKnotsBetween
@@ -681,12 +682,11 @@ export function trajectoryLimbSwivelsSwivels(
           rates[k + 1]!,
         ),
     );
-  return (
-    t: number,
-  ): Readonly<Partial<Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed>>> => {
+  function read(t: number): ReturnType<TrajectoryLimbSwivelsReader> {
     const inside: number = Math.min(Math.max(t, span.start), span.end);
     return between[segmentAt(inside)]!(inside);
-  };
+  }
+  return { ...laid, value: read };
 }
 
 /**

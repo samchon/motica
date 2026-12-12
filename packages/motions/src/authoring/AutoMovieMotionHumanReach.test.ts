@@ -7303,7 +7303,7 @@ describe("compose arm carried", () => {
     assert.deepEqual(plan.posture(0.1).joints.rightUpperArm, angles.upper, "the shoulder rests before the reach");
 
     // 3. Prepared.
-    const prepared = plan.prepare!();
+    const prepared: IAutoMovieMotionHumanActionPlan = requireMotionValue(plan.prepare!());
     assert.ok(vclose(hand(1.1, prepared), point, REACH), "the prepared hold shows the same hand");
   });
 });

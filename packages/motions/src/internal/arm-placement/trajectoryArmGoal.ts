@@ -1,5 +1,7 @@
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionClockInstant,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionPlan,
@@ -35,6 +37,9 @@ import { motionClock } from "../../internal/phase-clock/motionClock";
 import { prepareMotionIntervalProgress } from "../../internal/phase-clock/prepareMotionIntervalProgress";
 import { prepareHumanArmAnglesAngles } from "./prepareHumanArmAnglesAngles";
 import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IComposedHumanActionPlan } from "../phase-clock/IComposedHumanActionPlan";
 
 /**
  * A law's arm goal, written afresh at every second of its plan, planned instead
@@ -109,7 +114,7 @@ export function trajectoryArmGoal(
     // The law binds all its goals and contacts to each candidate. Placement
     // already needs the chosen arm and fingers for the next action's entry,
     // so use the same admission when placing and when preparing to play.
-    return prepareHumanArmTransportChoice<
+    const result: ArmPreparation = prepareHumanArmTransportChoice<
       IArmTrajectoryPlan,
       readonly IAutoMovieMotionHumanArmTrajectory.Played[]
     >(
@@ -120,7 +125,7 @@ export function trajectoryArmGoal(
           ...props,
           plan: prepareSelection(families, values),
         };
-        return (span, previous, trial, replay, remember): IArmTrajectoryPlan => {
+        return (span, previous, trial, replay, remember): ArmPreparation => {
           const decision: IHumanArmPlannedDecision = {
             families,
             values,
@@ -138,13 +143,15 @@ export function trajectoryArmGoal(
             previous === undefined
               ? lay({ ...selected, after: "angles" }, decision)
               : layTransport(selected, later, span - 1, previous, decision);
-          return traced.prepare?.() ?? traced;
+          return prepareArm(traced);
         };
       },
       props.firstSpanForFamily === undefined
         ? undefined
         : families.map(props.firstSpanForFamily),
     );
+    if (result.success && result.warnings === undefined) return result.value;
+    return { ...(result.value ?? props.plan), prepare: (): ArmPreparation => result };
   }
   const initial: IAutoMovieMotionHumanActionPlan = chain(props, later);
   if (families.length === 0) return initial;
@@ -155,7 +162,7 @@ export function trajectoryArmGoal(
     // trajectory, laid in turn from the arm the one before left, is admitted by
     // its planner's own admission (`IHumanArmPlannedDecision`);
     // the trajectories are then laid at it and solved.
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
+    prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
       const values: readonly (readonly number[])[] =
         motionHumanArmPlannedChoice(
           families,
@@ -163,8 +170,7 @@ export function trajectoryArmGoal(
             for (const [place, family] of families.entries())
               if ("choose" in family) family.choose(choice[place]!);
             try {
-              selected(choice, true).prepare?.();
-              return true;
+              return readPreparedHumanPlan(selected(choice, true)).success ? true : undefined;
             } catch (error: unknown) {
               if (isHumanMotionAbort(error)) return undefined;
               throw error;
@@ -174,7 +180,7 @@ export function trajectoryArmGoal(
       for (const [place, family] of families.entries())
         if ("choose" in family) family.choose(values[place]!);
       const traced: IAutoMovieMotionHumanActionPlan = selected(values, false);
-      return traced.prepare?.() ?? traced;
+      return readPreparedHumanPlan(traced);
     },
   };
 
@@ -198,18 +204,29 @@ function chain(
   // Every trajectory but the last keeps the angles it ended with until the next
   // one takes the arm over. Bind each predecessor before reading its outgoing
   // joints and digits for the next trajectory's starting pose.
-  const traced: IArmTrajectoryPlan = later.reduce<IArmTrajectoryPlan>(
-    (
-      before: IArmTrajectoryPlan,
-      _span: IAutoMovieMotionHumanArmPlanned.ISpan,
-      i: number,
-    ): IArmTrajectoryPlan => {
-      const previous: IArmTrajectoryPlan = before.prepare?.() ?? before;
-      return layTransport(props, later, i, previous, decision);
-    },
-    lay({ ...props, after: "angles" }, decision),
-  );
-  return { ...traced, goals: props.plan };
+  let traced: IArmTrajectoryPlan = lay({ ...props, after: "angles" }, decision);
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const i of later.keys()) {
+    const previous: ArmPreparation = prepareArm(traced);
+    if (!previous.success)
+      return {
+        ...(previous.value ?? traced),
+        prepare: (): ArmPreparation => withContactWarnings(previous, { warnings }),
+      };
+    if (previous.warnings !== undefined) warnings.push(...previous.warnings);
+    traced = layTransport(props, later, i, previous.value, decision);
+  }
+  return {
+    ...traced,
+    goals: props.plan,
+    ...(warnings.length === 0 ? {} : {
+      prepare: (): ArmPreparation => withContactWarnings(prepareArm(traced), { warnings }),
+    }),
+  };
+}
+
+function prepareArm(plan: IArmTrajectoryPlan): ArmPreparation {
+  return plan.prepare?.() ?? { success: true, value: plan };
 }
 
 /** Lay the next transport on the joints and digits the last span showed. */
@@ -330,12 +347,13 @@ function lay(
       ? (t: number): IAutoMovieMotionHumanPosture => read(t)
       : (t: number): IAutoMovieMotionHumanPosture => props.base!.posture(t);
   const rests: (IAutoMovieMotionHumanArmAngles.IAngles | undefined)[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   for (const [a, span] of spans.entries()) {
     if (rests[a] !== undefined || span.start <= 1e-9) continue;
     const together: readonly number[] = [...spans.keys()].filter(
       (other: number): boolean => spans[other]!.start === span.start,
     );
-    prepareTrajectoryArmGoalShownRests(
+    const resting: ReturnType<ReturnType<typeof prepareTrajectoryArmGoalShownRests>> = prepareTrajectoryArmGoalShownRests(
       props.context,
       plan,
       previousEnd === undefined
@@ -343,7 +361,17 @@ function lay(
         : (t: number): IAutoMovieMotionHumanPosture =>
             t === span.start ? previousEnd(t) : shownAt(t),
       together.map((other: number): ITrajectoryArmGoalArm => arms[other]!),
-    )(span.start).forEach(
+    )(span.start);
+    if (!resting.success) {
+      const kept: IAutoMovieMotionHumanActionPlan = props.base ?? plan;
+      return {
+        ...kept,
+        readOutgoing: kept.posture,
+        prepare: (): ArmPreparation => withContactWarnings(resting, { warnings }),
+      };
+    }
+    if (resting.warnings !== undefined) warnings.push(...resting.warnings);
+    resting.value.forEach(
       (rest: IAutoMovieMotionHumanArmAngles.IAngles, i: number): void => {
         rests[together[i]!] = rest;
       },
@@ -445,7 +473,7 @@ function lay(
     },
   );
   // Read by the base only after the span, once the composition exists.
-  const composition = composeMotionHumanAction({
+  const composition: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
     base,
     clock: motionClock(
       plan.end,
@@ -458,15 +486,19 @@ function lay(
     ),
     primitives,
   });
-  for (const warning of composition.warnings ?? []) props.context.notice?.(warning);
-  if (!composition.success)
-    for (const finding of composition.errors) props.context.notice?.(finding);
-  const composed = composition.value;
-  if (composed === null) {
-    const kept = props.base ?? plan;
-    const { prepare: _prepare, ...initial } = kept;
-    return { ...initial, readOutgoing: kept.posture };
+  if (!composition.success) {
+    const kept: IAutoMovieMotionHumanActionPlan = composition.value ?? props.base ?? plan;
+    const readOutgoing: IAutoMovieMotionHumanActionPlan.Read = composition.value?.prepareOutgoing() ?? kept.posture;
+    const value: IArmTrajectoryPlan | null = composition.value === null
+      ? null
+      : { ...composition.value, prepare: undefined, readOutgoing };
+    return {
+      ...kept,
+      readOutgoing,
+      prepare: (): ArmPreparation => withContactWarnings({ ...composition, value }, { warnings }),
+    };
   }
+  const composed: IComposedHumanActionPlan = composition.value;
   const outgoing: IAutoMovieMotionHumanActionPlan = {
     ...composed,
     posture: composed.prepareOutgoing(),
@@ -493,8 +525,15 @@ function lay(
     // The composition's preparation runs the law's own and solves the arms'
     // trajectories on it, and then each arm's ending angles the base keeps after
     // its trajectory.
-    prepare: (): IArmTrajectoryPlan => {
-      const solved = composed.prepare?.() ?? composed;
+    prepare: (): ArmPreparation => {
+      const prepared: ReturnType<typeof composeMotionHumanAction> = composed.prepare?.() ?? { success: true, value: composed };
+      if (!prepared.success) {
+        const value: IArmTrajectoryPlan | null = prepared.value === null
+          ? null
+          : { ...prepared.value, prepare: undefined, readOutgoing: prepared.value.prepareOutgoing() };
+        return withContactWarnings({ ...prepared, value }, { warnings }, composition);
+      }
+      const solved: IComposedHumanActionPlan = prepared.value;
       const readEnd: IAutoMovieMotionHumanActionPlan.Read =
         solved.prepareOutgoing();
       const kept: IAutoMovieMotionHumanPosture["joints"][] = [];
@@ -522,7 +561,7 @@ function lay(
       const source: IAutoMovieMotionHumanActionPlan = solved.goals ?? plan;
       const { prepare: _prepare, preparePosture: _preparePosture, ...ready } =
         source;
-      return {
+      const value: IArmTrajectoryPlan = {
         ...ready,
         posture: prepareRead(solved.posture),
         readOutgoing: prepareRead(readEnd),
@@ -538,6 +577,7 @@ function lay(
                 prepareRead(solved.preparePosture!(channels)),
             }),
       };
+      return withContactWarnings({ ...prepared, value }, { warnings }, composition);
     },
     ...(composed.follows === undefined ? {} : { follows: composed.follows }),
     goals: composed.goals ?? plan,
@@ -548,5 +588,7 @@ function lay(
 /** An admitted arm layer with a one-sided read for a following layer. */
 interface IArmTrajectoryPlan extends IAutoMovieMotionHumanActionPlan {
   readOutgoing: IAutoMovieMotionHumanActionPlan.Read;
-  prepare?(): IArmTrajectoryPlan;
+  prepare?(): ArmPreparation;
 }
+
+type ArmPreparation = IAutoMovieResult<IArmTrajectoryPlan, IAutoMovieMotionError, IArmTrajectoryPlan | null>;

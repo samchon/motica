@@ -1,7 +1,9 @@
-import type { IAutoMovieHumanLimbGoal } from "@automovie/interface";
+import type { IAutoMovieHumanLimbGoal, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import { motionHumanArmPlannedChoice } from "../arm-pose-planning/motionHumanArmPlannedChoice";
 import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import type { IHumanArmPlannedChoice } from "../arm-pose-planning/IHumanArmPlannedChoice";
 
 /**
  * Prepare the first admitted chain at the planner's ordered choice. Each
@@ -20,18 +22,19 @@ export function prepareHumanArmTransportChoice<
   spans: number,
   bind: (values: readonly (readonly number[])[]) => PrepareSpan<Prepared, Playback>,
   firstSpanByFamily?: readonly number[],
-): Prepared {
-  let finishPreferred: (() => Prepared) | undefined;
+): Transport<Prepared> {
+  let finishPreferred: (() => Transport<Prepared>) | undefined;
   const preferredPlayback: Playback[] = [];
   let preferredRefusal: number | undefined;
   const reusable: number = Math.max(0, ...(firstSpanByFamily ?? []));
-  const choice = motionHumanArmPlannedChoice(families, attempt);
+  const choice: IHumanArmPlannedChoice<Transport<Prepared>> = motionHumanArmPlannedChoice(families, attempt);
   return choice.trial ?? finishPreferred!();
 
   function attempt(
     values: readonly (readonly number[])[],
     changedFamily?: number,
-  ): Prepared | undefined {
+  ): Transport<Prepared> | undefined {
+    const warnings: IAutoMovieMotionError[] = [];
     let prepare: PrepareSpan<Prepared, Playback> | undefined;
     let completed: number = 0;
     let previous: Prepared | undefined;
@@ -47,18 +50,21 @@ export function prepareHumanArmTransportChoice<
       prepare = bind(values);
       if (preferredRefusal !== undefined && preferredRefusal < changedSpan)
         return undefined;
-      return complete(true);
+      const result: Transport<Prepared> = complete(true);
+      if (result.success) return result;
+      if (preferred) preferredRefusal = completed;
+      return undefined;
     } catch (error: unknown) {
       if (!(isHumanMotionAbort(error))) throw error;
       if (preferred && prepare !== undefined) preferredRefusal = completed;
       return undefined;
     }
 
-    function complete(trial: boolean): Prepared {
+    function complete(trial: boolean): Transport<Prepared> {
       prepare ??= bind(values);
       for (; completed < spans; ++completed) {
         const span: number = completed;
-        previous = prepare(
+        const result: Transport<Prepared> = prepare(
           span,
           previous,
           trial,
@@ -69,8 +75,12 @@ export function prepareHumanArmTransportChoice<
               }
             : undefined,
         );
+        if (!result.success)
+          return withContactWarnings({ ...result, value: result.value ?? previous ?? null }, { warnings });
+        if (result.warnings !== undefined) warnings.push(...result.warnings);
+        previous = result.value;
       }
-      return previous!;
+      return withContactWarnings({ success: true, value: previous! }, { warnings });
     }
   }
 }
@@ -82,4 +92,6 @@ type PrepareSpan<Prepared, Playback> = (
   trial: boolean,
   replay?: Playback,
   remember?: (played: Playback) => void,
-) => Prepared;
+) => Transport<Prepared>;
+
+type Transport<T> = IAutoMovieResult<T, IAutoMovieMotionError, T | null>;
