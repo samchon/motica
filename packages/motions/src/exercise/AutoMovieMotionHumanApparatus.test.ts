@@ -184,9 +184,9 @@ describe("exercise apparatus hold plan", () => {
     );
   }
 
-  test("Pin the bilateral apparatus hold on its own clock", async () => {
-    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    for (const row of ROWS) {
+  for (const row of ROWS)
+    test(`Pin the bilateral ${row.apparatus} hold on its own clock`, async (): Promise<void> => {
+      const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
       const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanApparatus.IHold> =
         occurrence(body, row.apparatus);
       let timingReads: number = 0;
@@ -263,8 +263,10 @@ describe("exercise apparatus hold plan", () => {
         assert.ok(vclose(first.root, again.root), "bar root replays after a later read");
         assert.deepEqual(timingReads, 1, "one fixed hold input read");
       }
-    }
+    });
 
+  test("refuses invalid hold timing and self-support on the bar", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanApparatus.IHold> =
       occurrence(body, "bar");
     for (const [props, axis] of [
