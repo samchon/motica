@@ -34,6 +34,16 @@ test("admits the ground and a prop that stays put", () => {
   assert.equal(admitBaseFootSupport(context, 1, { kind: "prop", subject: "crate" }).success, true);
 });
 
+test("reports the absent footrest at the start of the retimed stance", (): void => {
+  const result: ReturnType<typeof admitBaseFootSupport> =
+    admitBaseFootSupport({ ...context, offset: 3 }, 2, { kind: "prop", subject: "footrest" });
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  assert.equal(result.value, null);
+  assert.equal(finding.axis, "prop");
+  assert.equal(finding.value, "footrest");
+  assert.equal(finding.location.filmTime, 3);
+});
+
 test("refuses a prop that moves as an affordance under the support", () => {
   const finding = readMotionFinding(
     admitBaseFootSupport(context, 1, { kind: "prop", subject: "board" }),

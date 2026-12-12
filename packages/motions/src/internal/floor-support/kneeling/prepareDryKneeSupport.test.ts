@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
@@ -12,6 +13,8 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
+import { motionActionContext } from "../../test/motions/motionActionContext";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanMaterialContactFloorBones } from "../../material-contact/geometry/prepareHumanMaterialContactFloorBones";
@@ -19,6 +22,27 @@ import { prepareDryKneeSupport } from "./prepareDryKneeSupport";
 import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareDryKneeSupport", () => {
+  test("locates a missing shin support at its first bearing second", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 2 });
+    const result: ReturnType<typeof prepareDryKneeSupport> = prepareDryKneeSupport(context, {
+      end: 2,
+      events: [],
+      contacts: [{
+        kind: "bear",
+        part: "leftLowerLeg",
+        start: 0.25,
+        end: 1,
+        support: { kind: "prop", subject: "pad", point: "top" },
+      }],
+      posture: (): IAutoMovieMotionHumanPosture => context.entry.posture,
+    });
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(finding.axis, "prop");
+    assert.equal(finding.value, "pad");
+    assert.equal(finding.location.filmTime, 2.5);
+  });
   test("projects only each bearing side's knee and ankle to classify its windows", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const { observed, demands, reads } = observe(body);

@@ -11,6 +11,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { baseRequireStationarySeatAndFeet } from "./baseRequireStationarySeatAndFeet";
 import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { admitStationarySeat } from "../assisted-transitions/seat/admitStationarySeat";
 
 /** Two seconds from an entry at 1 s: the supports must rest through 3 s. */
 const PROPS = {
@@ -35,6 +36,23 @@ let body: IAutoMovieMotionHumanBody;
 beforeAll(async (): Promise<void> => {
   body = await humanFixtureBody("m-average");
 });
+
+for (const operation of ["hold", "shift"] as const)
+  test(`reports a missing chair before checking its rest during a ${operation}`, (): void => {
+    const entered: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, {
+      offset: 1,
+      base: { kind: "seated" },
+      supports: seated({ kind: "prop", subject: "chair" }, { kind: "ground" }),
+    });
+    const result: ReturnType<typeof admitStationarySeat> = operation === "hold"
+      ? baseRequireStationarySeatAndFeet(entered, PROPS)
+      : admitStationarySeat(entered, PROPS.duration);
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(finding.axis, "prop");
+    assert.equal(finding.value, "chair");
+    assert.equal(finding.location.filmTime, 1);
+  });
 
 /** A context entered at 1 s whose props rest until `until`, counting reads. */
 function context(
