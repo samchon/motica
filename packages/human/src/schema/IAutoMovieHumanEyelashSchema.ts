@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanEyelash } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * One eye's eyelash input for a typia validator or schema. Length measures the
@@ -8,6 +7,9 @@ import type { tags } from "typia";
 export type IAutoMovieHumanEyelashSchema = IAutoMovieHumanEyelash & {
   /**
    * Length of the longest upper lash, millimetres; natural lashes rarely exceed 12 mm (Aumond and Bitton 2018, J Optom 11(4):211-222).
+   *
+   * @minimum 0
+   * @maximum 15
    */
-  length: number & tags.Minimum<0> & tags.Maximum<15>;
+  length: number;
 };

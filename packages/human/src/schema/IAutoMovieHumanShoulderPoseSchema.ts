@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanShoulderPose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Glenohumeral flexion, abduction and rotation, in degrees from neutral. The
@@ -7,12 +6,27 @@ import type { tags } from "typia";
  * rotation.
  */
 export type IAutoMovieHumanShoulderPoseSchema = IAutoMovieHumanShoulderPose & {
-  /** Forward elevation 170.4 (measured), extension 60 (AAOS). */
-  flexion?: number & tags.Minimum<-60> & tags.Maximum<170.4>;
+  /**
+   * Forward elevation 170.4 (measured), extension 60 (AAOS).
+   *
+   * @minimum -60
+   * @maximum 170.4
+   */
+  flexion?: number;
 
-  /** Sideways elevation 180, adduction across the body 40 (AAOS). */
-  abduction?: number & tags.Minimum<-40> & tags.Maximum<180>;
+  /**
+   * Sideways elevation 180, adduction across the body 40 (AAOS).
+   *
+   * @minimum -40
+   * @maximum 180
+   */
+  abduction?: number;
 
-  /** External rotation 90, internal rotation 70 (recalled, Greene and Heckman 1994). */
-  rotation?: number & tags.Minimum<-70> & tags.Maximum<90>;
+  /**
+   * External rotation 90, internal rotation 70 (recalled, Greene and Heckman 1994).
+   *
+   * @minimum -70
+   * @maximum 90
+   */
+  rotation?: number;
 };

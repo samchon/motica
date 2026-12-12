@@ -238,9 +238,6 @@ catalogs:
     ttsc:
       specifier: ^0.39.8
       version: 0.39.8
-    typia:
-      specifier: ^15.5.0
-      version: 15.5.0
   three:
     '@types/three':
       specifier: ^0.187.0
@@ -574,9 +571,6 @@ importers:
       tstl:
         specifier: catalog:samchon
         version: 3.0.0
-      typia:
-        specifier: catalog:samchon
-        version: 15.5.0(ttsc@0.39.8(typescript@7.0.2))
     devDependencies:
       '@automovie/config':
         specifier: workspace:^
@@ -778,9 +772,6 @@ importers:
       typescript:
         specifier: catalog:typescript
         version: 7.0.2
-      typia:
-        specifier: catalog:samchon
-        version: 15.5.0(ttsc@0.39.8(typescript@7.0.2))
       vite:
         specifier: catalog:vite
         version: 7.3.8(@types/node@22.19.20)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0)
@@ -1034,9 +1025,6 @@ importers:
       three:
         specifier: catalog:three
         version: 0.187.0
-      typia:
-        specifier: catalog:samchon
-        version: 15.5.0(ttsc@0.39.8(typescript@7.0.2))
     devDependencies:
       '@automovie/config':
         specifier: workspace:^

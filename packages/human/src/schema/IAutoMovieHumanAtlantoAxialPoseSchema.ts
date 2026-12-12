@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanAtlantoAxialPose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Axial head rotation at the atlas, in degrees from neutral. Positive rotation
@@ -7,6 +6,11 @@ import type { tags } from "typia";
  */
 export type IAutoMovieHumanAtlantoAxialPoseSchema =
   IAutoMovieHumanAtlantoAxialPose & {
-    /** Head rotation, 40 each way; positive turns the face toward the person's left. */
-    rotation?: number & tags.Minimum<-40> & tags.Maximum<40>;
+    /**
+     * Head rotation, 40 each way; positive turns the face toward the person's left.
+     *
+     * @minimum -40
+     * @maximum 40
+     */
+    rotation?: number;
   };

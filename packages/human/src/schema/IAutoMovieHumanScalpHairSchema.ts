@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanScalpHair } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Scalp hair input for a typia validator or schema. Style, curl, hairline and
@@ -9,6 +8,9 @@ import type { tags } from "typia";
 export type IAutoMovieHumanScalpHairSchema = IAutoMovieHumanScalpHair & {
   /**
    * Longest scalp-to-tip length in millimetres when straightened. Zero denotes a shaved scalp.
+   *
+   * @minimum 0
+   * @maximum 1500
    */
-  length: number & tags.Minimum<0> & tags.Maximum<1500>;
+  length: number;
 };

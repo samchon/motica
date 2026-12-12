@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanToePose } from "@automovie/interface";
-import type { tags } from "typia";
 
 /**
  * Angles for one of the second through fifth toes, in degrees from neutral.
@@ -7,15 +6,35 @@ import type { tags } from "typia";
  * flexion channel.
  */
 export type IAutoMovieHumanToePoseSchema = IAutoMovieHumanToePose & {
-  /** Metatarsophalangeal flexion 40, extension 40. */
-  mtpFlexion?: number & tags.Minimum<-40> & tags.Maximum<40>;
+  /**
+   * Metatarsophalangeal flexion 40, extension 40.
+   *
+   * @minimum -40
+   * @maximum 40
+   */
+  mtpFlexion?: number;
 
-  /** Metatarsophalangeal abduction away from the second toe's line (the second toe: toward the fifth), 10 each way. */
-  mtpAbduction?: number & tags.Minimum<-10> & tags.Maximum<10>;
+  /**
+   * Metatarsophalangeal abduction away from the second toe's line (the second toe: toward the fifth), 10 each way.
+   *
+   * @minimum -10
+   * @maximum 10
+   */
+  mtpAbduction?: number;
 
-  /** Proximal interphalangeal flexion, 0 to 35. */
-  pipFlexion?: number & tags.Minimum<0> & tags.Maximum<35>;
+  /**
+   * Proximal interphalangeal flexion, 0 to 35.
+   *
+   * @minimum 0
+   * @maximum 35
+   */
+  pipFlexion?: number;
 
-  /** Distal interphalangeal flexion, 0 to 60. */
-  dipFlexion?: number & tags.Minimum<0> & tags.Maximum<60>;
+  /**
+   * Distal interphalangeal flexion, 0 to 60.
+   *
+   * @minimum 0
+   * @maximum 60
+   */
+  dipFlexion?: number;
 };

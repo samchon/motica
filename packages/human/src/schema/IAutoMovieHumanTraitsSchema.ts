@@ -1,5 +1,4 @@
 import type { IAutoMovieHumanTraits } from "@automovie/interface";
-import type { tags } from "typia";
 
 import type { IAutoMovieHumanBuildTraitsSchema } from "./IAutoMovieHumanBuildTraitsSchema";
 
@@ -12,16 +11,26 @@ import type { IAutoMovieHumanBuildTraitsSchema } from "./IAutoMovieHumanBuildTra
 export type IAutoMovieHumanTraitsSchema = IAutoMovieHumanTraits & {
   /**
    * Age in years, fractional for infants. No upper limit or reference-survey coverage is implied by this field.
+   *
+   * @minimum 0
    */
-  age: number & tags.Minimum<0>;
+  age: number;
 
   /**
    * Stature in millimetres, or null for the reference population's median at the given sex and age.
+   *
+   * @minimum 400
+   * @maximum 2500
    */
-  stature: (number & tags.Minimum<400> & tags.Maximum<2500>) | null;
+  stature: number | null;
 
-  /** Skin tone request independent of population, from pale (0) to dark (1). Omission leaves the override unspecified. */
-  skinTone?: number & tags.Minimum<0> & tags.Maximum<1>;
+  /**
+   * Skin tone request independent of population, from pale (0) to dark (1). Omission leaves the override unspecified.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
+  skinTone?: number;
 
   /** Build offsets from the population mean. */
   build: IAutoMovieHumanBuildTraitsSchema;
