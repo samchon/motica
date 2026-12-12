@@ -236,7 +236,10 @@ export function prepareHumanGripFixedHingeDriveProfile<Instant extends string>(
   );
   warnings.push(...(grip.warnings ?? []));
   if (!grip.success) return { ...grip, warnings };
-  const grasp: ReturnType<typeof grip.value> = grip.value(film);
+  const grasped: ReturnType<typeof grip.value> = grip.value(film);
+  warnings.push(...(grasped.warnings ?? []));
+  if (!grasped.success) return { ...grasped, warnings };
+  const grasp: typeof grasped.value = grasped.value;
   const wrist: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(first)(
     {
       position: grasp.goal.point,

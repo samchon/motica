@@ -73,11 +73,13 @@ export function pushPull(
     });
     if (!stationary.success) return withContactWarnings(stationary, timed, planned);
     const phases: typeof stationary.value = stationary.value;
-    const base: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBase.entered(context, { phases, standing: true });
+    const entered: ReturnType<typeof AutoMovieMotionHumanBase.enteredStanding> =
+      AutoMovieMotionHumanBase.enteredStanding(context, { phases });
+    if (!entered.success) return withContactWarnings(entered, timed, planned, stationary);
+    const base: IAutoMovieMotionHumanPreparedPart = entered.value;
     return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: withContactWarnings({ ...stationary, value: base }, timed, planned),
+      base: withContactWarnings(entered, timed, planned, stationary),
       parts: [press.place({ phases, base, start: "press", end: "release" })],
       decisive: "press",
       family: "pushCarrier",

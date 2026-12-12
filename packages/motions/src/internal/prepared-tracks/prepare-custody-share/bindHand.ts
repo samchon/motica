@@ -18,6 +18,7 @@ import type {
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareHumanGripOnAt } from "../../grasp/prepareHumanGripOnAt";
 import { prepareGripAt } from "../../grip/gripPrepareAt";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareHumanGripFingers } from "../../partner-exchange/prepareHumanGripFingers";
 import { ORIGIN as IDENTITY } from "../../reference-frames/ORIGIN";
 import { ZERO } from "../../reference-frames/ZERO";
@@ -98,7 +99,9 @@ export function bindHand(
     film,
   );
   if (!grip.success) return grip;
-  const contact: IAutoMovieVector3 = grip.value(0).goal.contact!;
+  const sampled: ReturnType<typeof grip.value> = grip.value(film);
+  if (!sampled.success) return withContactWarnings(sampled, grip);
+  const contact: IAutoMovieVector3 = sampled.value.goal.contact!;
   const wrist: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareRelative(entryFrame)(entry);
   const point: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(
@@ -134,5 +137,5 @@ export function bindHand(
     contact,
     fingers: prepareHumanGripFingers(side)(context.entry.pose),
   };
-  return { ...grip, value };
+  return withContactWarnings({ ...sampled, value }, grip);
 }

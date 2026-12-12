@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionError,
@@ -34,6 +35,8 @@ export function carryingCarry(
   if (!entered.success) return entered;
   const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
   if (!planted.success) return planted;
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop);
+  if (!bound.success) return bound;
   const planned: ReturnType<typeof AutoMovieMotionHumanStep.prepareLocomote> = AutoMovieMotionHumanStep.prepareLocomote(context, {
     mode: "walk",
     path: [to],
@@ -76,7 +79,7 @@ export function carryingCarry(
           path: [
             {
               time: "start",
-              pose: context.prop(prop).frame(context.entry.time),
+              pose: bound.value.frame(context.entry.time),
             },
             { time: "end", pose: arrival },
           ],

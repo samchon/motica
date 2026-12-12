@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineRigidTransform,
@@ -75,7 +76,9 @@ export function prepareHumanGripChoice(
   const { body } = context;
   const { side } = props;
   const closure: number = context.offset + props.time;
-  const reader: ReturnType<typeof context.prop> = context.prop(props.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop, props.time);
+  if (!bound.success) return bound;
+  const reader: ReturnType<typeof context.prop> = bound.value;
   const affordances: typeof reader.prop.affordances = reader.prop.affordances;
   const affordance: IAutoMovieAffordance | undefined = affordances?.find(
     (a: IAutoMovieAffordance): boolean => a.id === props.site,

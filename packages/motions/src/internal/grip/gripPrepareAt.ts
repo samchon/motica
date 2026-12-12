@@ -36,7 +36,9 @@ export function prepareGripAt(
   if (!held.success) return held;
   const readHeld: NonNullable<typeof held.value> = held.value;
   function value(t: number): IAutoMovieResult<IAutoMovieMotionHumanGrip.IHeld, IAutoMovieMotionError, null> {
-    const read: IHumanGripOnHeld = readHeld(context.offset + t);
+    const sampled: ReturnType<typeof readHeld> = readHeld(context.offset + t);
+    if (!sampled.success) return sampled;
+    const read: IHumanGripOnHeld = sampled.value;
     const goal: IAutoMovieHumanLimbGoal = {
       ...read.goal,
       bend: {
@@ -79,7 +81,7 @@ export function prepareGripAt(
         ? { line: { point: goal.contact, axis: free.axis } }
         : {}),
     };
-    return { success: true, value: prepared };
+    return { ...sampled, value: prepared };
   }
   return { ...held, value };
 }

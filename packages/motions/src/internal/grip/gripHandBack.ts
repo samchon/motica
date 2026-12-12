@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
@@ -7,7 +6,6 @@ import type {
 import type { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanSlot } from "../../authoring/AutoMovieMotionHumanSlot";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHandBackTurn } from "./prepareHandBackTurn";
 
 /**
@@ -48,8 +46,8 @@ export function gripHandBack<Instant extends string>(
   const arm: IAutoMovieMotionHumanPreparedPart = reached.value;
   const start: number = phases.time(contact);
   const end: number = phases.time(release);
-  const slot: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPreparedPart>> =
-    readHumanValidation(context, () => AutoMovieMotionHumanSlot.claim(context, {
+  const slot: IAutoMovieMotionHumanPreparedPart =
+    AutoMovieMotionHumanSlot.claim(context, {
       phases,
       entity: context.subject,
       site,
@@ -57,13 +55,10 @@ export function gripHandBack<Instant extends string>(
       side,
       start: contact,
       end: release,
-    }), start);
-  const warnings: readonly IAutoMovieMotionError[] = [...(reached.warnings ?? []), ...(slot.warnings ?? [])];
-  const metadata: Pick<typeof reached, "warnings"> = warnings.length === 0 ? {} : { warnings };
-  if (!slot.success) return { ...slot, ...metadata };
+    });
   const value: IAutoMovieMotionHumanPreparedPart = {
     ...arm,
-    claims: [...arm.claims, ...slot.value.claims],
+    claims: [...arm.claims, ...slot.claims],
     events: [
       ...arm.events,
       { name: "grip", time: start },
@@ -86,5 +81,5 @@ export function gripHandBack<Instant extends string>(
       },
     ],
   };
-  return { ...reached, value, ...metadata };
+  return { ...reached, value };
 }

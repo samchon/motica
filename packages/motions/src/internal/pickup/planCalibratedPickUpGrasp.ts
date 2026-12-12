@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
@@ -34,7 +35,9 @@ export function planCalibratedPickUpGrasp(
     entry.holds.right === params.prop
   )
     return { success: true, value: undefined };
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(params.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, params.prop);
+  if (!bound.success) return bound;
+  const reader: IAutoMovieMotionHumanPropReader = bound.value;
   const prop: IAutoMovieMotionHumanProp = reader.prop;
   if (
     prop.shapes?.length !== 1 ||

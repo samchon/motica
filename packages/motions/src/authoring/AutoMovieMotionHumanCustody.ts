@@ -685,16 +685,16 @@ export namespace AutoMovieMotionHumanCustody {
    * Inputs: `prop`, the prop's subject; `fallback`, kilograms when the prop
    * declares no mass (0.09 when absent).
    *
-   * Result: kilograms. No refusal and no variation.
+   * An undeclared prop gives an affordance finding even when a fallback was supplied.
    *
    * @param context The occurrence's context.
    * @param props The prop and the fallback.
-   * @returns Kilograms.
+   * @returns The mass in kilograms or the missing prop.
    */
   export function mass(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IMass,
-  ): number {
+  ): ReturnType<typeof custodyMass> {
     return custodyMass(context, props);
   }
 

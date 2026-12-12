@@ -6,6 +6,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanEffectorHeld,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
@@ -24,7 +25,8 @@ export function prepareCustodyImpactFrame(
   const observation: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
     prepareHumanBeneathObservation(context)(time);
   if (!observation.success) return observation;
-  const before: () => typeof observation.value = (): typeof observation.value => observation.value;
+  const posture: IAutoMovieMotionHumanPosture = observation.value;
+  const before: () => IAutoMovieMotionHumanPosture = (): IAutoMovieMotionHumanPosture => posture;
   const side: "Left" | "Right" =
     "side" in effector && effector.side === "right" ? "Right" : "Left";
   if (effector.type === "held") {

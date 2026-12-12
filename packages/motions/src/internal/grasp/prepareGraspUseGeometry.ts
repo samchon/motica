@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKinematics,
@@ -57,7 +58,9 @@ export function prepareGraspUseGeometry(
   closure?: IAutoMovieRigidTransform,
 ): IAutoMovieResult<IPreparedGraspUseGeometry, IAutoMovieMotionError, null> {
   const context: (typeof props)["context"] = props.context;
-  const held: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
+  if (!bound.success) return bound;
+  const held: IAutoMovieMotionHumanPropReader = bound.value;
   const world: IAutoMovieRigidTransform = closure ?? held.frame(context.offset);
   function contact(id: string): IAutoMovieAffordance | undefined {
     return (held.prop.affordances ?? []).find(

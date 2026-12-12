@@ -8,7 +8,7 @@ import type {
 
 import type { ISpan } from "./read-human-affordance-span/ISpan";
 import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Read distance along a named affordance from its centre in metres. */
@@ -22,7 +22,7 @@ export function readHumanAffordanceSpan(
     kind: "range", minimum: -0.5, maximum: 0.5, unit: "",
   });
   if (!admitted.success) return admitted;
-  const prepared: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> = readHumanValidation(undefined, () => context.prop(subject));
+  const prepared: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
   if (!prepared.success) return prepared;
   const read: IAutoMovieMotionHumanPropReader = prepared.value;
   const found: IAutoMovieAffordance | undefined = (

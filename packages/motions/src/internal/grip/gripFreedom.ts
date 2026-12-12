@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanGripOnAt } from "../grasp/prepareHumanGripOnAt";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { propOf } from "./propOf";
 
 /**
@@ -30,5 +31,8 @@ export function gripFreedom(
       bend: { x: 0, y: 0, z: 0 },
     }, context.offset);
   if (!held.success) return held;
-  return { ...held, value: held.value(0).goal.freedom ?? { type: "fixed" } };
+  const sampled: ReturnType<typeof held.value> = held.value(context.offset);
+  if (!sampled.success) return withContactWarnings(sampled, held);
+  const value: IAutoMovieMotionContactFreedom = sampled.value.goal.freedom ?? { type: "fixed" };
+  return withContactWarnings({ ...sampled, value }, held);
 }

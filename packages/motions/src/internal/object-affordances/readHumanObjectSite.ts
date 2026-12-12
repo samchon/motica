@@ -3,10 +3,9 @@ import type {
   IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanObject,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieResult,
 } from "@automovie/interface";
-import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 
@@ -15,7 +14,7 @@ export function readHumanObjectSite(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanObject.ISite,
 ): IAutoMovieResult<IAutoMovieAffordance, IAutoMovieMotionError, null> {
-  const prop: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanPropReader>> = readHumanValidation(context, () => context.prop(props.prop));
+  const prop: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
   if (!prop.success) return prop;
   const usable: IAutoMovieAffordance[] = (
     prop.value.prop.affordances ?? []

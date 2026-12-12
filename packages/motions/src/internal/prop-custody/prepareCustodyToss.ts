@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
@@ -77,7 +78,9 @@ export function prepareCustodyToss<Instant extends string>(
       reason: `the ball must enter solely in the ${side} hand`,
       fix: `stage ${prop} in the ${side} hand before the toss`,
     }, context.offset);
-  const ball: IAutoMovieMotionHumanProp = context.prop(prop).prop;
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop);
+  if (!bound.success) return bound;
+  const ball: IAutoMovieMotionHumanProp = bound.value.prop;
   if (
     portableHumanPropSphere(ball) === undefined ||
     ball.soft !== undefined ||

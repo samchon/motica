@@ -16,6 +16,8 @@ import type {
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { refuseHumanMissing } from "../human-performance-reading/refuseHumanMissing";
 import { prepareHumanGraspTargetModel } from "../grasp-target/HumanGraspTarget";
 import type { IHumanGripOnHeld } from "./IHumanGripOnHeld";
 import { humanContactFreedom } from "../contact-freedom/humanContactFreedom";
@@ -48,7 +50,7 @@ import { testAffordance } from "../test/motions/testAffordance";
  * @evidence contracts/development/testing.md#independent-expectations The contact is checked by placing it back on the grasp target's own point, the freedom against the deriving helper and the target's axis, the opening against the target's width.
  */
 describe("prepareHumanGripOnAt", () => {
-  test("turns a hand holding an affordance into the arm's goal, contact and freedom", async () => {
+  test("turns a hand holding an affordance into the arm's goal, contact and freedom", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const Q: typeof AutoMovieEngineQuaternion = AutoMovieEngineQuaternion;
     const V: typeof AutoMovieEngineVector3 = AutoMovieEngineVector3;
@@ -97,10 +99,10 @@ describe("prepareHumanGripOnAt", () => {
     let opened: boolean = true;
     for (const side of sides)
       for (const frame of poses) {
-        const held: IHumanGripOnHeld = requireMotionValue(prepareHumanGripOnAt(
+        const held: IHumanGripOnHeld = requireMotionValue(requireMotionValue(prepareHumanGripOnAt(
           context(frame),
           body,
-          { subject: "carton", affordance: "rail", side, bend }))(0);
+          { subject: "carton", affordance: "rail", side, bend }))(0));
         const target: IAutoMovieMotionHumanGrasp.ITarget =
           requireMotionValue(prepareHumanGraspTargetModel(prop, "rail")).at(frame);
         // 1. The contact lands on the target's point.
@@ -132,10 +134,10 @@ describe("prepareHumanGripOnAt", () => {
     assert.ok(opened, "the opening is the grasped width");
 
     // 4. A law's grip kind overrides the affordance's.
-    const pinch: IHumanGripOnHeld = requireMotionValue(prepareHumanGripOnAt(
+    const pinch: IHumanGripOnHeld = requireMotionValue(requireMotionValue(prepareHumanGripOnAt(
       context(poses[0]!),
       body,
-      { subject: "carton", affordance: "rail", side: "right", kind: "precision", bend }))(0);
+      { subject: "carton", affordance: "rail", side: "right", kind: "precision", bend }))(0));
     assert.ok(pinch.goal.freedom?.type === "fixed", "a precision grip on the same handle holds the whole frame");
 
     // 5. An undeclared affordance refuses.
@@ -145,5 +147,39 @@ describe("prepareHumanGripOnAt", () => {
       { subject: "carton", affordance: "lid", side: "left", bend },
     ));
     assert.match(finding.reason, /lid/, "an affordance the prop does not declare refuses, naming it");
+
+    const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      prepareHumanGripOnAt(
+        { prop: (subject: string): never => { throw refuseHumanMissing("prop", subject, ["carton"]); } },
+        body,
+        { subject: "missing", affordance: "rail", side: "left", bend },
+        1.4,
+      ),
+    );
+    assert.equal(missing.value, "missing");
+    assert.equal(missing.location?.filmTime, 1.4);
+    const delayed: NonNullable<ReturnType<typeof prepareHumanGripOnAt>["value"]> =
+      requireMotionValue(prepareHumanGripOnAt(
+        {
+          prop: (): IAutoMovieMotionHumanPropReader => ({
+            prop,
+            frame: (t: number): IAutoMovieRigidTransform => {
+              if (t !== 2) return prop.frame;
+              throw createHumanMotionAbort({
+                kind: "reach", axis: "target", value: "rail",
+                reason: "the moving rail is out of reach",
+                fix: "bring the rail closer",
+              });
+            },
+          }),
+        },
+        body,
+        { subject: "carton", affordance: "rail", side: "left", bend },
+        1.4,
+      ));
+    const refused: ReturnType<typeof readMotionFinding> = readMotionFinding(delayed(2));
+    assert.equal(refused.value, "rail");
+    assert.equal(refused.location?.filmTime, 2);
+    assert.ok(delayed(1.4).success && delayed(3).success);
   });
 });

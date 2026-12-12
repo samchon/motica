@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionError,
@@ -28,9 +29,9 @@ export function gripTogether<Instant extends string>(
   if (!subject.success) return subject;
   const entity: string = subject.value;
   const site: string = props.target.site;
-  const length: number | undefined = context
-    .prop(entity)
-    .prop.affordances?.find(
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, entity);
+  if (!bound.success) return bound;
+  const length: number | undefined = bound.value.prop.affordances?.find(
       (a: IAutoMovieAffordance): boolean => a.id === site,
     )?.length;
   if (length === undefined || length <= 0)

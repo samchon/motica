@@ -231,11 +231,16 @@ function admitRestingSupports(
     if (contact?.kind === "plant" && contact.support.kind === "ground") continue;
     if (contact?.kind === "plant" && contact.support.kind === "prop") {
       const subject: string = contact.support.subject;
-      const fixed: boolean =
-        supports.get(subject) ??
-        context.prop(subject).restsThrough?.(filmEnd) ??
-        false;
-      supports.set(subject, fixed);
+      let fixed: boolean | undefined = supports.get(subject);
+      if (fixed === undefined) {
+        const base: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject, duration);
+        if (!base.success) {
+          errors.push(...base.errors);
+          continue;
+        }
+        fixed = base.value.restsThrough?.(filmEnd) ?? false;
+        supports.set(subject, fixed);
+      }
       if (fixed) continue;
     }
     errors.push({

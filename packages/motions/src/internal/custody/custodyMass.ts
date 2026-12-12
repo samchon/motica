@@ -1,4 +1,7 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
 } from "@automovie/interface";
@@ -12,6 +15,8 @@ import { MASS } from "./MASS";
 export function custodyMass(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanCustody.IMass,
-): number {
-  return context.prop(props.prop).prop.body?.mass ?? props.fallback ?? MASS;
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
+  if (!bound.success) return bound;
+  return { ...bound, value: bound.value.prop.body?.mass ?? props.fallback ?? MASS };
 }

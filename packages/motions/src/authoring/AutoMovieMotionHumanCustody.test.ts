@@ -1368,17 +1368,23 @@ describe("custody held", () => {
       { props: [mug({ mass: 0.35 })] },
     );
     assert.deepEqual(requireMotionValue(AutoMovieMotionHumanCustody.held(empty, { prop: "mug", time: 0 })), null, "nobody holds");
-    assert.ok(nclose(AutoMovieMotionHumanCustody.mass(empty, { prop: "mug" }), 0.35), "model mass");
+    assert.ok(nclose(requireMotionValue(AutoMovieMotionHumanCustody.mass(empty, { prop: "mug" })), 0.35), "model mass");
     const bare: IAutoMovieMotionHumanActionContext = motionActionContext(
       body,
       {},
       { props: [mug({})] },
     );
     assert.ok(nclose(
-        AutoMovieMotionHumanCustody.mass(bare, { prop: "mug", fallback: 1.2 }),
+        requireMotionValue(AutoMovieMotionHumanCustody.mass(bare, { prop: "mug", fallback: 1.2 })),
         1.2,
       ), "fallback mass");
-    assert.ok(nclose(AutoMovieMotionHumanCustody.mass(bare, { prop: "mug" }), 0.09), "default mass");
+    assert.ok(nclose(requireMotionValue(AutoMovieMotionHumanCustody.mass(bare, { prop: "mug" })), 0.09), "default mass");
+    const missing: IAutoMovieMotionError = readMotionFinding(
+      AutoMovieMotionHumanCustody.mass(bare, { prop: "absent", fallback: 1.2 }),
+    );
+    assert.equal(missing.kind, "affordance");
+    assert.equal(missing.value, "absent");
+    assert.equal(missing.location?.filmTime, bare.offset);
   });
 });
 
