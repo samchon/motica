@@ -14,19 +14,19 @@ For the adjacent seat, each femur carries the measured medial knee point to the 
 
 The probe and player resolve speech joints before applying expression targets. Silence clears the previous expression even when the neutral shape has no target. Dominant joints, lining and anatomical parts define region pairs. The judge permits a press only within the film self-contact tolerance.
 
-The first view compares the GPU positions of the corrected skin with the probe within one micrometre. Each skinned part, including the tongue, teeth and gums, has its own source map. A split seam counts once toward coverage, but every drawn copy contributes to the maximum error. A missing referenced vertex or an error outside the inspection record’s numeric range makes the sample incomplete. Rigid eye globes enter the crossing query separately. Distinct film times preserve each placement cost when the audit combines adjacent findings.
+The first audited view compares GPU positions with the probe within one micrometre, whether contact correction is enabled or disabled. Each skinned part, including the tongue, teeth and gums, has its own source map. A split seam counts once toward coverage, but every drawn copy contributes to the maximum error. A missing referenced vertex or an error outside the inspection record’s numeric range makes the sample incomplete. Rigid eye globes enter the crossing query separately. Distinct film times preserve each placement cost when the audit combines adjacent findings.
 
 ## @evidence contracts/development/implementation.md#efficient-algorithms
 
 Within one measurement, each opposing region builds a box hierarchy on its first depth query. Cells group nearby triangles by their box centres. Their full bounds determine which branches can contain a closer point. The search visits the nearer child first as in [libigl's squared distance query](https://github.com/libigl/libigl/blob/40e7900ccbd767f1f360e0eb10f0f1a6432e0993/include/igl/AABB.cpp#L1142-L1228), retaining ties for deterministic triangle selection. A pose change discards these bounds.
 
-A subject prepares its triangle hierarchy and referenced vertex sets once. It retains one posed surface, refitting when the shown pose changes. Different views share the surface and GPU comparison. Each comparison clears the visit flags and reads the drawn vertices once. Disposal releases the readback target, probe and borrowed scene through the caller’s callback.
+A subject prepares its triangle hierarchy once. The first raster audit prepares the readback target and referenced vertex sets. The subject retains one posed surface, refitting when the shown pose changes. Different views share the surface and GPU comparison. Each comparison clears the visit flags and reads the drawn vertices once. Disposal releases the readback target, probe and borrowed scene through the caller’s callback.
 
 # src/capture/buildHumanCaptureContactMatrix.ts#IMeasured
 
 ## @evidence contracts/development/common.md#meaningful-documentation
 
-The held sample stores metre positions, per-pair measurements, verdicts and elapsed placement time. GPU comparison is available only after drawing a corrected skin.
+The held sample stores metre positions, per-pair measurements, verdicts and elapsed placement time. GPU comparison is available after the first raster audit of that pose.
 
 ## @evidence contracts/development/design.md#principled-representation
 

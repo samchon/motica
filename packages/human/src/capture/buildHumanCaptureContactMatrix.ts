@@ -54,7 +54,8 @@ import { HUMAN_CAPTURE_VISEMES } from "./viseme/HUMAN_CAPTURE_VISEMES";
  * the person's group, and `inspectPlaced` reports every region pair of the
  * shown pose with its verdict and measurements under `human.self-contact`,
  * the placement cost of each frame under `human.self-contact.cost` and the
- * corrected skin’s GPU error under `human.self-contact.gpu` during capture.
+ * skin’s GPU error under `human.self-contact.gpu` during capture, both
+ * before and after contact correction.
  *
  * @returns The subject's seek, marks and inspection over the given scene.
  */
@@ -125,12 +126,8 @@ export function buildHumanCaptureContactMatrix(input: {
   const contact: IHumanSelfContact = prepareHumanSelfContact(prepared);
   const preparation: number = performance.now() - preparing;
   const probe: IAutoMovieHumanSkinInstance = prepared.instantiate();
-  const readback: IAutoMovieRenderSkinReadback | undefined =
-    prepared.bodyMesh.contact === undefined
-      ? undefined
-      : AutoMovieRenderSkinReadback.prepare(instance.model);
-  const parity: ReturnType<typeof prepareHumanContactParity> | undefined =
-    readback === undefined ? undefined : prepareHumanContactParity(prepared);
+  let readback: IAutoMovieRenderSkinReadback | undefined;
+  let compare: ReturnType<typeof prepareHumanContactParity> | undefined;
   const bake: number =
     prepared.stages.find(
       (stage: IAutoMovieHumanSkinPreparationStage): boolean =>
@@ -180,15 +177,17 @@ export function buildHumanCaptureContactMatrix(input: {
   }
 
   function compareSkin(renderer: THREE.WebGLRenderer): void {
-    if (readback === undefined || parity === undefined) return;
     const current: IMeasured = measure(shown);
     if (current.parity !== undefined) return;
-    current.parity = parity(
+    const reader: IAutoMovieRenderSkinReadback =
+      readback ??= AutoMovieRenderSkinReadback.prepare(instance.model);
+    compare ??= prepareHumanContactParity(prepared);
+    current.parity = compare(
       poses[shown]!.name,
       (part: string): ArrayLike<number> =>
         part === "body" ? current.positions : probe.partPositions(part),
       (visit: HumanContactPieceVisitor): void => {
-        readback.read(
+        reader.read(
           renderer,
           (
             part: string,
