@@ -111,6 +111,9 @@ export function prepareSkinStrain(
   }
   const active: Int32Array = Int32Array.from(rows);
   const vertices: Int32Array = Int32Array.from(selected);
+  const mate: Int32Array = new Int32Array(count);
+  const cross: Float64Array = new Float64Array(count);
+  const step: Float64Array = new Float64Array(count);
   const prepare: ReturnType<typeof prepareSkinPoisson> = prepareSkinPoisson(
     active,
     start,
@@ -118,13 +121,23 @@ export function prepareSkinStrain(
     neighbor,
     weight,
     diagonal,
+    (i: number, j: number, ii: number, ij: number, jj: number): void => {
+      step[i] = ii;
+      mate[i] = j;
+      if (i === j) return;
+      step[j] = jj;
+      cross[i] = cross[j] = ij;
+      mate[j] = i;
+    },
   );
   const prepareLimit: ReturnType<typeof prepareStretchLimit> = prepareStretchLimit(
     faces,
     inverse,
     areas,
     active,
-    diagonal,
+    step,
+    mate,
+    cross,
     strain.maximum,
   );
   const pairs: Int32Array = new Int32Array(2 * edges);

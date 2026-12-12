@@ -9,13 +9,13 @@ export function prepareStretchLimit(
   inverse: Float64Array,
   area: Float64Array,
   active: Int32Array,
-  diagonal: Float64Array,
+  step: Float64Array,
+  mate: Int32Array,
+  coupling: Float64Array,
   maximum: number,
 ): () => (positions: Float64Array, shift: Float64Array, rhs: Float64Array) => void {
-  const first: Int32Array = new Int32Array(diagonal.length).fill(-1);
+  const first: Int32Array = new Int32Array(step.length).fill(-1);
   const next: Int32Array = new Int32Array(faces.length);
-  const step: Float64Array = new Float64Array(diagonal.length);
-  for (const i of active) step[i] = 1 / (3 * diagonal[i]!);
   for (let t: number = 0; t < faces.length; t += 3) {
     if (!area[t / 3]) continue;
     for (let k: number = t; k < t + 3; ++k) {
@@ -32,6 +32,7 @@ export function prepareStretchLimit(
   const inertia: number[] = [];
   return () => {
     const previous: Float64Array = new Float64Array(3 * active.length);
+    const origin: Float64Array = new Float64Array(previous.length);
     const live: Uint8Array = new Uint8Array(first.length);
     const vertices: Int32Array = new Int32Array(active.length);
     const queued: Uint8Array = new Uint8Array(area.length);
@@ -44,36 +45,128 @@ export function prepareStretchLimit(
       let rows: number = 0;
       let count: number = 0;
       let violated: boolean = false;
-      for (let pass: number = 0; pass < budget; ++pass) {
+      let target: number = 0;
+      let energy: number = 0;
+      let iteration: number = 0;
+      for (let pass: number = 0; ; ++pass) {
         violated = false;
+        energy = 0;
         const end: number = count;
         if (pass === 0) {
           for (let f: number = 0; f < area.length; ++f)
             if (area[f]) project(f);
         } else for (let k: number = 0; k < end; ++k) project(triangles[k]!);
-        if (!violated) break;
-        if (inertia.length === pass) inertia.push(pass / (pass + 3));
-        const momentum: number = inertia[pass]!;
+        if (!violated) {
+          if (rows) clip();
+          break;
+        }
+        if (pass === 0 || iteration === budget) {
+          if (pass > 0) {
+            if (energy >= target) break;
+            restart();
+          }
+          target = energy / Math.E;
+          iteration = 0;
+        }
+        if (inertia.length === iteration)
+          inertia.push(iteration / (iteration + 3));
+        const momentum: number = inertia[iteration++]!;
         let changed: boolean = false;
         for (let row: number = 0; row < rows; ++row) {
           const i: number = vertices[row]!;
+          live[i] = 1;
           for (let d: number = 0; d < 3; ++d) {
             const index: number = 3 * i + d;
             const last: number = 3 * row + d;
-            const value: number = shift[index]! - step[i]! * rhs[index]!;
+            const correction: number =
+              step[i]! * rhs[index]! + coupling[i]! * rhs[3 * mate[i]! + d]!;
+            const value: number = shift[index]! - correction / 3;
             const result: number = value + momentum * (value - previous[last]!);
             if (result !== shift[index]) changed = true;
             shift[index] = result;
             previous[last] = value;
-            rhs[index] = 0;
           }
         }
         if (!changed) break;
+        for (let row: number = 0; row < rows; ++row) {
+          const a: number = 3 * vertices[row]!;
+          rhs[a] = rhs[a + 1] = rhs[a + 2] = 0;
+        }
       }
       for (let i: number = 0; i < rows; ++i) live[vertices[i]!] = 0;
       for (let i: number = 0; i < count; ++i) queued[triangles[i]!] = 0;
 
-      function project(f: number): void {
+      // The bound is convex along the segment from this restart to
+      // a feasible correction. Keep the first feasible point on this ray.
+      function clip(): void {
+        for (let row: number = 0; row < rows; ++row)
+          for (let d: number = 0; d < 3; ++d)
+            previous[3 * row + d] = shift[3 * vertices[row]! + d]!;
+        let low: number = 0;
+        let high: number = 1;
+        while (high - low > Math.sqrt(Number.EPSILON)) {
+          const mid: number = (low + high) / 2;
+          interpolate(mid);
+          violated = false;
+          for (let i: number = 0; i < count && !violated; ++i)
+            project(triangles[i]!, true);
+          if (violated) low = mid;
+          else high = mid;
+        }
+        interpolate(high);
+      }
+
+      function interpolate(t: number): void {
+        for (let row: number = 0; row < rows; ++row)
+          for (let d: number = 0; d < 3; ++d) {
+            const k: number = 3 * row + d;
+            shift[3 * vertices[row]! + d] =
+              (1 - t) * origin[k]! + t * previous[k]!;
+          }
+      }
+
+      // Restarting drops all momentum. Only the blocks supporting the
+      // current gradient can change before a new constraint activates.
+      function restart(): void {
+        for (let k: number = 0; k < count; ++k) queued[triangles[k]!] = 0;
+        count = 0;
+        const end: number = rows;
+        rows = 0;
+        for (let k: number = 0; k < end; ++k) {
+          const i: number = vertices[k]!;
+          if (live[i] === 2) include(i);
+          else live[i] = 0;
+        }
+      }
+
+      function activate(index: number): void {
+        if (live[index] === 2) return;
+        touch(index);
+        if (mate[index] !== index) touch(mate[index]!);
+      }
+
+      function touch(index: number): void {
+        if (!live[index]) {
+          const i: number = 3 * index;
+          rhs[i] = rhs[i + 1] = rhs[i + 2] = 0;
+          include(index);
+        }
+        live[index] = 2;
+      }
+
+      function include(index: number): void {
+        for (let k: number = first[index]!; k !== -1; k = next[k]!) {
+          const face: number = Math.floor(k / 3);
+          if (queued[face]) continue;
+          queued[face] = 1;
+          triangles[count++] = face;
+        }
+        for (let d: number = 0; d < 3; ++d)
+          origin[3 * rows + d] = previous[3 * rows + d] = shift[3 * index + d]!;
+        vertices[rows++] = index;
+      }
+
+      function project(f: number, probe: boolean = false): void {
         const t: number = 3 * f;
         const a: number = faces[t]!;
         const b: number = faces[t + 1]!;
@@ -102,6 +195,7 @@ export function prepareStretchLimit(
         const largest: number = 0.5 * (trace + gap);
         if (largest <= threshold) return;
         violated = true;
+        if (probe) return;
         let i: number = xx > yy ? largest - yy : xy;
         let j: number = xx > yy ? xy : largest - xx;
         const length: number = Math.sqrt(i * i + j * j);
@@ -116,7 +210,11 @@ export function prepareStretchLimit(
         function accumulate(s: number, t: number, square: number): void {
           const ob: number = h * s + q * t;
           const oc: number = r * t;
-          const scale: number = area[f]! * (1 - maximum / Math.sqrt(square));
+          const sigma: number = Math.sqrt(square);
+          const excess: number = sigma - maximum;
+          const force: number = area[f]! * excess;
+          energy += force * excess;
+          const scale: number = force / sigma;
           const dx: number = scale * (ob * x + oc * u);
           const dy: number = scale * (ob * y + oc * v);
           const dz: number = scale * (ob * z + oc * w);
@@ -126,20 +224,7 @@ export function prepareStretchLimit(
           function add(index: number, share: number): void {
             if (!step[index] || !share) return;
             const base: number = 3 * index;
-            if (!live[index]) {
-              live[index] = 1;
-              for (let k: number = first[index]!; k !== -1; k = next[k]!) {
-                const face: number = Math.floor(k / 3);
-                if (queued[face]) continue;
-                queued[face] = 1;
-                triangles[count++] = face;
-              }
-              for (let d: number = 0; d < 3; ++d) {
-                rhs[base + d] = 0;
-                previous[3 * rows + d] = shift[base + d]!;
-              }
-              vertices[rows++] = index;
-            }
+            activate(index);
             rhs[base] = rhs[base]! + share * dx;
             rhs[base + 1] = rhs[base + 1]! + share * dy;
             rhs[base + 2] = rhs[base + 2]! + share * dz;

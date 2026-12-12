@@ -10,6 +10,7 @@ export function prepareSkinPoisson(
   neighbors: Int32Array,
   weights: Float64Array,
   diagonal: Float64Array,
+  onBlock?: (i: number, j: number, ii: number, ij: number, jj: number) => void,
 ): () => (
   rhs: Float64Array,
   solution: Float64Array,
@@ -151,6 +152,7 @@ export function prepareSkinPoisson(
       if (group[i] !== -1) continue;
       let strongest: number = 0;
       let match: number = -1;
+      let coupling: number = 0;
       for (let k: number = start[i]!; k < start[i + 1]!; ++k) {
         const j: number = neighbor[k]!;
         if (group[j] !== -1) continue;
@@ -159,9 +161,23 @@ export function prepareSkinPoisson(
         if (strength > strongest) {
           strongest = strength;
           match = j;
+          coupling = weight[k]!;
         }
       }
-      if (match >= 0) group[match] = count;
+      if (match >= 0) {
+        group[match] = count;
+        if (matrix === fine && onBlock !== undefined) {
+          const determinant: number = diagonal[i]! * diagonal[match]! - coupling * coupling;
+          onBlock(
+            active[i]!,
+            active[match]!,
+            diagonal[match]! / determinant,
+            coupling / determinant,
+            diagonal[i]! / determinant,
+          );
+        }
+      } else if (matrix === fine)
+        onBlock?.(active[i]!, active[i]!, reciprocal[i]!, 0, reciprocal[i]!);
       group[i] = count++;
     }
     const coarse: (() => IWorkspace) | undefined =

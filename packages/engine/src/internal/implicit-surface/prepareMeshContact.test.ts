@@ -115,65 +115,98 @@ const posed: IAutoMovieResolvedBone[] = [
 ];
 
 describe("prepareMeshContact", () => {
-  /**
-   * @evidence contracts/development/common.md#meaningful-documentation A split quad has a steep change of skin weights across its width.
-   * @evidence contracts/development/testing.md#behavioral-verification Move one carrier away, reset and repeat. The driven skin must limit strain without a contact field or a history.
-   * @evidence contracts/development/testing.md#independent-expectations A differential stretch bound also bounds each edge. A common translation changes no edge and the seam must coincide exactly.
-   */
-  test("limits a stretched quad on both sides of an attribute seam", (): void => {
-    const source: IAutoMovieMesh = {
-      positions: [0, 0, 0, 0.1, 0, 0, 0, 0.1, 0, 0.1, 0.1, 0, 0.1, 0, 0],
-      indices: [0, 1, 2, 4, 3, 2],
-      normals: null,
-      uvs: null,
-      skin: {
-        method: "dual-quaternion",
-        joints: ["hips", "spine"],
-        boneIndices: Array.from({ length: 5 }, (): number[] => [
-          0, 1, 0, 0,
-        ]).flat(),
-        weights: [0.9, 0.1, 0.9, 0.1, 0.1].flatMap((w: number): number[] => [
-          w,
-          1 - w,
-          0,
-          0,
-        ]),
-        strain: { maximum: 2, radii: [0.1, 0.1] },
-      },
-    };
-    const separate: IAutoMovieResolvedBone[] = [
-      rest[0]!,
-      bone("spine", [0.4, 0, LIFT], turn([1, 0, 0], 0)),
-      rest[2]!,
-    ];
-    const project: AutoMovieEngineImplicitSkinning.IProjectMeshContact =
-      prepareMeshContact(source, rest).instantiate();
-    const resolve: ReturnType<typeof prepareSkinMeshInto> = prepareSkinMeshInto(
-      source,
-      rest,
-    );
-    const moved: Float64Array = resolve(separate, new Float64Array(15));
-    assert.ok(moved[3]! - moved[0]! > 0.4);
-    const result: AutoMovieEngineImplicitSkinning.IDisplacement =
-      project(separate);
-    assert.equal(result.regions, 0);
-    result.vertices.forEach((v: number, i: number): void => {
-      for (let d: number = 0; d < 3; ++d)
-        moved[3 * v + d] = moved[3 * v + d]! + result.shifts[3 * i + d]!;
+  for (const [height, share] of [[0.01, 0.49], [0.1, 0.500001]] as const)
+    /**
+     * @evidence contracts/development/common.md#meaningful-documentation Two rigid endpoints move 500 mm apart on a 100 mm base. This makes the requested stretch of two infeasible.
+     * @evidence contracts/development/testing.md#behavioral-verification Drive the free apex almost halfway. Its slight horizontal error must relax even though the fixed edge remains long.
+     * @evidence contracts/development/testing.md#independent-expectations The squared stretch along the base is already 25. Any horizontal offset at the apex introduces shear and increases the largest singular value above five, so minimum residual places it at the midpoint.
+     */
+    test(`relaxes an apex ${height} m above an overstretched rigid edge`, (): void => {
+      const triangle: IAutoMovieMesh = {
+        positions: [0, 0, 0, 0.1, 0, 0, 0.05, height, 0],
+        indices: null,
+        normals: null,
+        uvs: null,
+        skin: {
+          joints: ["hips", "spine"],
+          boneIndices: [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0],
+          weights: [1, 0, 0, 0, 1, 0, 0, 0, 1 - share, share, 0, 0],
+          strain: { maximum: 2, radii: [height, height] },
+        },
+      };
+      const result: AutoMovieEngineImplicitSkinning.IDisplacement =
+        prepareMeshContact(triangle, rest).instantiate()([
+          rest[0]!,
+          bone("spine", [0.4, 0, LIFT], turn([1, 0, 0], 0)),
+          rest[2]!,
+        ]);
+      assert.deepEqual([...result.vertices], [2]);
+      assert.ok(Math.abs(result.shifts[0]!) < 0.25);
+      const x: number = 0.05 + share * 0.4 + result.shifts[0]!;
+      assert.ok(Math.abs(x - 0.25) < 1e-6, `apex x = ${x} m`);
     });
-    assert.deepEqual(moved.slice(3, 6), moved.slice(12, 15));
-    for (const start of [0, 6])
-      assert.ok(
-        Math.hypot(
+
+  for (const [width, radius] of [[0.1, 0.1], [1e-5, 0.01]] as const)
+    /**
+     * @evidence contracts/development/common.md#meaningful-documentation A square and a long narrow strip have the same change of skin weights along their 100 mm edges.
+     * @evidence contracts/development/testing.md#behavioral-verification Move one carrier away, reset and repeat. The driven skin must limit strain without a contact field or a history.
+     * @evidence contracts/development/testing.md#independent-expectations A stretch limit of two allows each long edge to reach at most 200 mm. Both free ends of the narrow strip can meet that limit exactly without compressing the strip. A common translation changes no edge and the seam must coincide exactly.
+     */
+    test(`limits a stretched quad across an attribute seam at width ${width} m`, (): void => {
+      const source: IAutoMovieMesh = {
+        positions: [0, 0, 0, 0.1, 0, 0, 0, width, 0, 0.1, width, 0, 0.1, 0, 0],
+        indices: [0, 1, 2, 4, 3, 2],
+        normals: null,
+        uvs: null,
+        skin: {
+          method: "dual-quaternion",
+          joints: ["hips", "spine"],
+          boneIndices: Array.from({ length: 5 }, (): number[] => [
+            0, 1, 0, 0,
+          ]).flat(),
+          weights: [0.9, 0.1, 0.9, 0.1, 0.1].flatMap((w: number): number[] => [
+            w,
+            1 - w,
+            0,
+            0,
+          ]),
+          strain: { maximum: 2, radii: [radius, radius] },
+        },
+      };
+      const separate: IAutoMovieResolvedBone[] = [
+        rest[0]!,
+        bone("spine", [0.4, 0, LIFT], turn([1, 0, 0], 0)),
+        rest[2]!,
+      ];
+      const project: AutoMovieEngineImplicitSkinning.IProjectMeshContact =
+        prepareMeshContact(source, rest).instantiate();
+      const resolve: ReturnType<typeof prepareSkinMeshInto> = prepareSkinMeshInto(
+        source,
+        rest,
+      );
+      const moved: Float64Array = resolve(separate, new Float64Array(15));
+      assert.ok(moved[3]! - moved[0]! > 0.4);
+      const result: AutoMovieEngineImplicitSkinning.IDisplacement =
+        project(separate);
+      assert.equal(result.regions, 0);
+      result.vertices.forEach((v: number, i: number): void => {
+        for (let d: number = 0; d < 3; ++d)
+          moved[3 * v + d] = moved[3 * v + d]! + result.shifts[3 * i + d]!;
+      });
+      assert.deepEqual(moved.slice(3, 6), moved.slice(12, 15));
+      for (const start of [0, 6]) {
+        const span: number = Math.hypot(
           moved[start + 3]! - moved[start]!,
           moved[start + 4]! - moved[start + 1]!,
           moved[start + 5]! - moved[start + 2]!,
-        ) <=
-          0.2 + 1e-9,
-      );
-    assert.equal(project(rest).vertices.length, 0);
-    assert.deepEqual(project(separate), result);
-  });
+        );
+        assert.ok(span <= 0.2 + 1e-9, `axial span ${span} m`);
+        if (width < 0.1)
+          assert.ok(span >= 0.2 - 1e-6, `undershoot ${0.2 - span} m`);
+      }
+      assert.equal(project(rest).vertices.length, 0);
+      assert.deepEqual(project(separate), result);
+    });
 
   /**
    * @evidence contracts/development/common.md#meaningful-documentation An isosceles right triangle has one mixed apex and two rigid anchors.
@@ -217,35 +250,6 @@ describe("prepareMeshContact", () => {
     assert.ok(Math.abs(boundary.shifts[1]! + 0.006) < 1e-6);
     source.skin!.strain!.radii[0] = 0;
     assert.equal(prepareMeshContact(source, rest).instantiate()(raised).vertices.length, 0);
-  });
-
-  /**
-   * @evidence contracts/development/common.md#meaningful-documentation Two fixed ends move apart while a nearly centred third vertex can move.
-   * @evidence contracts/development/testing.md#behavioral-verification The fixed edge exceeds the target by itself. The free corner has almost zero control over that direction.
-   * @evidence contracts/development/testing.md#independent-expectations Symmetry puts the apex above the middle of the anchors. Its slight weight imbalance cannot move it outside the span.
-   */
-  test("keeps the apex between anchors when their edge cannot shorten", (): void => {
-    const source: IAutoMovieMesh = {
-      positions: [0, 0, 0, 0.1, 0, 0, 0.05, 0.1, 0],
-      indices: null,
-      normals: null,
-      uvs: null,
-      skin: {
-        joints: ["hips", "spine"],
-        boneIndices: [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0],
-        weights: [1, 0, 0, 0, 1, 0, 0, 0, 0.499999, 0.500001, 0, 0],
-        strain: { maximum: 2, radii: [0.1, 0.1] },
-      },
-    };
-    const separate: IAutoMovieResolvedBone[] = [
-      rest[0]!,
-      bone("spine", [0.4, 0, LIFT], turn([1, 0, 0], 0)),
-      rest[2]!,
-    ];
-    const result: AutoMovieEngineImplicitSkinning.IDisplacement =
-      prepareMeshContact(source, rest).instantiate()(separate);
-    assert.deepEqual([...result.vertices], [2]);
-    assert.ok(Math.abs(result.shifts[0]!) < 0.25);
   });
 
   /**
