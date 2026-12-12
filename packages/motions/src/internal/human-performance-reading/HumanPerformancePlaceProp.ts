@@ -2,6 +2,7 @@ import { AutoMovieEngineBoneNames } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPropReader,
@@ -56,6 +57,8 @@ import { refuseHumanMissing } from "./refuseHumanMissing";
  * second as the overlay is laid on them: the carrier and the overlays placed
  * before it, without it and those after it; none for any other action.
  * Parameter named: The parameter an id was named through, for a refusal.
+ * Parameter entry: The holds and instant at the incoming side of the cut.
+ * Parameter prepareEntered: The bones before this action moves its own hands.
  * Parameter catching: The flying prop the action declares it takes and its
  * hands (`IAutoMovieMotionHumanPlaying.catching`); none when it takes none.
  * Returns: The reader by prop.
@@ -70,8 +73,13 @@ export function HumanPerformancePlaceProp(
       ) => (t: number) => IAutoMovieResolvedBones)
     | undefined,
   named: (id: string, otherwise: string) => string,
+  entry: IAutoMovieMotionHumanEntryState,
+  prepareEntered: (
+    requested: readonly AutoMovieHumanoidBone[],
+  ) => () => IAutoMovieResolvedBones,
   catching?: IAutoMovieMotionHumanPlaying.ICatching,
 ): (subject: string) => IHumanPerformancePropMaterialReader {
+  const entered: (() => IAutoMovieResolvedBones)[] = [];
   const demands: ((t: number) => IAutoMovieResolvedBones)[] = [];
   function bones(index: number, t: number): IAutoMovieResolvedBones {
     const read = (demands[index] ??= laid!([AutoMovieEngineBoneNames[index]!]));
@@ -91,19 +99,25 @@ export function HumanPerformancePlaceProp(
     const { prop }: IAutoMovieMotionHumanPerformanceState.IPropState = state;
     const displayed: ReturnType<typeof prepareHumanPerformanceProp> =
       prepareHumanPerformanceProp(self, subject);
-    // Read a carried prop on the overlay's base pose for the prop frame and
-    // every named contact on it.
+    // On re-preparation the first displayed pose already includes this
+    // action. A grip that entered with the performer must be read on the
+    // incoming wrist, just as it was during the initial placement.
+    const held: boolean = entry.holds.left === subject || entry.holds.right === subject;
+    function before(index: number): IAutoMovieResolvedBones {
+      const read: () => IAutoMovieResolvedBones =
+        entered[index] ??= prepareEntered([AutoMovieEngineBoneNames[index]!]);
+      return read();
+    }
     const frame: (t: number) => IAutoMovieRigidTransform = (
       t: number,
     ): IAutoMovieRigidTransform =>
       displayed(
         t,
-        laid === undefined
-          ? undefined
-          : {
-              subject: own,
-              bones: (bone) => bones(bone, t),
-            },
+        laid !== undefined
+          ? { subject: own, bones: (bone: number): IAutoMovieResolvedBones => bones(bone, t) }
+          : held && t === entry.time
+            ? { subject: own, bones: before }
+            : undefined,
       );
     const travels: (t: number) => Readonly<Record<string, number>> =
       prepareHumanObjectState(self, prop);

@@ -104,6 +104,8 @@ export function prepareHumanContext(
       intent.subject,
       carrier === undefined ? undefined : prepareCarrierBones(body, carrier),
       named,
+      entry,
+      prepareOwnBones,
       playing.catching,
     );
   }
