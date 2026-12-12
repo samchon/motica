@@ -1,7 +1,9 @@
 import type { AutoMovieEngineImplicitSkinning } from "@automovie/engine";
 import type {
   IAutoMovieHumanPreparedSkin,
+  IAutoMovieHumanPreparedSkinMouthPart,
   IAutoMovieHumanSkinInstance,
+  IAutoMovieMesh,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -53,6 +55,54 @@ test("reading a mouth part does not project the whole body", (): void => {
       assert.equal(calls, weight + 1);
       assert.equal(workspaces, 1);
     }
+  } finally {
+    instance.dispose();
+  }
+});
+
+/**
+ * @evidence contracts/development/testing.md#behavioral-verification Observe reads of two meshes through the prepared shape, including repeated queries and a pose update.
+ * @evidence contracts/development/testing.md#independent-expectations Resolving bones and placing a globe do not use the lower teeth. The unposed lower teeth lie at the input points and retain their own buffer after jaw motion.
+ */
+test("binds each independent part only when first read", (): void => {
+  const positions: number[] = [0.08, 1.5, 0, 0.09, 1.5, 0, 0.08, 1.51, 0];
+  const prepared: IAutoMovieHumanPreparedSkin = prepareHumanSkin(
+    createHumanSkinTubeMesh(), createHumanSkinTubeFrames(), {
+      ...createHumanSkinTubeFace(),
+      contact: false,
+      eyePieces: [{
+        name: "eye.globe", indices: [0, 1, 2],
+        positions: [0.08, 1.58, 0.032, 0.09, 1.58, 0.032, 0.08, 1.59, 0.032],
+      }],
+      mouthPieces: [{ name: "mouth.teeth.lower", indices: [0, 1, 2], positions }],
+    },
+  );
+  let reads: number = 0;
+  const teeth: IAutoMovieHumanPreparedSkinMouthPart = prepared.mouthMeshes[0]!;
+  const instance: IAutoMovieHumanSkinInstance = createHumanSkinInstance({
+    ...prepared,
+    mouthMeshes: [{
+      ...teeth,
+      get mesh(): IAutoMovieMesh {
+        ++reads;
+        return teeth.mesh;
+      },
+    }],
+  }, undefined);
+  try {
+    instance.resolvedBones();
+    instance.partPositions("eye.globe");
+    assert.throws((): void => { instance.partPositions("missing"); }, /no eye or mouth part/);
+    assert.equal(reads, 0);
+    const rest: Float64Array = instance.partPositions(teeth.name);
+    const first: number = reads;
+    assert.ok(first > 0);
+    for (let i: number = 0; i < positions.length; ++i)
+      assert.ok(Math.abs(rest[i]! - positions[i]!) < 1e-12);
+    assert.ok(instance.patch({ expressionWeights: { jawOpen: 1 } }).success);
+    assert.equal(instance.partPositions(teeth.name), rest);
+    assert.notEqual(rest[1], positions[1]);
+    assert.equal(reads, first);
   } finally {
     instance.dispose();
   }

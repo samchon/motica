@@ -17,6 +17,8 @@ import type {
   IAutoMovieHelperBone,
   IAutoMovieHelperPose,
   IAutoMovieHumanPreparedSkin,
+  IAutoMovieHumanPreparedSkinEye,
+  IAutoMovieHumanPreparedSkinMouthPart,
   IAutoMovieHumanSkinInstance,
   IAutoMovieHumanSkinInstancePatch,
   IAutoMovieHumanSkinInstanceSnapshot,
@@ -25,6 +27,7 @@ import type {
   IAutoMovieHumanSkinPoint,
   IAutoMovieHumanVisemeWeights,
   IAutoMovieJointPose,
+  IAutoMovieMesh,
   IAutoMovieMeshMorphTarget,
   IAutoMovieMotionSample,
   IAutoMoviePose,
@@ -126,15 +129,6 @@ export function createHumanSkinInstance(
       .filter((t) => t.driver !== undefined && t.driver !== null)
       .map((t) => t.name),
   );
-  const restByBone: Map<AutoMovieHumanoidBone, IAutoMovieResolvedBone> = new Map(
-    prepared.restBones.map(
-      (b: IAutoMovieResolvedBone): [
-        AutoMovieHumanoidBone,
-        IAutoMovieResolvedBone,
-      ] => [b.bone, b],
-    ),
-  );
-
   let disposed: boolean = false;
   let poseRevision: number = 0;
   let poseUpdates: number = 0;
@@ -154,76 +148,86 @@ export function createHumanSkinInstance(
   let cachedDriven: (number | undefined)[] = [];
   let cachedMorphs: (number | undefined)[] = [];
   let positionBuffer: Float64Array | null = null;
-  const parts: Map<string, IPosedPart> = new Map([
-    ...prepared.eyeMeshes.map((eye): [string, IPosedPart] => {
-      const rest: IAutoMovieResolvedBone = restByBone.get(eye.bone)!;
-      return [
-        eye.name,
-        {
-          revision: -1,
-          buffer: new Float64Array(eye.mesh.positions.length),
-          pose: (out: Float64Array): void => {
-            // The globe rides its bone rigidly, carried from the bone's rest
-            // frame to its posed frame about the rest origin.
-            const posed: IAutoMovieResolvedBone = cachedBones.find(
-              (b: IAutoMovieResolvedBone): boolean => b.bone === eye.bone,
-            )!;
-            const turn: IAutoMovieQuaternion = mulQuat(
-              posed.worldRotation,
-              invQuat(rest.worldRotation),
-            );
-            const local: readonly number[] = eye.mesh.positions;
-            for (let v: number = 0; v < local.length; v += 3) {
-              const p: IAutoMovieVector3 = rotatePoint(turn, {
-                x: local[v]!,
-                y: local[v + 1]!,
-                z: local[v + 2]!,
-              });
-              out[v] = posed.worldPosition.x + p.x;
-              out[v + 1] = posed.worldPosition.y + p.y;
-              out[v + 2] = posed.worldPosition.z + p.z;
-            }
-          },
-        },
-      ];
-    }),
-    ...prepared.mouthMeshes.map((part): [string, IPosedPart] => {
-      const skin = AutoMovieEngineSkinning.prepareSkinMeshInto(
-        part.mesh,
-        prepared.restBones,
-        helpers,
-        prepared.jointAxes,
+  // A bone-only caller needs no part buffers or copies of mouth weights.
+  // Allocate the reader on first use, as Three.js r187 does for the bone
+  // texture in WebGLRenderer (src/renderers/WebGLRenderer.js, line 2707).
+  const parts: Map<string, IPosedPart> = new Map();
+
+  function preparePart(name: string): IPosedPart {
+    const eye: IAutoMovieHumanPreparedSkinEye | undefined = prepared.eyeMeshes.find(
+      (item: IAutoMovieHumanPreparedSkinEye): boolean => item.name === name,
+    );
+    if (eye !== undefined) {
+      // prepareResolvePose keeps the parent-first order across revisions.
+      const index: number = cachedBones.findIndex(
+        (bone: IAutoMovieResolvedBone): boolean => bone.bone === eye.bone,
       );
-      const partTargets: readonly IAutoMovieMeshMorphTarget[] =
-        part.mesh.targets ?? [];
-      const readPartMorphs =
-        AutoMovieEngineSkinning.prepareMorphTargetWeights(partTargets);
-      const strain: AutoMovieEngineImplicitSkinning.IMeshContact | undefined =
-        part.name === "mouth.tongue" ? tongue : undefined;
-      let project: AutoMovieEngineImplicitSkinning.IProjectMeshContact | undefined;
-      return [
-        part.name,
-        {
-          revision: -1,
-          buffer: new Float64Array(part.mesh.positions.length),
-          pose: (out: Float64Array): void => {
-            const morphs: (number | undefined)[] = readPartMorphs(cachedPlaced);
-            const displacement: AutoMovieEngineImplicitSkinning.IDisplacement | undefined =
-              strain && (project ??= strain.instantiate())(cachedBones, morphs, cachedPlaced.helpers);
-            partTargets.forEach(
-              (target: IAutoMovieMeshMorphTarget, index: number): void => {
-                const value: number | undefined = resolvedWeights.get(target.name);
-                if (value !== undefined && (target.driver ?? null) === null)
-                  morphs[index] = value;
-              },
-            );
-            skin(cachedBones, out, morphs, cachedPlaced.helpers);
-            if (displacement) applyHumanSkinDisplacement(out, displacement);
-          },
+      const rest: IAutoMovieResolvedBone = prepared.restBones.find(
+        (bone: IAutoMovieResolvedBone): boolean => bone.bone === eye.bone,
+      )!;
+      const inverse: IAutoMovieQuaternion = invQuat(rest.worldRotation);
+      const local: readonly number[] = eye.mesh.positions;
+      return {
+        revision: -1,
+        buffer: new Float64Array(local.length),
+        pose: (out: Float64Array): void => {
+          // The globe rides its bone rigidly, carried from the bone's rest
+          // frame to its posed frame about the rest origin.
+          const posed: IAutoMovieResolvedBone = cachedBones[index]!;
+          const turn: IAutoMovieQuaternion = mulQuat(posed.worldRotation, inverse);
+          for (let v: number = 0; v < local.length; v += 3) {
+            const p: IAutoMovieVector3 = rotatePoint(turn, {
+              x: local[v]!,
+              y: local[v + 1]!,
+              z: local[v + 2]!,
+            });
+            out[v] = posed.worldPosition.x + p.x;
+            out[v + 1] = posed.worldPosition.y + p.y;
+            out[v + 2] = posed.worldPosition.z + p.z;
+          }
         },
-      ];
-    }),
-  ]);
+      };
+    }
+
+    const part: IAutoMovieHumanPreparedSkinMouthPart | undefined =
+      prepared.mouthMeshes.find(
+        (item: IAutoMovieHumanPreparedSkinMouthPart): boolean => item.name === name,
+      );
+    if (part === undefined)
+      throw new Error(
+        `IAutoMovieHumanSkinInstance.partPositions: no eye or mouth part "${name}"`,
+      );
+    const mesh: IAutoMovieMesh = part.mesh;
+    const skin: ReturnType<typeof AutoMovieEngineSkinning.prepareSkinMeshInto> =
+      AutoMovieEngineSkinning.prepareSkinMeshInto(
+        mesh, prepared.restBones, helpers, prepared.jointAxes,
+      );
+    const partTargets: readonly IAutoMovieMeshMorphTarget[] =
+      mesh.targets ?? [];
+    const readPartMorphs: ReturnType<typeof AutoMovieEngineSkinning.prepareMorphTargetWeights> =
+      AutoMovieEngineSkinning.prepareMorphTargetWeights(partTargets);
+    const strain: AutoMovieEngineImplicitSkinning.IMeshContact | undefined =
+      part.name === "mouth.tongue" ? tongue : undefined;
+    let project: AutoMovieEngineImplicitSkinning.IProjectMeshContact | undefined;
+    return {
+      revision: -1,
+      buffer: new Float64Array(mesh.positions.length),
+      pose: (out: Float64Array): void => {
+        const morphs: (number | undefined)[] = readPartMorphs(cachedPlaced);
+        const displacement: AutoMovieEngineImplicitSkinning.IDisplacement | undefined =
+          strain && (project ??= strain.instantiate())(cachedBones, morphs, cachedPlaced.helpers);
+        partTargets.forEach(
+          (target: IAutoMovieMeshMorphTarget, index: number): void => {
+            const value: number | undefined = resolvedWeights.get(target.name);
+            if (value !== undefined && (target.driver ?? null) === null)
+              morphs[index] = value;
+          },
+        );
+        skin(cachedBones, out, morphs, cachedPlaced.helpers);
+        if (displacement) applyHumanSkinDisplacement(out, displacement);
+      },
+    };
+  }
 
   function assertAlive(): void {
     if (disposed)
@@ -471,11 +475,11 @@ export function createHumanSkinInstance(
     positions: bodyPositions,
     partPositions(name: string): Float64Array {
       ensureEvaluated();
-      const part: IPosedPart | undefined = parts.get(name);
-      if (part === undefined)
-        throw new Error(
-          `IAutoMovieHumanSkinInstance.partPositions: no eye or mouth part "${name}"`,
-        );
+      let part: IPosedPart | undefined = parts.get(name);
+      if (part === undefined) {
+        part = preparePart(name);
+        parts.set(name, part);
+      }
       if (part.revision !== poseRevision) {
         part.pose(part.buffer);
         part.revision = poseRevision;
