@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieConstructionRealization,
   IAutoMovieConstructionSkinCut,
   IAutoMovieConstructionSplit,
   IAutoMovieLoftChain,
@@ -6,8 +7,11 @@ import type {
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
+import { AutoMovieEngineConstruction } from "../../geometry/AutoMovieEngineConstruction";
 import { AutoMovieEngineSolidChain } from "../../geometry/AutoMovieEngineSolidChain";
 import { ConstructionNativeContinuation } from "../test/engine/construction/ConstructionNativeContinuation";
+import { ConstructionSplitFan } from "../test/engine/construction/ConstructionSplitFan";
+import { ConstructionSplitSeam } from "../test/engine/construction/ConstructionSplitSeam";
 import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { IConstructionSplitRealizeFace } from "./IConstructionSplitRealizeFace";
 import { constructionSplitRealizeRailOf } from "./constructionSplitRealizeRailOf";
@@ -110,4 +114,25 @@ describe("constructionSplitRealizeRailOf", (): void => {
       "the child face arm's cut has no frame to stand in",
     );
   });
+
+  for (const kind of ["pair", "fan"] as const)
+    test(`a refused ${kind} rail keeps the source finding and rolls back every child`, (): void => {
+      const root: IAutoMovieConstructionSplit = kind === "pair"
+        ? ConstructionSplitSeam.split(ConstructionSplitSeam.profile())
+        : ConstructionSplitFan.split({ outer: ConstructionSplitFan.OUTER });
+      root.children[0] = { ...root.children[0], rail: 1 };
+      const realized: IAutoMovieConstructionRealization.IWithoutSkin =
+        AutoMovieEngineConstruction.realize({ name: "split", root }, { skin: false, chord: 0.01 });
+      assert.equal(realized.body.faces.length, 1);
+      assert.equal(realized.body.faces[0]!.chain, "trunk");
+      assert.equal(realized.diagnostics.length, 1);
+      const diagnostic: typeof realized.diagnostics[number] = realized.diagnostics[0]!;
+      assert.equal(diagnostic.node, root.name);
+      assert.equal(diagnostic.contract, "split");
+      assert.match(diagnostic.detail, /rail at station .* outside its domain/);
+      assert.equal(diagnostic.findings?.length, 1);
+      assert.equal(diagnostic.findings?.[0]!.path, "$input.child.rail");
+      assert.equal(diagnostic.findings?.[0]!.value, 1);
+      assert.equal(diagnostic.findings?.[0]!.reason, diagnostic.detail);
+    });
 });
