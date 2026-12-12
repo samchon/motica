@@ -37,7 +37,7 @@ import { readSupportObservation } from "../../carrier-support/readSupportObserva
 import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { trajectoryHumanLegs } from "../../limb-swivel/trajectoryHumanLegs";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { FORWARD } from "../../reference-frames/FORWARD";
 import { prepareHumanFrameLocal } from "../../reference-frames/prepareHumanFrameLocal";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
@@ -173,15 +173,18 @@ export function HumanMountOnPlan(
       AutoMovieEngineVector3.subtract(goal, start),
     ) <
     HUMAN_MOUNT_HOP * m.thigh;
+  const manner: ReturnType<typeof readMotionManner> | undefined =
+    clock === undefined ? readMotionManner(context, context.params.manner) : undefined;
+  if (manner?.success === false) return withContactWarnings(manner, seatGoal);
   const climb: number =
-    clock === undefined
+    manner !== undefined
       ? (settled
           ? HUMAN_MOUNT_SETTLE
           : Math.min(
               4,
               2 * (1 + 0.6 * Math.max(0, seatedRatio(body, seat, under) - 1)),
-            )) * motionManner(context, context.params.manner).tempo
-      : clock.seated;
+            )) * manner.value.tempo
+      : clock!.seated;
   const duration: number = clock?.end ?? climb + hold;
   const legged: ReturnType<ReturnType<typeof prepareStandingLegs>> =
     prepareStandingLegs(body)(yaw0);
@@ -225,7 +228,7 @@ export function HumanMountOnPlan(
   if (seating?.success === false)
     return {
       ...seating,
-      warnings: [...(seatGoal.warnings ?? []), ...(seating.warnings ?? [])],
+      warnings: [...(seatGoal.warnings ?? []), ...(manner?.warnings ?? []), ...(seating.warnings ?? [])],
       errors: seating.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => ({
         ...error,
         location: { filmTime: context.offset, ...error.location },
@@ -310,7 +313,7 @@ export function HumanMountOnPlan(
   const leftPlace: ReturnType<typeof place> = place("left");
   const rightPlace: ReturnType<typeof place> = place("right");
   const warnings: IAutoMovieMotionError[] = [
-    ...(seatGoal.warnings ?? []), ...(seating?.warnings ?? []),
+    ...(seatGoal.warnings ?? []), ...(manner?.warnings ?? []), ...(seating?.warnings ?? []),
     ...(leftPlace.warnings ?? []), ...(rightPlace.warnings ?? []),
   ];
   if (!leftPlace.success || !rightPlace.success)

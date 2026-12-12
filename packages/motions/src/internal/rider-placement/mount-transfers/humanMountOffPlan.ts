@@ -49,7 +49,7 @@ import { prepareOmitHumanLimbs } from "../../limb-chain-placement/prepareOmitHum
 import { trajectoryHumanLegs } from "../../limb-swivel/trajectoryHumanLegs";
 import { WALK_LIFT } from "../../locomotion/WALK_LIFT";
 import { prepareStandRoot } from "../../locomotion/prepareStandRoot";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { prepareHumanFrameLocal } from "../../reference-frames/prepareHumanFrameLocal";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
 import { prepareRoot as seatedPrepareRoot } from "../../seated-placement/seated/prepareRoot";
@@ -166,9 +166,11 @@ export function humanMountOffPlan(
       : "left"
     : "left";
   const follower: AutoMovieHumanSide = leader === "left" ? "right" : "left";
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+  if (!manner.success) return manner;
   const duration: number =
     Math.min(4, 2 * (1 + 0.6 * Math.max(0, r - 1))) *
-    motionManner(context, context.params.manner).tempo;
+    manner.value.tempo;
   const seatOff: number = 0.15 * duration;
   function footOff(side: AutoMovieHumanSide): number {
     return side === leader ? seatOff / 3 : (2 / 3) * seatOff;
@@ -199,7 +201,10 @@ export function humanMountOffPlan(
       : undefined;
   const footSupport: ReturnType<typeof prepareHumanMountOffSupportsFeet> | undefined =
     sat?.astride === true ? prepareHumanMountOffSupportsFeet(context, footOff) : undefined;
-  const warnings: IAutoMovieMotionError[] = [...(binding?.warnings ?? []), ...(seatSupport?.warnings ?? []), ...(footSupport?.warnings ?? [])];
+  const warnings: IAutoMovieMotionError[] = [
+    ...(manner.warnings ?? []), ...(binding?.warnings ?? []),
+    ...(seatSupport?.warnings ?? []), ...(footSupport?.warnings ?? []),
+  ];
   if (binding?.success === false || seatSupport?.success === false || footSupport?.success === false)
     return {
       success: false, value: null, warnings,
