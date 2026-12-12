@@ -9,6 +9,7 @@ import {
 import type {
   IAutoMovieMotionHumanSegment,
   IAutoMoviePhysicalShape,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 import { AutoMovieMotionHumanPosture } from "@automovie/motions";
 import assert from "node:assert/strict";
@@ -73,7 +74,10 @@ export function checkSnapshotCamera(): void {
     const target = facePoint(
       gilBones(photo.entryTime)[AutoMovieEngineBoneIndex[face.bone]]!,
     );
-    const lens = lensAt(photo.offset + supported);
+    const reading: ReturnType<typeof lensAt> = lensAt(photo.offset + supported);
+    if (!reading.success)
+      assert.fail(reading.errors.map(({ path, reason }): string => `${path}: ${reason}`).join("\n"));
+    const lens: IAutoMovieRigidTransform = reading.value;
     const ray = AutoMovieEngineQuaternion.rotateVector(lens.rotation, {
       x: 0, y: 1, z: 0,
     });
