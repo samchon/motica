@@ -8,6 +8,9 @@ Every worker keeps its pages current: correct or delete a stale fact the moment 
 
 | Page | Holds | Owner |
 | --- | --- | --- |
+| [Implementation gaps](issues/implementation-gaps.md) | Missing scene compositions, command replacements and unresolved campaign scope | inventory |
+| [Test gaps](issues/test-gaps.md) | Test coverage and stabilization work after the result migration | frames |
+| [Remaining optimization](optimization/remaining.md) | Historical timings, current implementation and experiments to run after stabilization | inventory |
 | `issues/dossier.md` | Verdict, owner and dependencies of every issue; resolved-awaiting-merge table; cross-owner requests | triage-wiki; each request line belongs to its writer and its path owner |
 | `issues/triage-wiki-handover.md` | triage-wiki's state at the stop and on the 64 GB machine, the lost-work triage, steps left to the merge, the PR body's closing lines, audit method, findings, warnings | triage-wiki |
 | [`issues/audit-record.md`](issues/audit-record.md) | The auditor's record: rules enforced, every audit and warning, CI per pushed head, open findings | auditor |
