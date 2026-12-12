@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionContactFreedom,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionError,
   IAutoMovieResult,
   IAutoMovieMotionHumanAthletics,
@@ -16,10 +15,7 @@ import type {
   IAutoMovieMotionHumanForehand,
   IAutoMovieMotionHumanHammerTurn,
   IAutoMovieMotionHumanHeader,
-  IAutoMovieMotionHumanInterruptRow,
   IAutoMovieMotionHumanKickBall,
-  IAutoMovieMotionEvent,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanRacket,
   IAutoMovieMotionHumanReach,
@@ -30,11 +26,9 @@ import type {
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanCrossing } from "../authoring/AutoMovieMotionHumanCrossing";
-import { AutoMovieMotionHumanCut } from "../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanDominance } from "../authoring/AutoMovieMotionHumanDominance";
-import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../internal/action-preparation/planHumanAction";
-import { prepareHumanPlan } from "../internal/action-preparation/prepareHumanPlan";
+import { prepareSportPlan } from "../internal/action-preparation/prepareSportPlan";
+import { prepareSportPhase } from "../internal/action-preparation/prepareSportPhase";
 import { prepareBaseballPosition } from "../internal/baseball/prepareBaseballPosition";
 import { planBallSport } from "../internal/ball-sport/planBallSport";
 import { planForehand } from "../internal/ball-sport/forehand/planForehand";
@@ -51,9 +45,7 @@ import { prepareImplementHit } from "../internal/racket-stroke/prepareImplementH
 import { prepareRacketSplitStep } from "../internal/racket-stroke/prepareRacketSplitStep";
 import { prepareRelayPass } from "../internal/relay-pass/prepareRelayPass";
 import { prepareSprintStart } from "../internal/sprint-start/prepareSprintStart";
-import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import { noHumanMotionValue } from "../internal/human-refusal-diagnostics/noHumanMotionValue";
-import { readHumanValidation } from "../internal/human-refusal-diagnostics/readHumanValidation";
 
 /**
  * The sport vocabulary's base actions: the acts the sport families' scenes
@@ -296,7 +288,7 @@ export namespace AutoMovieMotionHumanSport {
     // A row of the skill (`setShot`, `volleyDig`) is cut into by its family.
     if ("interrupts" in planned)
       return { ...result, value: { ...planned, family: planned.family ?? "ballSport" } };
-    return preparePlanned(context, planned, "ballSport", result);
+    return prepareSportPlan(context, planned, "ballSport", result);
   }
 
   /**
@@ -534,7 +526,7 @@ export namespace AutoMovieMotionHumanSport {
     );
     const plan: typeof result.value = result.value;
     if (plan === null) return noHumanMotionValue(result);
-    return preparePlanned(context, plan, "racket", result);
+    return prepareSportPlan(context, plan, "racket", result);
   }
 
   /**
@@ -631,76 +623,5 @@ export namespace AutoMovieMotionHumanSport {
         manner: params.manner,
       });
     return prepareBaseballPosition(context);
-  }
-
-  /**
-   * Prepare a planner's plan as one carried phrase of the template's family,
-   * so its rows are cut into by it, cut into each named action from its
-   * `relax` on.
-   */
-  function preparePlanned(
-    context: IAutoMovieMotionHumanActionContext,
-    plan: IAutoMovieMotionHumanActionPlan,
-    family: string,
-    source: IAutoMovieResult<unknown, IAutoMovieMotionError>,
-  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-    const read: ReturnType<typeof readHumanValidation<ReturnType<typeof planHumanAction>>> =
-      readHumanValidation(context, (): ReturnType<typeof planHumanAction> => planHumanAction(plan, context));
-    if (!read.success)
-      return withContactWarnings({
-        ...read,
-        errors: source.success ? read.errors : [...source.errors, ...read.errors],
-      }, source);
-    const motion: typeof read.value = read.value;
-    return prepareSportPhase(context, {
-      ...source,
-      value: prepareHumanPlan(motion),
-    }, motion.end, family, motion.decisive);
-  }
-
-  /** Keep a refused plan's playable base without a completion cue or cuts. */
-  function prepareSportPhase(
-    context: IAutoMovieMotionHumanActionContext,
-    base: IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError>,
-    end: number,
-    family: string,
-    decisive?: string,
-  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
-    const name: "crossing" | "act" = family === "parkourVault" ? "crossing" : "act";
-    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<typeof name>> =
-      AutoMovieMotionHumanPhases.sequenceResult(context, {
-        phases: [{ name, length: end, fixed: true, event: false }],
-      });
-    if (!clock.success)
-      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-        family,
-        phases: { end, events: (): IAutoMovieMotionEvent[] => [] },
-        base,
-        parts: [clock],
-      });
-    const cuts: readonly string[] = base.success && name === "act" ? ["stand", "walk", family] : [];
-    const warnings: IAutoMovieMotionError[] = [...(base.warnings ?? []), ...(clock.warnings ?? [])];
-    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
-      family,
-      phases: { ...clock.value, events: (): IAutoMovieMotionEvent[] => [] },
-      base: warnings.length === 0 ? base : { ...base, warnings },
-      parts: [],
-      ...(base.success && decisive !== undefined ? { decisive } : {}),
-      ...(cuts.length === 0 ? {} : {
-        interrupts: Object.fromEntries(
-          cuts.map(
-            (cut: string): [string, IAutoMovieMotionHumanInterruptRow[]] => [
-              cut,
-              [{
-                window: { start: "relax", end: 1 },
-                kind: "inertialize",
-                entry: 0,
-                blend: AutoMovieMotionHumanCut.blend("deliberate"),
-              }],
-            ],
-          ),
-        ),
-      }),
-    });
   }
 }
