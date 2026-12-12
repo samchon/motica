@@ -6,7 +6,6 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanSegment,
   IAutoMovieResolvedBones,
@@ -494,15 +493,22 @@ export async function monkeyTraverse(): Promise<void> {
     );
   }
 
-  function entered(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [{ name: "hold", length: 0.35, fixed: true, event: false }],
-    });
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base: AutoMovieMotionHumanBase.entered(context, { phases }),
-      parts: [],
-    });
+  function entered(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"hold">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [{ name: "hold", length: 0.35, fixed: true, event: false }],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
+    const plan: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+      AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base: AutoMovieMotionHumanBase.entered(context, { phases }),
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
   }
 
   function read(part: typeof hands[number] | typeof hooks[number], t: number): IAutoMovieVector3 {

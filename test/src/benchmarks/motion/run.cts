@@ -974,16 +974,19 @@ function measureOfficeControl(seed: number, source: IOfficeControlSource): void 
   const subject = "reader";
   const performers = [{ subject, body: "m1" }];
   const input = { seed: String(seed), performers, actions: 40, spanSeconds: 1 };
-  function stand(context: IAutoMovieMotionHumanActionContext) {
-    const phases = motions.AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [
-        { name: "opening", length: 0.5, fixed: true, event: false },
-        { name: "middle", length: 0.5, fixed: true, event: true },
-      ],
-    });
+  function stand(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof motions.AutoMovieMotionHumanPhases.sequenceResult<"opening" | "middle">> =
+      motions.AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [
+          { name: "opening", length: 0.5, fixed: true, event: false },
+          { name: "middle", length: 0.5, fixed: true, event: true },
+        ],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
     const { translation: position, rotation } = context.entry.pose.root!;
     const root = { position, rotation };
-    const base = motions.AutoMovieMotionHumanPose.root(context, {
+    const base: ReturnType<typeof motions.AutoMovieMotionHumanPose.root> = motions.AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -991,11 +994,15 @@ function measureOfficeControl(seed: number, source: IOfficeControlSource): void 
         { time: "end", root },
       ],
     });
-    return motions.AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [],
-    });
+    const plan: ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> =
+      motions.AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
   }
   const prepare = () => {
     let chain = motions.AutoMovieMotionHumanChain.subject(subject);
@@ -1466,13 +1473,16 @@ function measurePackedDisplay(count: number, seed: number, source: IPackedDispla
   const fullBones = Object.keys(
     engine.AutoMovieEngineBoneIndex,
   ) as AutoMovieHumanoidBone[];
-  const slideTemplate = (context: IAutoMovieMotionHumanActionContext) => {
-    const phases = motions.AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [{ name: "move", length: duration, fixed: true, event: false }],
-    });
+  function slideTemplate(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof motions.AutoMovieMotionHumanPhases.sequenceResult<"move">> =
+      motions.AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [{ name: "move", length: duration, fixed: true, event: false }],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
     const { translation: startPos, rotation } = context.entry.pose.root!;
     const endPos = { x: startPos.x + 1.2, y: startPos.y, z: startPos.z + 0.6 };
-    const base = motions.AutoMovieMotionHumanPose.root(context, {
+    const base: ReturnType<typeof motions.AutoMovieMotionHumanPose.root> = motions.AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -1480,19 +1490,26 @@ function measurePackedDisplay(count: number, seed: number, source: IPackedDispla
         { time: "end", root: { position: endPos, rotation } },
       ],
     });
-    return motions.AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [],
-    });
-  };
-  const standTemplate = (context: IAutoMovieMotionHumanActionContext) => {
-    const phases = motions.AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [{ name: "held", length: duration, fixed: true, event: false }],
-    });
+    const plan: ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> =
+      motions.AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
+  }
+  function standTemplate(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof motions.AutoMovieMotionHumanPhases.sequenceResult<"held">> =
+      motions.AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [{ name: "held", length: duration, fixed: true, event: false }],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
     const { translation: position, rotation } = context.entry.pose.root!;
     const root = { position, rotation };
-    const base = motions.AutoMovieMotionHumanPose.root(context, {
+    const base: ReturnType<typeof motions.AutoMovieMotionHumanPose.root> = motions.AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -1500,12 +1517,16 @@ function measurePackedDisplay(count: number, seed: number, source: IPackedDispla
         { time: "end", root },
       ],
     });
-    return motions.AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [],
-    });
-  };
+    const plan: ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> =
+      motions.AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
+  }
   const performers = Array.from({ length: count }, (_, index) => ({
     subject: `actor-${index}`,
     body,

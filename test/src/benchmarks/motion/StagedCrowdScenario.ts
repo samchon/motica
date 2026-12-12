@@ -30,7 +30,6 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformer,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import {
@@ -611,15 +610,17 @@ function contactSpan(
   }).node;
 }
 
+interface IProbeMotion {
+  duration: number;
+  travel: number;
+  invade?: IAutoMovieVector3;
+  nod: boolean;
+}
+
 function probeMotion(
-  context: IAutoMovieMotionHumanActionContext<{
-    duration: number;
-    travel: number;
-    invade?: IAutoMovieVector3;
-    nod: boolean;
-  }>,
-): IAutoMovieMotionHumanPrepared {
-  const { duration, travel: distance, invade, nod } = context.params;
+  context: IAutoMovieMotionHumanActionContext<IProbeMotion>,
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const { duration, travel: distance, invade, nod }: IProbeMotion = context.params;
   const position = (time: number): number => {
     const t = time / duration;
     return distance * t * t * (3 - 2 * t);
@@ -628,16 +629,19 @@ function probeMotion(
     const t = time / duration;
     return { ...ORIGIN, z: 6 * distance / duration * t * (1 - t) };
   };
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [
-      { name: "opening", length: 3, fixed: true, event: false },
-      { name: "crossing", length: 1.5, fixed: true, event: false },
-      { name: "intrusion", length: 1.5, fixed: true, event: false },
-      { name: "return", length: duration - 6, fixed: true, event: false },
-    ],
-  });
-  const base = AutoMovieMotionHumanBase.entered(context, { phases });
-  const travel = AutoMovieMotionHumanPose.root(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"opening" | "crossing" | "intrusion" | "return">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        { name: "opening", length: 3, fixed: true, event: false },
+        { name: "crossing", length: 1.5, fixed: true, event: false },
+        { name: "intrusion", length: 1.5, fixed: true, event: false },
+        { name: "return", length: duration - 6, fixed: true, event: false },
+      ],
+    });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.entered> = AutoMovieMotionHumanBase.entered(context, { phases });
+  const travel: ReturnType<typeof AutoMovieMotionHumanPose.root> = AutoMovieMotionHumanPose.root(context, {
     phases,
     keys: [
       { time: "start", root: { position: ORIGIN, rotation: IDENTITY } },
@@ -668,7 +672,7 @@ function probeMotion(
     limbs: {},
     joints: { head: [flexion + delta, abduction, twist] as const },
   });
-  const head = nod
+  const head: ReturnType<typeof AutoMovieMotionHumanPose.keys> | undefined = nod
     ? AutoMovieMotionHumanPose.keys(context, {
         phases,
         channels: ["head"],
@@ -679,13 +683,17 @@ function probeMotion(
         ],
       })
     : undefined;
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases,
-    base: { ...base, tracks: base.tracks.filter((track) =>
-      track.type !== "root" && !(nod && track.type === "joint" && track.bone === "head"),
-    ), contacts: [] },
-    parts: head === undefined ? [travel] : [travel, head],
-  });
+  const plan: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+    AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base: { ...base, tracks: base.tracks.filter((track) =>
+        track.type !== "root" && !(nod && track.type === "joint" && track.bone === "head"),
+      ), contacts: [] },
+      parts: head === undefined ? [travel] : [travel, head],
+    });
+  return clock.warnings === undefined
+    ? plan
+    : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
 }
 
 const PARTS: readonly { bone: AutoMovieHumanoidBone; dimensions: readonly [number, number, number]; offset: number }[] = [
